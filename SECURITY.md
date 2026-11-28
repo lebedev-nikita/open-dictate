@@ -219,6 +219,8 @@ Model discovery calls OpenAI directly and stores only model IDs in app-private
 preferences. The model list API does not supply endpoint capabilities or prices,
 so recognition pickers keep only the transcription aliases. Text model offers
 GPT-6 Luna using the standard service tier for post-processing and voice editing.
+Android's AI agent commands use GPT-6 Luna, GPT-6.1 Terra or GPT-6.2 Sol; that
+choice stays on the device.
 Saved and synchronized Fast selections resolve to standard mode; history keeps
 the model and tier captured for each earlier request.
 The app picker queries launchable apps only. The filter mode and separate allowed
@@ -268,15 +270,18 @@ commands from the assistant, the shortcut, the accessibility shortcut, fingerpri
 swipes and other apps are refused while the phone is locked with a PIN, pattern
 or password, since these triggers stay available on the lock screen.
 
-Spoken commands run as an agent. The transcript and the enabled tools of the
-user's MCP servers go to the text model with `store: false`; the phone makes the
-tool calls the model asks for, several at once when they are independent, and
-sends each answer back, cut to 8000 characters, until the model replies in words.
-A command makes at most 6 rounds of calls and 12 calls in all. Tool answers
-therefore reach OpenAI, and one tool's answer can steer the model's next calls
-among the enabled tools: the model is told to treat answers as data, but tools
-should be enabled together only when the user trusts them with each other's data.
-Koog, which runs the agent, logs through SLF4J; `slf4j-simple` is excluded, so
+Spoken commands send a transcript and the enabled tools of the user's MCP servers
+to the text model chosen for them (GPT-6 Luna by default, GPT-6.1 Terra or
+GPT-6.2 Sol) with `store: false`. The app adds a required `then` argument to
+every tool and removes it before the call reaches a server. The phone makes the
+calls the model chose, in parallel. A call marked `finish` keeps its answer on the
+phone; when every call finishes, the command is one request. A call marked
+`continue` sends its answer, cut to 8000 characters, back to the model, at most
+4 times per command and 12 calls in all; of the other calls of that turn the model
+learns only whether they worked. An answer the model reads can steer its next
+calls among the enabled tools: the model is told to treat answers as data, but
+tools should be enabled together only when the user trusts them with each other's
+data. Koog, which runs the agent, logs through SLF4J; `slf4j-simple` is excluded, so
 SLF4J has no provider and discards those lines.
 The banner and the notification open only an `https://` link from the tool's answer. A double
 press records only while the app's own accessibility overlay shows the

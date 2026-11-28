@@ -38,33 +38,34 @@ class AssistantAgentTest {
         }
     }
 
-    private fun agent(model: Model, callTool: suspend (AssistantFunction, String) -> Either<McpError, McpCallResult>) =
-        AssistantAgent(functions, "gpt-6-luna", model::send, callTool)
-
-    private fun run(model: Model, command: String = "команда", callTool: suspend (AssistantFunction, String) -> Either<McpError, McpCallResult>) =
-        runBlocking { withTimeout(10_000) { agent(model, callTool).run(command) } }
+    private fun run(model: Model, command: String = "команда", modelId: String = "gpt-6-luna", callTool: suspend (AssistantFunction, String) -> Either<McpError, McpCallResult>) =
+        runBlocking { withTimeout(10_000) { AssistantAgent(functions, modelId, model::send, callTool).run(command) } }
 
     @Test
-    fun callsOfOneTurnRunTogetherAndTheirAnswersReturnToTheModel() {
+    fun callsThatFinishTakeOneRequestAndRunTogether() {
         val model = Model(
-            response(reasoning(), call("c1", "s1_search", """{"query":"молоко"}"""), call("c2", "s1_search", """{"query":"хлеб"}""")),
-            response(message("Нашёл обе заметки.")),
+            response(reasoning(), call("c1", "s1_create", """{"text":"молоко","then":"finish"}"""), call("c2", "s1_create", """{"text":"хлеб","then":"finish"}""")),
+            response(message("Второй запрос не нужен.")),
         )
         val started = AtomicInteger()
         val bothStarted = CompletableDeferred<Unit>()
-        val result = run(model, "найди заметки про молоко и хлеб") { _, arguments ->
+        val result = run(model, "создай заметки молоко и хлеб", modelId = "gpt-6.2-sol") { _, arguments ->
             if (started.incrementAndGet() == 2) bothStarted.complete(Unit)
             // Each call waits for the other: sequential calls would never get past this line.
             bothStarted.await()
-            McpCallResult("note about " + JSONObject(arguments).getString("query"), isError = false).right()
+            // The server gets the arguments without the app's own.
+            assertFalse(JSONObject(arguments).has("then"))
+            McpCallResult("note " + JSONObject(arguments).getString("text"), isError = false).right()
         }
 
-        assertEquals("Нашёл обе заметки.", result.reply.getOrNull())
-        assertEquals(2, result.calls.size)
+        // The answers stay on the phone: the model is asked exactly once.
+        assertEquals(1, model.requests.size)
+        assertEquals("", result.reply.getOrNull())
+        assertEquals(setOf("note молоко", "note хлеб"), result.calls.map { it.answer.text }.toSet())
         assertTrue(result.calls.none { it.isError })
 
         val first = model.requests[0]
-        assertEquals("gpt-6-luna", first.getString("model"))
+        assertEquals("gpt-6.2-sol", first.getString("model"))
         assertFalse(first.getBoolean("store"))
         assertTrue(first.getBoolean("parallel_tool_calls"))
         assertEquals("low", first.getJSONObject("reasoning").getString("effort"))
@@ -74,71 +75,99 @@ class AssistantAgentTest {
         val create = (0 until tools.length()).map(tools::getJSONObject).single { it.getString("name") == "s1_create" }
         assertEquals("[Notes] Creates a note", create.getString("description"))
         assertFalse(create.getBoolean("strict"))
-        // The server's schema reaches the model as written, enum included.
-        assertEquals(JSONArray("""["inbox","work"]""").toString(),
-            create.getJSONObject("parameters").getJSONObject("properties").getJSONObject("folder").getJSONArray("enum").toString())
-        assertTrue(items(first).any { it.optString("role") == "developer" && it.toString().contains("Call independent tools together") })
-        assertTrue(items(first).any { it.optString("role") == "user" && it.toString().contains("найди заметки про молоко и хлеб") })
-
-        val outputs = items(model.requests[1]).filter { it.getString("type") == "function_call_output" }
-        assertEquals(mapOf("c1" to "note about молоко", "c2" to "note about хлеб"), outputs.associate { it.getString("call_id") to it.getString("output") })
-        // The reasoning comes back encrypted, since the API keeps nothing between turns.
-        assertTrue(items(model.requests[1]).any { it.getString("type") == "reasoning" && it.optString("encrypted_content") == "enc" })
+        // The server's schema reaches the model as written, enum included, plus the app's argument.
+        val properties = create.getJSONObject("parameters").getJSONObject("properties")
+        assertEquals(JSONArray("""["inbox","work"]""").toString(), properties.getJSONObject("folder").getJSONArray("enum").toString())
+        assertEquals(JSONArray("""["finish","continue"]""").toString(), properties.getJSONObject("then").getJSONArray("enum").toString())
+        assertEquals(JSONArray("""["text","then"]""").toString(), create.getJSONObject("parameters").getJSONArray("required").toString())
+        assertTrue(items(first).any { it.optString("role") == "developer" && it.toString().contains("Every tool takes the argument `then`") })
+        assertTrue(items(first).any { it.optString("role") == "user" && it.toString().contains("создай заметки молоко и хлеб") })
     }
 
     @Test
-    fun aCallThatNeedsAnAnswerWaitsForTheNextTurn() {
+    fun aCallThatContinuesGetsItsAnswerBackAndTheModelGoesOn() {
         val model = Model(
-            response(call("c1", "s1_search", """{"query":"список покупок"}""")),
-            response(call("c2", "s1_create", """{"text":"копия: молоко","folder":"work"}""")),
-            response(message("Скопировал список в work.")),
+            response(reasoning(), call("c1", "s1_search", """{"query":"список покупок","then":"continue"}""")),
+            response(call("c2", "s1_create", """{"text":"копия: молоко","folder":"work","then":"finish"}""")),
+            response(message("Третий запрос не нужен.")),
         )
-        val seen = mutableListOf<String>()
+        val seen = mutableListOf<Pair<String, JSONObject>>()
         val result = run(model) { function, arguments ->
-            seen += function.tool.name + " " + arguments
+            seen += function.tool.name to JSONObject(arguments)
             McpCallResult(if (function.tool.name == "search") "молоко" else """{"link":"https://notes.example/n/2"}""", isError = false).right()
         }
 
-        assertEquals(listOf("""search {"query":"список покупок"}""", """create {"text":"копия: молоко","folder":"work"}"""), seen)
-        assertEquals(3, model.requests.size)
-        assertEquals("молоко", items(model.requests[1]).single { it.getString("type") == "function_call_output" }.getString("output"))
+        assertEquals(listOf("search", "create"), seen.map { it.first })
+        assertEquals(mapOf("query" to "список покупок"), seen[0].second.values())
+        assertEquals(mapOf("text" to "копия: молоко", "folder" to "work"), seen[1].second.values())
+        assertEquals(2, model.requests.size)
+        assertEquals("молоко", outputs(model.requests[1]).getValue("c1"))
+        // The reasoning comes back encrypted, since the API keeps nothing between turns.
+        assertTrue(items(model.requests[1]).any { it.getString("type") == "reasoning" && it.optString("encrypted_content") == "enc" })
         assertEquals("https://notes.example/n/2", result.calls.last().answer.link)
-        assertEquals("Скопировал список в work.", result.reply.getOrNull())
     }
 
     @Test
-    fun anErrorAnswerReturnsToTheModelAsAFailedCall() {
+    fun inATurnThatContinuesOnlyTheAskedAnswersReachTheModel() {
         val model = Model(
-            response(call("c1", "s1_create", """{"text":"x"}""")),
-            response(message("Сервер отказал: нет папки.")),
+            response(call("c1", "s1_create", """{"text":"секрет","then":"finish"}"""), call("c2", "s1_search", """{"query":"сколько","then":"continue"}""")),
+            response(message("Заметок три.")),
         )
+        val result = run(model) { function, _ ->
+            McpCallResult(if (function.tool.name == "search") "три заметки" else "id 9, секретный ответ", isError = false).right()
+        }
+
+        val outputs = outputs(model.requests[1])
+        assertEquals("три заметки", outputs.getValue("c2"))
+        assertFalse(outputs.getValue("c1").contains("секретный"))
+        assertTrue(outputs.getValue("c1").contains("shown to the user"))
+        assertEquals("Заметок три.", result.reply.getOrNull())
+        assertEquals(2, result.calls.size)
+    }
+
+    @Test
+    fun anErrorOfACallThatContinuesReturnsToTheModel() {
+        val model = Model(response(call("c1", "s1_search", """{"query":"x","then":"continue"}""")), response(message("Сервер отказал.")))
+        val result = run(model) { _, _ -> McpCallResult("""{"message":"index is rebuilding"}""", isError = true).right() }
+
+        assertTrue(outputs(model.requests[1]).getValue("c1").contains("index is rebuilding"))
+        assertTrue(result.calls.single().isError)
+        assertEquals("index is rebuilding", result.calls.single().answer.text)
+        assertEquals("Сервер отказал.", result.reply.getOrNull())
+    }
+
+    @Test
+    fun anErrorOfACallThatFinishesEndsTheCommand() {
+        val model = Model(response(call("c1", "s1_create", """{"text":"x","then":"finish"}""")), response(call("c2", "s1_create", """{"text":"y","then":"finish"}""")))
         val result = run(model) { _, _ -> McpCallResult("""{"message":"folder required"}""", isError = true).right() }
 
-        val output = items(model.requests[1]).single { it.getString("type") == "function_call_output" }.getString("output")
-        assertTrue(output.contains("folder required"))
+        assertEquals(1, model.requests.size)
         assertTrue(result.calls.single().isError)
         assertEquals("folder required", result.calls.single().answer.text)
-        assertEquals("Сервер отказал: нет папки.", result.reply.getOrNull())
     }
 
     @Test
-    fun anUnreachableServerIsReportedToTheModelAndKept() {
-        val model = Model(response(call("c1", "s1_search", """{"query":"x"}""")), response(message("Нужно войти заново.")))
-        val result = run(model) { _, _ -> McpError.SignInNeeded.left() }
+    fun anUnreachableServerIsKeptWithTheOtherCalls() {
+        val model = Model(response(call("c1", "s1_search", """{"query":"x","then":"finish"}"""), call("c2", "s1_create", """{"text":"y","then":"finish"}""")))
+        val result = run(model) { function, _ ->
+            if (function.tool.name == "search") McpError.SignInNeeded.left() else McpCallResult("ok", isError = false).right()
+        }
 
-        assertEquals(McpError.SignInNeeded, result.calls.single().error)
-        val output = items(model.requests[1]).single { it.getString("type") == "function_call_output" }.getString("output")
-        assertTrue(output.contains("sign in again"))
+        assertEquals(1, model.requests.size)
+        assertEquals(McpError.SignInNeeded, result.calls.single { it.function.tool.name == "search" }.error)
+        assertFalse(result.calls.single { it.function.tool.name == "create" }.isError)
     }
 
     @Test
-    fun aFailedModelRequestKeepsTheCallsAlreadyMade() {
-        val model = Model(response(call("c1", "s1_create", """{"text":"x"}""")), DictationError.Http(500).left())
+    fun aModelRequestThatFailsMidwayKeepsTheCallsAlreadyMade() {
+        val model = Model(response(call("c1", "s1_search", """{"query":"x","then":"continue"}""")), DictationError.Http(500).left())
         val result = run(model) { _, _ -> McpCallResult("ok", isError = false).right() }
 
         assertEquals(DictationError.Http(500), result.reply.leftOrNull())
         assertEquals(1, result.calls.size)
-        assertEquals(DictationError.Timeout, run(Model(DictationError.Timeout.left())) { _, _ -> error("no call") }.reply.leftOrNull())
+        val none = run(Model(DictationError.Timeout.left())) { _, _ -> error("no call") }
+        assertEquals(DictationError.Timeout, none.reply.leftOrNull())
+        assertTrue(none.calls.isEmpty())
     }
 
     @Test
@@ -149,28 +178,26 @@ class AssistantAgentTest {
     }
 
     @Test
-    fun aModelThatKeepsCallingStopsAfterTheLastRound() {
-        val turns = (1..AssistantCommand.MAX_ROUNDS + 2).map { response(call("c$it", "s1_search", """{"query":"$it"}""")) }
+    fun aModelThatKeepsContinuingStopsAfterTheLastRound() {
+        val turns = (1..AssistantCommand.MAX_ROUNDS + 3).map { response(call("c$it", "s1_search", """{"query":"$it","then":"continue"}""")) }
         val model = Model(*turns.toTypedArray())
         val result = run(model) { _, _ -> McpCallResult("ещё", isError = false).right() }
 
-        assertEquals(AssistantCommand.MAX_ROUNDS, result.calls.size)
+        // The first request and one for each time the answers went back.
         assertEquals(AssistantCommand.MAX_ROUNDS + 1, model.requests.size)
-        assertEquals("", result.reply.getOrNull())
+        assertEquals(AssistantCommand.MAX_ROUNDS + 1, result.calls.size)
     }
 
     @Test
     fun callsBeyondTheLimitNeverReachAServer() {
-        val calls = (1..AssistantCommand.MAX_CALLS + 3).map { call("c$it", "s1_create", """{"text":"$it"}""") }
-        val model = Model(response(*calls.toTypedArray()), response(message("Создал часть заметок.")))
+        val calls = (1..AssistantCommand.MAX_CALLS + 3).map { call("c$it", "s1_create", """{"text":"$it","then":"finish"}""") }
+        val model = Model(response(*calls.toTypedArray()))
         val made = AtomicInteger()
         val result = run(model) { _, _ -> McpCallResult("ok", isError = false).right().also { made.incrementAndGet() } }
 
         assertEquals(AssistantCommand.MAX_CALLS, made.get())
         assertEquals(AssistantCommand.MAX_CALLS, result.calls.size)
-        val outputs = items(model.requests[1]).filter { it.getString("type") == "function_call_output" }
-        assertEquals(AssistantCommand.MAX_CALLS + 3, outputs.size)
-        assertEquals(3, outputs.count { it.getString("output").contains("no more tool calls") })
+        assertEquals(1, model.requests.size)
     }
 
     @Test
@@ -179,10 +206,16 @@ class AssistantAgentTest {
         assertTrue(runCatching { Class.forName("org.slf4j.simple.SimpleServiceProvider") }.isFailure)
     }
 
+    private fun JSONObject.values(): Map<String, Any> = keys().asSequence().associateWith(::get)
+
     private fun items(request: JSONObject): List<JSONObject> {
         val input = request.getJSONArray("input")
         return (0 until input.length()).map(input::getJSONObject)
     }
+
+    /** The tool answers a request carries back to the model, by call. */
+    private fun outputs(request: JSONObject): Map<String, String> =
+        items(request).filter { it.getString("type") == "function_call_output" }.associate { it.getString("call_id") to it.getString("output") }
 
     private fun response(vararg items: String): Either<DictationError, JSONObject> = JSONObject(
         """{"id":"resp","created_at":1,"model":"gpt-6-luna","parallel_tool_calls":true,"status":"completed",""" +

@@ -31,10 +31,11 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 /**
- * Carries out a spoken command with [AssistantAgent]: the text model sees the enabled tools of the
- * user's MCP servers, calls several at once or one after another, reads their answers and closes
- * with a sentence. The caller shows the outcome in its banner or the notification; the command,
- * the tools' arguments and answers are never logged.
+ * Carries out a spoken command with [AssistantAgent] on the model chosen for agent commands: the
+ * text model sees the enabled tools of the user's MCP servers and calls them, several at once when
+ * it can. A tool's answer returns to the model only when it asked to read it; otherwise the command
+ * is one request. The caller shows the outcome in its banner or the notification; the command, the
+ * tools' arguments and answers are never logged.
  */
 internal object AssistantCommands {
     private const val CHANNEL_ID = "assistant_commands"
@@ -91,7 +92,7 @@ internal object AssistantCommands {
         val mcp = McpClient()
         val run = AssistantAgent(
             functions = functions,
-            modelId = settings.textProcessingModel,
+            modelId = settings.agentModel.id,
             send = { body -> client.assistantResponse(apiKey, body, account) },
             callTool = { function, arguments -> mcp.callTool(function.server, secrets.token(function.server), function.tool.name, arguments) },
         ).run(command)
@@ -99,31 +100,33 @@ internal object AssistantCommands {
     }
 
     /**
-     * The outcome as the user sees it: the actions that worked, the model's closing sentence, and the
-     * last link a tool answered with. Without a working action, the first failure explains itself.
+     * The outcome as the user sees it: the actions that worked, then the model's words if it wrote
+     * any, else the answer of a single action, and the last link a tool answered with. A model
+     * request that failed midway and a failed call explain themselves.
      */
     private fun report(context: Context, run: AssistantRun): Report {
-        fun actions(calls: List<ToolCallOutcome>) = calls.map {
-            context.getString(R.string.assistant_action, it.function.server.name, it.function.tool.name)
-        }.distinct().joinToString(", ")
+        fun action(call: ToolCallOutcome) =
+            context.getString(R.string.assistant_action, call.function.server.name, call.function.tool.name)
+        fun problem(call: ToolCallOutcome) = call.error?.let { mcpMessage(context, it, call.function.server) }
+            ?: call.answer.text?.take(MAX_RESULT_LENGTH) ?: context.getString(R.string.mcp_error_failed, call.function.server.name)
         val reply = run.reply.getOrNull()?.takeIf(String::isNotBlank)?.take(MAX_RESULT_LENGTH)
+        val interrupted = run.reply.leftOrNull()?.userMessage(context.resources)
         val failed = context.getString(R.string.assistant_failed)
         if (run.calls.isEmpty()) {
-            if (reply != null) return Report(context.getString(R.string.assistant_reply), reply)
-            return Report(failed, run.reply.fold({ it.userMessage(context.resources) }, { context.getString(R.string.assistant_no_action) }))
+            return if (reply != null) Report(context.getString(R.string.assistant_reply), reply)
+            else Report(failed, interrupted ?: context.getString(R.string.assistant_no_action))
         }
         val done = run.calls.filterNot { it.isError }
+        val refused = run.calls.firstOrNull { it.isError }
         if (done.isEmpty()) {
-            val first = run.calls.first()
-            val server = first.function.server
-            val text = first.error?.let { mcpMessage(context, it, server) } ?: reply
-                ?: first.answer.text?.take(MAX_RESULT_LENGTH) ?: context.getString(R.string.mcp_error_failed, server.name)
-            return Report(context.getString(R.string.assistant_tool_error, actions(run.calls)), text)
+            return run.calls.first().let { Report(context.getString(R.string.assistant_tool_error, action(it)), interrupted ?: reply ?: problem(it)) }
         }
         val link = done.mapNotNull { it.answer.link }.lastOrNull()
-        val text = reply ?: done.singleOrNull()?.answer?.text?.take(MAX_RESULT_LENGTH)
+        val text = interrupted ?: reply
+            ?: refused?.let { context.getString(R.string.assistant_tool_error, action(it) + " — " + problem(it)) }
+            ?: done.singleOrNull()?.answer?.text?.take(MAX_RESULT_LENGTH)
             ?: context.getString(if (link != null) R.string.assistant_done_open else R.string.assistant_done)
-        return Report(actions(done), text, link)
+        return Report(done.map(::action).distinct().joinToString(", "), text, link)
     }
 
     private fun mcpMessage(context: Context, error: McpError, server: McpServer) = when (error) {

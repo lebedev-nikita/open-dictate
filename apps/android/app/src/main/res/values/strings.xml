@@ -503,7 +503,7 @@
         <item quantity="one">%1$d server</item>
         <item quantity="other">%1$d servers</item>
     </plurals>
-    <string name="mcp_servers_intro">Assign a phone button to the AI agent command under Phone buttons. The model calls tools of these servers through the phone, several at once or one after another. Enabled tools and their answers are sent to OpenAI.</string>
+    <string name="mcp_servers_intro">Assign a phone button to the AI agent command under Phone buttons. The model picks tools of these servers and the phone calls them. Enabled tools go to OpenAI with each command; an answer goes only when the model needs it.</string>
     <string name="mcp_server_add">Add a server</string>
     <string name="mcp_server_sheet_edit">Edit the server</string>
     <string name="mcp_server_edit">Edit %1$s</string>
@@ -550,6 +550,9 @@
     <string name="settings_models">Models</string>
     <string name="text_model_commands">AI agent commands</string>
     <string name="text_model_needs_key">Requires an OpenAI key</string>
+    <string name="agent_model_luna_description">Efficient, for simple commands</string>
+    <string name="agent_model_terra_description">Better at multi-step commands</string>
+    <string name="agent_model_sol_description">Most capable, costs the most</string>
     <string name="settings_mode_on_device">On device</string>
     <string name="model_on_device_description">No key, right on the phone</string>
     <string name="model_on_device_downloading">The speech model is downloading. Dictation works once it finishes.</string>

@@ -106,6 +106,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.opendictate.app.BuildConfig
 import com.opendictate.app.R
+import com.opendictate.app.model.AgentModel
 import com.opendictate.app.model.AppFilterMode
 import com.opendictate.app.data.MAX_DICTIONARY_LENGTH
 import com.opendictate.app.data.normalizeDictionaryTerms
@@ -247,16 +248,28 @@ internal fun SettingsScreen(
                             Text(stringResource(problem), Modifier.padding(start = SettingsRowTextStart, end = 16.dp, bottom = 16.dp),
                                 style = MaterialTheme.typography.bodySmall, color = SettingsMuted)
                         }
-                        // Every text task uses GPT-6 Luna, so these rows only name it; without a key they lead to the key.
+                        // Text editing uses GPT-6 Luna, so its rows only name it; without a key every text row leads to the key.
                         val textModel = com.opendictate.app.model.TextProcessingModel.title(state.textProcessingModel)
                         listOf(
                             Icons.Outlined.Spellcheck to R.string.postprocessing_title,
                             Icons.Outlined.AutoFixHigh to R.string.transformation_model_title,
-                            Icons.Outlined.AutoAwesome to R.string.text_model_commands,
                         ).forEach { (icon, label) ->
                             SettingsDivider()
                             if (state.hasApiKey) InfoRow(icon, stringResource(label), textModel)
                             else ActionRow(icon, stringResource(label), stringResource(R.string.text_model_needs_key), dimmed = true, onClick = onApiKey)
+                        }
+                        SettingsDivider()
+                        if (state.hasApiKey) {
+                            val agentDescriptions = mapOf(
+                                AgentModel.LUNA to stringResource(R.string.agent_model_luna_description),
+                                AgentModel.TERRA to stringResource(R.string.agent_model_terra_description),
+                                AgentModel.SOL to stringResource(R.string.agent_model_sol_description),
+                            )
+                            OptionPicker(Icons.Outlined.AutoAwesome, stringResource(R.string.text_model_commands), state.agentModel,
+                                AgentModel.entries, viewModel::selectAgentModel, title = { it.title }, description = { agentDescriptions[it] })
+                        } else {
+                            ActionRow(Icons.Outlined.AutoAwesome, stringResource(R.string.text_model_commands),
+                                stringResource(R.string.text_model_needs_key), dimmed = true, onClick = onApiKey)
                         }
                     }
 

@@ -63,8 +63,9 @@ data class MainUiState(
     val liveModelId: String = ModelCatalog.DEFAULT.live.first(),
     val accurateModelId: String = ModelCatalog.DEFAULT.accurate.first(),
     val modelCatalog: ModelCatalog = ModelCatalog.DEFAULT,
-    /** The OpenAI model for post-processing, text transformation and AI agent commands. */
+    /** The OpenAI model for post-processing and text transformation. */
     val textProcessingModel: String = com.opendictate.app.model.TextProcessingModel.ID,
+    val agentModel: com.opendictate.app.model.AgentModel = com.opendictate.app.model.AgentModel.DEFAULT,
     /** Whether the phone recognizes the dictation language itself; null until ML Kit has answered. */
     val onDeviceSpeech: OnDeviceStatus? = null,
     val modelsLoading: Boolean = false,
@@ -298,6 +299,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             TranscriptionModel.ON_DEVICE -> Unit
         }
         selectModel(choice.mode)
+    }
+
+    fun selectAgentModel(model: com.opendictate.app.model.AgentModel) {
+        settings.agentModel = model
+        mutableState.update { it.copy(agentModel = model) }
     }
 
     fun savePostProcessing(value: com.opendictate.app.model.PostProcessingSettings) {
@@ -620,6 +626,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         prompt = settings.prompt,
         postProcessing = settings.postProcessing,
         textProcessingModel = settings.textProcessingModel,
+        agentModel = settings.agentModel,
         selectionDictionaryActionEnabled = isSelectionDictionaryActionEnabled(),
         floatingButtonVisible = settings.floatingButtonVisible,
         buttonBindings = settings.buttonBindings,

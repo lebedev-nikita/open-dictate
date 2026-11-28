@@ -255,10 +255,11 @@ Google Account. See [setup and conflict behavior](https://github.com/lebedev-nik
   command you dictate for the AI agent is sent to OpenAI's text model
   together with the names, descriptions and argument schemas of the enabled
   tools and any note you wrote for a server. The tool calls the model chooses,
-  with arguments taken from your words or from earlier answers, are then sent
-  from your phone to those MCP servers. Each server's answer goes back to
-  OpenAI's text model so it can make the next call or sum up, and the outcome
-  is shown in a banner or notification. Nothing goes to a server you did not add. Server addresses
+  with arguments taken from your words, are then sent from your phone to those
+  MCP servers, and their answers are shown in a banner or notification. An
+  answer is sent to OpenAI only when the model needs to read it to finish the
+  command, for example to look something up before acting; other answers stay
+  on your phone. Nothing goes to a server you did not add. Server addresses
   and tool lists are stored in app-private preferences, and tokens are encrypted
   with Android Keystore; none of them are synchronized. A command is recorded in
   your current dictation mode. These transcripts are saved to history like other

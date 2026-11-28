@@ -503,7 +503,7 @@
         <item quantity="many">%1$d серверов</item>
         <item quantity="other">%1$d сервера</item>
     </plurals>
-    <string name="mcp_servers_intro">Назначьте кнопку телефона команде ИИ-агенту в разделе «Кнопки телефона». Модель вызывает инструменты этих серверов через телефон — сразу несколько или по очереди. Включённые инструменты и их ответы отправляются в OpenAI.</string>
+    <string name="mcp_servers_intro">Назначьте кнопку телефона команде ИИ-агенту в разделе «Кнопки телефона». Модель выбирает инструменты этих серверов, и телефон вызывает их. Включённые инструменты отправляются в OpenAI с каждой командой, ответ инструмента — только когда он нужен модели.</string>
     <string name="mcp_server_add">Добавить сервер</string>
     <string name="mcp_server_sheet_edit">Изменить сервер</string>
     <string name="mcp_server_edit">Изменить «%1$s»</string>
@@ -550,6 +550,9 @@
     <string name="settings_models">Модели</string>
     <string name="text_model_commands">Команды ИИ-агенту</string>
     <string name="text_model_needs_key">Нужен ключ OpenAI</string>
+    <string name="agent_model_luna_description">Экономичная, для простых команд</string>
+    <string name="agent_model_terra_description">Лучше в многошаговых командах</string>
+    <string name="agent_model_sol_description">Самая сильная и самая дорогая</string>
     <string name="settings_mode_on_device">Локально</string>
     <string name="model_on_device_description">Без ключа, прямо на телефоне</string>
     <string name="model_on_device_downloading">Модель речи загружается. Диктовка заработает после загрузки.</string>

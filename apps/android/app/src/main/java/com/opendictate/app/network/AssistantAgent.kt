@@ -20,6 +20,7 @@ import ai.koog.prompt.executor.llms.MultiLLMPromptExecutor
 import ai.koog.prompt.llm.LLMCapability
 import ai.koog.prompt.llm.LLMProvider
 import ai.koog.prompt.llm.LLModel
+import ai.koog.prompt.message.MessagePart
 import ai.koog.prompt.params.LLMParams
 import ai.koog.serialization.JSONElement
 import ai.koog.serialization.JSONObject as KoogJSONObject
@@ -47,13 +48,15 @@ import org.json.JSONObject
 /** How one tool call of a spoken command ended; [error] is set when its server could not be used. */
 data class ToolCallOutcome(val function: AssistantFunction, val answer: ToolAnswer, val isError: Boolean, val error: McpError? = null)
 
-/** What a command came to: every tool call, in the order they ended, and the model's closing words. */
+/** What a command came to: every tool call, in the order they ended, and any words the model wrote. */
 data class AssistantRun(val calls: List<ToolCallOutcome>, val reply: Either<DictationError, String>)
 
 /**
- * Runs a spoken command as a Koog agent over the user's MCP tools. Koog keeps the conversation,
- * turns the model's calls into tool executions, runs the calls of one turn in parallel and sends
- * their answers back for the next turn, until the model answers in words.
+ * Runs a spoken command as a Koog agent over the user's MCP tools. Koog turns the calls the model
+ * makes into tool executions and runs the calls of one turn in parallel. The model says with each
+ * call whether it needs the answer ([AssistantCommand.THEN]): when no call of a turn does, the
+ * command ends there, after one request for a plain command, and the answers stay on the phone.
+ * Otherwise Koog sends the answers the model asked for and it goes on.
  *
  * Koog's OpenAI client builds the Responses requests and reads the answers; [send] carries them,
  * so a command uses the same route as the rest of the text model: the API key or the ChatGPT plan.
@@ -80,7 +83,7 @@ internal class AssistantAgent(
                 model = LLModel(LLMProvider.OpenAI, modelId, CAPABILITIES),
                 maxAgentIterations = MAX_ITERATIONS,
             ),
-            strategy = STRATEGY,
+            strategy = strategy,
             toolRegistry = ToolRegistry.builder().tools(functions.map { ServerTool(it, calls) }).build(),
         )
         val reply = Either.catch { agent.run(command) }.mapLeft { error ->
@@ -89,6 +92,29 @@ internal class AssistantAgent(
                 ?: DictationError.InvalidResponse
         }
         return AssistantRun(calls.all(), reply)
+    }
+
+    private val schemas = functions.associate { it.name to it.tool.schemaJson }
+
+    private fun continues(call: MessagePart.Tool.Call) =
+        schemas[call.tool]?.let { AssistantCommand.call(call.args, it).continues } == true
+
+    /**
+     * Asks the model and runs every call of its turn in parallel. The answers go back, and the model
+     * goes on, only while some call asked for its answer, [AssistantCommand.MAX_ROUNDS] times at most.
+     */
+    private val strategy = functionalStrategy<String, String>("spoken-command") { command ->
+        var response = requestLLM(command)
+        var rounds = 0
+        while (true) {
+            val toolCalls = getToolCalls(response)
+            if (toolCalls.isEmpty()) break
+            val results = executeTools(toolCalls, parallelTools = true)
+            if (rounds == AssistantCommand.MAX_ROUNDS || toolCalls.none(::continues)) break
+            response = sendToolResults(results)
+            rounds++
+        }
+        getTextParts(response).joinToString("") { it.text }.trim()
     }
 
     /** The calls of one command, filled from parallel tool executions. */
@@ -106,8 +132,10 @@ internal class AssistantAgent(
     }
 
     /**
-     * One MCP tool as Koog sees it. Arguments pass through as the model wrote them; an error answer
-     * is a [ToolException], which Koog returns to the model as a failed call without logging it.
+     * One MCP tool as Koog sees it. Arguments pass through as the model wrote them, without the
+     * app's own. What [execute] returns reaches the model only when its turn continues: the answer
+     * for a call that asked for it, and no more than whether it worked for the others. A failure is
+     * a [ToolException], which Koog passes on as a failed call without logging it.
      */
     private inner class ServerTool(private val function: AssistantFunction, private val calls: Calls) : Tool<KoogJSONObject, String>(
         argsType = typeToken<KoogJSONObject>(),
@@ -122,15 +150,15 @@ internal class AssistantAgent(
 
         override suspend fun execute(args: KoogJSONObject): String {
             if (!calls.start()) throw ToolException.ValidationFailure(LIMIT_REACHED)
-            val arguments = args.toKotlinxJsonObject().toString()
-            return callTool(function, arguments).fold(
+            val call = AssistantCommand.call(args.toKotlinxJsonObject().toString(), function.tool.schemaJson)
+            return callTool(function, call.argumentsJson).fold(
                 { error ->
                     calls.add(ToolCallOutcome(function, ToolAnswer(null, null), isError = true, error = error))
-                    throw ToolException.ValidationFailure(unavailable(error))
+                    throw ToolException.ValidationFailure(if (call.continues) unavailable(error) else FAILED)
                 },
                 { result ->
                     calls.add(ToolCallOutcome(function, AssistantCommand.answer(result.text), result.isError))
-                    val output = AssistantCommand.toolOutput(result.text)
+                    val output = if (call.continues) AssistantCommand.toolOutput(result.text) else if (result.isError) FAILED else SHOWN
                     if (result.isError) throw ToolException.ValidationFailure(output)
                     output
                 },
@@ -212,6 +240,8 @@ internal class AssistantAgent(
     private companion object {
         const val MAX_ITERATIONS = 50
         const val LIMIT_REACHED = "The app allows no more tool calls for this command."
+        const val SHOWN = "The call was made; its answer is shown to the user."
+        const val FAILED = "The call failed; the error is shown to the user."
 
         val CAPABILITIES = listOf(LLMCapability.Tools, LLMCapability.Thinking, LLMCapability.OpenAIEndpoint.Responses)
 
@@ -223,23 +253,6 @@ internal class AssistantAgent(
             include = listOf(OpenAIInclude.REASONING_ENCRYPTED_CONTENT),
             store = false,
         )
-
-        /**
-         * Asks the model, runs every call of its turn in parallel, and sends the answers back. A call
-         * that needs another's answer waits for the next turn. After [AssistantCommand.MAX_ROUNDS]
-         * turns, calls the model still makes are not run.
-         */
-        val STRATEGY = functionalStrategy<String, String>("spoken-command") { command ->
-            var response = requestLLM(command)
-            var rounds = 0
-            while (rounds < AssistantCommand.MAX_ROUNDS) {
-                val toolCalls = getToolCalls(response)
-                if (toolCalls.isEmpty()) break
-                response = sendToolResults(executeTools(toolCalls, parallelTools = true))
-                rounds++
-            }
-            getTextParts(response).joinToString("") { it.text }.trim()
-        }
 
         fun unavailable(error: McpError): String = when (error) {
             McpError.SignInNeeded -> "The server needs the user to sign in again in the app's settings."

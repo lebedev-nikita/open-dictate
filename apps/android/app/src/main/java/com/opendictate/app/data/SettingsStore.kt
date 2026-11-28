@@ -85,6 +85,11 @@ class SettingsStore(context: Context) {
     }
 
     /** MCP servers for spoken commands, with the tools each last offered. Device-local, never synced. */
+    /** The model for AI agent commands; stays on this device with the MCP servers. */
+    var agentModel: com.opendictate.app.model.AgentModel
+        get() = com.opendictate.app.model.AgentModel.fromId(prefs.getString(KEY_AGENT_MODEL, null))
+        set(value) = prefs.edit { putString(KEY_AGENT_MODEL, value.id) }
+
     var mcpServers: List<McpServer>
         get() = McpServer.listFromJson(prefs.getString(KEY_MCP_SERVERS, null))
         set(value) = prefs.edit {
@@ -373,6 +378,7 @@ class SettingsStore(context: Context) {
         private const val KEY_LOG_BUTTON_MESSAGE = "log_button_message"
         private const val KEY_LOG_BUTTON_RELEASE = "log_button_release"
         private const val KEY_BUTTON_BINDINGS = "button_bindings"
+        private const val KEY_AGENT_MODEL = "agent_model"
         private const val KEY_MCP_SERVERS = "mcp_servers"
         private const val KEY_MCP_COMMANDS = "mcp_commands_available"
         private const val KEY_EXTERNAL_DICTATION_PACKAGES = "external_dictation_packages"

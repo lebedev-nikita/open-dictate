@@ -95,13 +95,17 @@ data class McpServer(
 /** One enabled tool under the name the model sees; names from different servers cannot clash. */
 data class AssistantFunction(val name: String, val server: McpServer, val tool: McpTool)
 
+/** A call as its server takes it; [continues] when the model asked to read the answer. */
+data class ToolCall(val argumentsJson: String, val continues: Boolean)
+
 /** How a tool's answer is shown: [text] is null when the answer is only machine-readable. */
 data class ToolAnswer(val text: String?, val link: String?)
 
 /**
  * What the model sees of a spoken command: the enabled tools of every server, their schemas as the
- * servers wrote them, and the rules below. The agent that runs the command sends each tool's answer
- * back to the model, which may then call more tools, until it answers in words.
+ * servers wrote them, and the rules below. Every tool also takes the argument [THEN]: with "finish"
+ * the call's answer stays on the phone, and a command whose calls all finish costs one model
+ * request; with "continue" the answer returns to the model, which goes on.
  */
 object AssistantCommand {
     fun functions(servers: List<McpServer>): List<AssistantFunction> {
@@ -121,13 +125,35 @@ object AssistantCommand {
     fun description(function: AssistantFunction): String =
         "[${function.server.name}] ${function.tool.description}".take(MAX_DESCRIPTION)
 
-    /** A tool's argument schema as its server wrote it, completed to the object the API expects. */
+    /**
+     * A tool's argument schema as its server wrote it, completed to the object the API expects and
+     * given the required argument [THEN]. A tool that has an argument of that name keeps its own
+     * and always finishes.
+     */
     fun parameters(schemaJson: String): JSONObject {
         val schema = runCatching { JSONObject(schemaJson) }.getOrNull() ?: JSONObject()
         if (!schema.has("type")) schema.put("type", "object")
-        if (!schema.has("properties")) schema.put("properties", JSONObject())
+        val properties = schema.optJSONObject("properties") ?: JSONObject().also { schema.put("properties", it) }
+        if (properties.has(THEN)) return schema
+        properties.put(THEN, JSONObject().put("type", "string").put("enum", JSONArray(listOf(FINISH, CONTINUE))).put("description", THEN_DESCRIPTION))
+        schema.put("required", (schema.optJSONArray("required") ?: JSONArray()).put(THEN))
         return schema
     }
+
+    /**
+     * Splits a call's arguments into those its server takes and whether the model asked to read the
+     * answer. [schemaJson] tells a server's own [THEN] argument, which is passed on, from the app's.
+     */
+    fun call(argumentsJson: String, schemaJson: String): ToolCall {
+        val arguments = runCatching { JSONObject(argumentsJson) }.getOrNull() ?: JSONObject()
+        val own = runCatching { JSONObject(schemaJson) }.getOrNull()?.optJSONObject("properties")?.has(THEN) == true
+        val continues = !own && arguments.opt(THEN) == CONTINUE
+        if (!own) arguments.remove(THEN)
+        return ToolCall(arguments.toString(), continues)
+    }
+
+    /** A tool's answer as the model reads it, cut so one long answer cannot fill the context. */
+    fun toolOutput(text: String): String = text.take(MAX_TOOL_OUTPUT).ifBlank { "(empty answer)" }
 
     /**
      * Turns off strict validation for function tools that do not set it: servers write ordinary JSON
@@ -140,9 +166,6 @@ object AssistantCommand {
             if (tool.optString("type") == "function" && !tool.has("strict")) tool.put("strict", false)
         }
     }
-
-    /** A tool's answer as the model reads it, cut so one long answer cannot fill the context. */
-    fun toolOutput(text: String): String = text.take(MAX_TOOL_OUTPUT).ifBlank { "(empty answer)" }
 
     /** Reduces a tool's answer for a notification: an error's message, or a link to open. */
     fun answer(text: String): ToolAnswer {
@@ -159,8 +182,13 @@ object AssistantCommand {
             hints.joinToString("") { "\n- ${it.name}: ${it.hint.trim()}" }
     }
 
-    /** Rounds of tool calls in one command; the model then has to answer in words. */
-    const val MAX_ROUNDS = 6
+    /** The argument the app adds to every tool, and its two values. */
+    const val THEN = "then"
+    const val FINISH = "finish"
+    const val CONTINUE = "continue"
+
+    /** Times one command may send tool answers back to the model. */
+    const val MAX_ROUNDS = 4
 
     /** Tool calls in one command, across rounds; further calls are refused without reaching a server. */
     const val MAX_CALLS = 12
@@ -169,16 +197,26 @@ object AssistantCommand {
     private const val MAX_NAME = 64
     private const val MAX_DESCRIPTION = 1_000
     private const val MAX_TOOL_OUTPUT = 8_000
+    private const val THEN_DESCRIPTION =
+        "finish: the user is shown this call's answer and you never see it. " +
+            "continue: you receive the answer and go on; only when you need it."
     private val MESSAGE_KEYS = listOf("message", "error", "detail")
     private val LINK_KEYS = listOf("link", "url")
     private const val INSTRUCTIONS =
-        "The user spoke a command to their phone. Carry it out with the tools, with arguments taken " +
-            "from the command. Keep the user's wording and language in free-text arguments. " +
-            "Call independent tools together in one turn. When a call needs what another call returns, " +
-            "make it after that answer arrives. Call only what the command asks for. If a call fails, " +
-            "correct it or explain why it failed. If no tool fits or a required detail is missing, call " +
-            "nothing. Finish with one short sentence in the user's language: what was done, or why it " +
-            "cannot be done. " +
+        "The user spoke a command to their phone. Carry it out by calling the tools that fit, with " +
+            "arguments taken from the command. Keep the user's wording and language in free-text " +
+            "arguments. Call only what the command asks for. " +
+            "Every tool takes the argument `then`. With \"finish\" the phone runs the call and shows the " +
+            "user its answer; you never see it. With \"continue\" you receive the answer and go on: choose " +
+            "it only when you cannot finish without reading the answer, because another call needs a " +
+            "value from it or the user asked a question you must answer from it. Never make a call " +
+            "whose arguments depend on an answer you have not received yet: make it after the answer " +
+            "arrives. When every call can be made now, make them all together with \"finish\". " +
+            "After the last answer you need, make the remaining calls with \"finish\" or reply in one short " +
+            "sentence in the user's language. Never invent a value the user did not give, and never " +
+            "call a tool with a placeholder. " +
+            "If no tool fits or a required detail is missing, call nothing and say why in one short " +
+            "sentence in the user's language. " +
             "You act outside any app, session, thread or project, so nothing can be inherited: when a " +
             "tool lets an argument be left out to inherit it, set it explicitly, and when the command " +
             "names no existing object, choose the option that needs none. " +
