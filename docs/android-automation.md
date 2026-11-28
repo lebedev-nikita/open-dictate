@@ -87,12 +87,18 @@ same log line and count as presses.
 The AI agent command dictates a command for the tools of your MCP servers. With
 a hold, letting go sends it; with a press, the next press does. OpenDictate sends
 the text to the text model together with the tools you enabled on your MCP
-servers, and the phone calls the tools the model chooses. Independent calls run
-together; a call that needs another's answer waits for it, so a command can
-first look something up and then act on it. Every answer, errors included, goes
-back to the model, which closes with a short sentence. A command makes at most
-6 rounds and 12 tool calls. The outcome appears in the banner described below;
-if a tool's answer holds a link, a tap opens the last one.
+servers, and the phone calls the tools the model chooses, several at once when
+the command asks for more than one action. A plain command takes one request to
+the model, and the tools' answers stay on the phone. When the model needs an
+answer to go on, to look something up and then act on it or to answer a
+question, that answer goes back to it, at most 4 times; a command makes at most
+12 tool calls. A refused call is retried only if the model asked to read its
+answer. The outcome appears in the banner described below; if a tool's answer
+holds a link, a tap opens the last one.
+
+Choose the model under **Settings → Models → AI agent commands**. GPT-6 Luna is
+the default; GPT-6.1 Terra and GPT-6.2 Sol follow multi-step commands more
+reliably and cost more.
 
 A banner at the top of the screen follows the command: your words as they are
 recognized, the transcription, the agent at work, then what it did. Commands

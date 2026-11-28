@@ -69,13 +69,53 @@ class McpTest {
     }
 
     @Test
-    fun aToolWithoutASchemaStillGetsAnObjectSchema() {
-        val parameters = AssistantCommand.parameters("")
-        assertEquals("object", parameters.getString("type"))
-        assertEquals(0, parameters.getJSONObject("properties").length())
-        val written = AssistantCommand.parameters("""{"properties":{"room":{"type":"string","enum":["кухня","спальня"]}}}""")
+    fun everyToolGetsAnObjectSchemaWithTheRequiredThenArgument() {
+        val bare = AssistantCommand.parameters("")
+        assertEquals("object", bare.getString("type"))
+        assertEquals(listOf("then"), bare.getJSONObject("properties").keys().asSequence().toList())
+        assertEquals("""["then"]""", bare.getJSONArray("required").toString())
+
+        val written = AssistantCommand.parameters("""{"properties":{"room":{"type":"string","enum":["кухня","спальня"]}},"required":["room"]}""")
         assertEquals("object", written.getString("type"))
         assertEquals(2, written.getJSONObject("properties").getJSONObject("room").getJSONArray("enum").length())
+        assertEquals("""["finish","continue"]""", written.getJSONObject("properties").getJSONObject("then").getJSONArray("enum").toString())
+        assertEquals("""["room","then"]""", written.getJSONArray("required").toString())
+    }
+
+    @Test
+    fun aCallIsSplitIntoTheServersArgumentsAndTheModelsWish() {
+        val schema = """{"type":"object","properties":{"room":{"type":"string"}}}"""
+        assertEquals(ToolCall("""{"room":"кухня"}""", continues = true), AssistantCommand.call("""{"room":"кухня","then":"continue"}""", schema))
+        assertEquals(ToolCall("""{"room":"кухня"}""", continues = false), AssistantCommand.call("""{"room":"кухня","then":"finish"}""", schema))
+        // A model that leaves the argument out, or writes nonsense, finishes.
+        assertEquals(ToolCall("""{"room":"кухня"}""", continues = false), AssistantCommand.call("""{"room":"кухня"}""", schema))
+        assertEquals(ToolCall("{}", continues = false), AssistantCommand.call("not json", schema))
+    }
+
+    @Test
+    fun aToolWithItsOwnThenArgumentKeepsItAndFinishes() {
+        val schema = """{"type":"object","properties":{"then":{"type":"string","description":"What to run afterwards"}},"required":["then"]}"""
+        val parameters = AssistantCommand.parameters(schema)
+        assertEquals("What to run afterwards", parameters.getJSONObject("properties").getJSONObject("then").getString("description"))
+        assertEquals("""["then"]""", parameters.getJSONArray("required").toString())
+        assertEquals(ToolCall("""{"then":"continue"}""", continues = false), AssistantCommand.call("""{"then":"continue"}""", schema))
+    }
+
+    @Test
+    fun aLongToolAnswerIsCutForTheModel() {
+        assertEquals(8_000, AssistantCommand.toolOutput("x".repeat(20_000)).length)
+        assertEquals("(empty answer)", AssistantCommand.toolOutput(" "))
+        assertEquals("ok", AssistantCommand.toolOutput("ok"))
+    }
+
+    @Test
+    fun agentModelsAreKnownByTheirIds() {
+        assertEquals(listOf("gpt-6-luna", "gpt-6.1-terra", "gpt-6.2-sol"), AgentModel.entries.map { it.id })
+        assertEquals(AgentModel.SOL, AgentModel.fromId("gpt-6.2-sol"))
+        // A stored id the app no longer offers falls back to the default.
+        assertEquals(AgentModel.LUNA, AgentModel.fromId("gpt-5.6-sol"))
+        assertEquals(AgentModel.LUNA, AgentModel.fromId(null))
+        assertEquals(TextProcessingModel.ID, AgentModel.DEFAULT.id)
     }
 
     @Test
@@ -86,13 +126,6 @@ class McpTest {
         assertTrue(tools.getJSONObject(1).getBoolean("strict"))
         assertFalse(tools.getJSONObject(2).has("strict"))
         assertEquals(JSONObject("{}").toString(), AssistantCommand.withLenientTools(JSONObject("{}")).toString())
-    }
-
-    @Test
-    fun aLongToolAnswerIsCutForTheModel() {
-        assertEquals(8_000, AssistantCommand.toolOutput("x".repeat(20_000)).length)
-        assertEquals("(empty answer)", AssistantCommand.toolOutput(" "))
-        assertEquals("ok", AssistantCommand.toolOutput("ok"))
     }
 
     @Test

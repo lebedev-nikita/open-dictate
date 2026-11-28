@@ -80,10 +80,13 @@ moves to the agent's notification; swiped aside it closes. Keep the log out of t
 without a bound button, and no unfiltered reader outside binding.
 
 `AssistantCommands` carries out a spoken command with `AssistantAgent`, a Koog
-agent over the enabled tools of the user's MCP servers (`AssistantCommand`). The
-model may call several tools in one turn, which run in parallel, or call them one
-after another; every answer returns to the model until it replies in words, within
-`MAX_ROUNDS` turns and `MAX_CALLS` calls. Koog's OpenAI client builds the Responses
+agent over the enabled tools of the user's MCP servers (`AssistantCommand`), on the
+`AgentModel` chosen under Models (Luna, Terra or Sol; kept on the device). Every tool
+gets the required argument `then`, removed before the call reaches its server: with
+`finish` the answer stays on the phone, and a command whose calls all finish is one
+model request; with `continue` that answer returns to the model, within `MAX_ROUNDS`
+and `MAX_CALLS`. Calls of one turn run in parallel. A separate signal tool failed on
+Luna; measure on every `AgentModel` before changing the instructions or `then`. Koog's OpenAI client builds the Responses
 requests, `OpenAiTranscriptionClient` sends them on the key or plan route, and tools
 run through `McpClient` (MCP Kotlin SDK over Streamable HTTP). Koog logs prompts and
 tool data through SLF4J: keep `slf4j-simple` excluded so SLF4J has no provider. `McpSignIn` signs in with AppAuth and a loopback redirect.
