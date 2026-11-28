@@ -6,6 +6,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -13,6 +14,7 @@ import arrow.core.getOrElse
 import com.opendictate.app.OpenDictateApplication
 import com.opendictate.app.R
 import com.opendictate.app.data.McpSecrets
+import com.opendictate.app.data.McpServerIcons
 import com.opendictate.app.data.SecureApiKeyStore
 import com.opendictate.app.data.SettingsStore
 import com.opendictate.app.data.TranscriptHistoryItem
@@ -37,6 +39,7 @@ import com.opendictate.app.model.TranscriptionModel
 import com.opendictate.app.model.TranscriptionResponseTimeout
 import com.opendictate.app.network.McpClient
 import com.opendictate.app.network.McpError
+import com.opendictate.app.network.McpRegistryClient
 import com.opendictate.app.network.McpSignIn
 import com.opendictate.app.network.OpenAiTranscriptionClient
 import com.opendictate.app.service.AssistantCommands
@@ -90,6 +93,8 @@ data class MainUiState(
     val mcpSignedIn: Set<String> = emptySet(),
     val mcpBusy: Set<String> = emptySet(),
     val mcpErrors: Map<String, McpError> = emptyMap(),
+    /** Icons saved for servers added from the MCP Registry. */
+    val mcpIcons: Map<String, Bitmap> = emptyMap(),
     val externalDictationEnabled: Boolean = false,
     val externalDictationApps: List<InstalledApp> = emptyList(),
     val transcriptionResponseTimeoutSeconds: Int? = TranscriptionResponseTimeout.DEFAULT_SECONDS,
@@ -113,6 +118,7 @@ data class HistoryUiState(
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val settings = SettingsStore(application)
     private val mcpSecrets = McpSecrets(application)
+    private val mcpIcons = McpServerIcons(application)
     private val selectionDictionaryComponent = ComponentName(
         application,
         AddToDictionaryActivity::class.java,
@@ -159,6 +165,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     init {
         refreshModelCatalog()
         refreshOnDevice()
+        viewModelScope.launch {
+            val icons = withContext(Dispatchers.IO) { mcpIcons.load(settings.mcpServers.map(McpServer::id)) }
+            mutableState.update { it.copy(mcpIcons = icons) }
+        }
         viewModelScope.launch {
             (application as OpenDictateApplication).driveSync.state.collect {
                 mutableState.update { current -> current.copy(model = settings.model, prompt = settings.prompt,
@@ -462,8 +472,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         mutableState.update { it.copy(buttonBindings = bindings) }
     }
 
-    /** Saves a server; a pasted [token] replaces the stored one. Its tools are then listed anew. */
-    fun saveMcpServer(server: McpServer, token: String?) {
+    /**
+     * Saves a server; a pasted [token] replaces the stored one. Its tools are then listed anew. A
+     * server found in the MCP Registry brings the address of its [icon], which is kept on the phone.
+     */
+    fun saveMcpServer(server: McpServer, token: String?, icon: String? = null) {
         val previous = settings.mcpServers.firstOrNull { it.id == server.id }
         if (token != null) mcpSecrets.save(server.id, token)
         // A token belongs to the address and sign-in it was issued for.
@@ -471,10 +484,29 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val addressChanged = previous != null && previous.url != server.url
         storeMcpServers(settings.mcpServers.filterNot { it.id == server.id } + if (addressChanged) server.copy(tools = emptyList(), enabledTools = emptySet()) else server)
         if (mcpSecrets.hasToken(server)) refreshMcpTools(server.id)
+        when {
+            icon != null -> saveMcpIcon(server.id, icon)
+            // The icon belonged to the service at the former address.
+            addressChanged -> forgetMcpIcon(server.id)
+        }
+    }
+
+    private fun saveMcpIcon(serverId: String, url: String) = viewModelScope.launch {
+        val bitmap = McpRegistryClient.icon(url) ?: return@launch
+        if (settings.mcpServers.none { it.id == serverId }) return@launch
+        if (withContext(Dispatchers.IO) { mcpIcons.save(serverId, bitmap) }) {
+            mutableState.update { it.copy(mcpIcons = it.mcpIcons + (serverId to bitmap)) }
+        }
+    }
+
+    private fun forgetMcpIcon(serverId: String) {
+        mcpIcons.delete(serverId)
+        mutableState.update { it.copy(mcpIcons = it.mcpIcons - serverId) }
     }
 
     fun deleteMcpServer(serverId: String) {
         mcpSecrets.clear(serverId)
+        forgetMcpIcon(serverId)
         storeMcpServers(settings.mcpServers.filterNot { it.id == serverId })
     }
 

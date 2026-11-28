@@ -507,6 +507,12 @@
     <string name="mcp_server_add">Добавить сервер</string>
     <string name="mcp_server_sheet_edit">Изменить сервер</string>
     <string name="mcp_server_edit">Изменить «%1$s»</string>
+    <string name="mcp_registry_search">Найти в реестре MCP</string>
+    <string name="mcp_registry_hint">Или введите адрес ниже</string>
+    <string name="mcp_registry_nothing">Ничего не найдено. Названия в реестре — латиницей</string>
+    <string name="mcp_registry_failed">Реестр MCP недоступен</string>
+    <string name="mcp_registry_more">Уточните запрос, чтобы увидеть остальные</string>
+    <string name="mcp_registry_clear">Очистить поиск</string>
     <string name="mcp_server_name">Название</string>
     <string name="mcp_server_url">Адрес</string>
     <string name="mcp_server_url_error">Введите адрес, начинающийся с https://</string>

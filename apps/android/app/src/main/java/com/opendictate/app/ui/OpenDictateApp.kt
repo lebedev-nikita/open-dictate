@@ -170,6 +170,7 @@ fun OpenDictateApp(viewModel: MainViewModel = viewModel()) {
                     onAllToolsEnabled = viewModel::setAllMcpToolsEnabled,
                     onTryCommand = viewModel::runAssistantCommand,
                     modifier = Modifier.padding(padding),
+                    icons = state.mcpIcons,
                 )
             } else if (showHardwareButton) {
                 HardwareButtonScreen(
