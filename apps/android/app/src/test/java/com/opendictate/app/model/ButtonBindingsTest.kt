@@ -142,4 +142,52 @@ class ButtonBindingsTest {
         assertEquals(ButtonBindings().bind(DICTATION, volumeDown, HOLD), ButtonBindings.fromLegacy(DictationKeys.VOLUME_DOWN, null))
         assertEquals(ButtonBindings(), ButtonBindings.fromLegacy(0, null))
     }
+
+    @Test
+    fun aHiddenButtonKeepsItsNameWhileBound() {
+        val bindings = ButtonBindings()
+            .bind(DICTATION, plusKey, PRESS)
+            .bind(AGENT_COMMAND, plusKey, HOLD)
+            .rename(plusKey, "  Plus\n  Key ")
+        assertEquals("Plus Key", bindings.nameOf(plusKey))
+        // Moving one action away keeps the button and its name.
+        assertEquals("Plus Key", bindings.unbind(DICTATION).nameOf(plusKey))
+        // A name goes with the last action of its button, so binding it again starts unnamed.
+        val unbound = bindings.unbind(DICTATION).unbind(AGENT_COMMAND)
+        assertTrue(unbound.logNames.isEmpty())
+        assertNull(unbound.bind(DICTATION, plusKey, PRESS).nameOf(plusKey))
+    }
+
+    @Test
+    fun blankOrUnboundNamesAreRefused() {
+        val bindings = ButtonBindings().bind(DICTATION, plusKey, PRESS).rename(plusKey, "Plus Key")
+        assertNull(bindings.rename(plusKey, "   ").nameOf(plusKey))
+        assertSame(bindings, bindings.rename(pressOnly, "Other"))
+        assertEquals("x".repeat(ButtonBindings.MAX_NAME_LENGTH), bindings.rename(plusKey, "x".repeat(100)).nameOf(plusKey))
+    }
+
+    @Test
+    fun removingAButtonDropsEveryActionAndItsName() {
+        val bindings = ButtonBindings()
+            .bind(DICTATION, plusKey, PRESS)
+            .bind(AGENT_COMMAND, plusKey, HOLD)
+            .bind(VOICE_EDIT, volumeDown, HOLD)
+            .rename(plusKey, "Plus Key")
+            .remove(plusKey)
+        assertEquals(listOf(volumeDown), bindings.buttons)
+        assertTrue(bindings.logNames.isEmpty())
+    }
+
+    @Test
+    fun namesSurviveStorage() {
+        val bindings = ButtonBindings()
+            .bind(DICTATION, plusKey, PRESS)
+            .bind(VOICE_EDIT, pressOnly, PRESS)
+            .rename(plusKey, "Plus Key")
+        val restored = ButtonBindings.fromJson(bindings.toJson())
+        assertEquals(bindings, restored)
+        assertNull(restored.nameOf(pressOnly))
+        // Older settings without names still load.
+        assertEquals(ButtonBindings(bindings.bindings), ButtonBindings.fromJson(ButtonBindings(bindings.bindings).toJson()))
+    }
 }

@@ -69,9 +69,29 @@ sealed interface PhoneButton {
 
 data class ButtonBinding(val action: ButtonAction, val button: PhoneButton, val gesture: ButtonGesture)
 
-/** Which button and gesture run each action. An action has at most one; a button's gesture runs one action. */
-data class ButtonBindings(val bindings: List<ButtonBinding> = emptyList()) {
+/**
+ * Which button and gesture run each action. An action has at most one; a button's gesture runs one
+ * action. A button found in the log has no name of its own, so the user can give it one in [logNames];
+ * a name lasts while the button is bound.
+ */
+data class ButtonBindings(
+    val bindings: List<ButtonBinding> = emptyList(),
+    val logNames: Map<LogButtonSignature, String> = emptyMap(),
+) {
     fun forAction(action: ButtonAction): ButtonBinding? = bindings.firstOrNull { it.action == action }
+
+    /** The name the user gave [button], or null for the default one. */
+    fun nameOf(button: PhoneButton.Log): String? = logNames[button.signature]
+
+    /** Names a bound [button]; a blank [name] restores the default one. */
+    fun rename(button: PhoneButton.Log, name: String): ButtonBindings {
+        if (button !in buttons) return this
+        val cleaned = cleanName(name)
+        return copy(logNames = if (cleaned == null) logNames - button.signature else logNames + (button.signature to cleaned))
+    }
+
+    /** Removes [button] with every action it runs. */
+    fun remove(button: PhoneButton): ButtonBindings = withBindings(bindings.filter { it.button != button })
 
     fun actionFor(button: PhoneButton, gesture: ButtonGesture): ButtonAction? =
         bindings.firstOrNull { it.button == button && it.gesture == gesture }?.action
@@ -101,10 +121,16 @@ data class ButtonBindings(val bindings: List<ButtonBinding> = emptyList()) {
         if (gesture !in button.gestures || gesture in takenGestures(button, action)) return this
         val binding = ButtonBinding(action, button, gesture)
         val index = bindings.indexOfFirst { it.action == action }
-        return ButtonBindings(if (index < 0) bindings + binding else bindings.toMutableList().also { it[index] = binding })
+        return withBindings(if (index < 0) bindings + binding else bindings.toMutableList().also { it[index] = binding })
     }
 
-    fun unbind(action: ButtonAction): ButtonBindings = ButtonBindings(bindings.filter { it.action != action })
+    fun unbind(action: ButtonAction): ButtonBindings = withBindings(bindings.filter { it.action != action })
+
+    /** Names of buttons that are no longer bound go with them. */
+    private fun withBindings(updated: List<ButtonBinding>): ButtonBindings {
+        val bound = updated.mapNotNullTo(HashSet()) { (it.button as? PhoneButton.Log)?.signature }
+        return ButtonBindings(updated, logNames.filterKeys { it in bound })
+    }
 
     fun toJson(): String = JSONArray(bindings.map { binding ->
         JSONObject()
@@ -116,6 +142,7 @@ data class ButtonBindings(val bindings: List<ButtonBinding> = emptyList()) {
                     is PhoneButton.Log -> put("logTag", button.signature.tag)
                         .put("logMessage", button.signature.message)
                         .put("logRelease", button.signature.releaseLogged)
+                        .apply { logNames[button.signature]?.let { put("logName", it) } }
                     PhoneButton.AccessibilityShortcut -> put("system", SYSTEM_ACCESSIBILITY_SHORTCUT)
                     PhoneButton.FingerprintSensor -> put("system", SYSTEM_FINGERPRINT)
                 }
@@ -125,9 +152,15 @@ data class ButtonBindings(val bindings: List<ButtonBinding> = emptyList()) {
     companion object {
         private const val SYSTEM_ACCESSIBILITY_SHORTCUT = "accessibilityShortcut"
         private const val SYSTEM_FINGERPRINT = "fingerprint"
+        const val MAX_NAME_LENGTH = 40
+
+        /** Trimmed to one line of [MAX_NAME_LENGTH] characters; null when nothing is left. */
+        fun cleanName(name: String): String? =
+            name.replace(Regex("""\s+"""), " ").trim().take(MAX_NAME_LENGTH).trimEnd().ifEmpty { null }
 
         fun fromJson(json: String?): ButtonBindings {
             val array = runCatching { JSONArray(json ?: return ButtonBindings()) }.getOrNull() ?: return ButtonBindings()
+            val names = HashMap<LogButtonSignature, String>()
             val parsed = (0 until array.length()).mapNotNull { index ->
                 val item = array.optJSONObject(index) ?: return@mapNotNull null
                 val action = ButtonAction.entries.firstOrNull { it.name == item.optString("action") } ?: return@mapNotNull null
@@ -142,10 +175,12 @@ data class ButtonBindings(val bindings: List<ButtonBinding> = emptyList()) {
                         else -> null
                     }
                 } ?: return@mapNotNull null
+                if (button is PhoneButton.Log) cleanName(item.optString("logName"))?.let { names[button.signature] = it }
                 ButtonBinding(action, button, gesture)
             }
-            // Bound through the same rules, so stored data cannot break them.
-            return parsed.fold(ButtonBindings()) { bindings, binding -> bindings.bind(binding.action, binding.button, binding.gesture) }
+            // Bound and named through the same rules, so stored data cannot break them.
+            val bound = parsed.fold(ButtonBindings()) { bindings, binding -> bindings.bind(binding.action, binding.button, binding.gesture) }
+            return names.entries.fold(bound) { bindings, (signature, name) -> bindings.rename(PhoneButton.Log(signature), name) }
         }
 
         /**

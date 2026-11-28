@@ -73,7 +73,8 @@ class SystemTriggersScreenTest {
     private fun render(state: MainUiState) {
         compose.setContent {
             OpenDictateTheme(AppTheme.LIGHT) {
-                HardwareButtonScreen(state, onBack = {}, onBind = { _, _, _ -> }, onUnbind = {}, onMcpServers = {})
+                HardwareButtonScreen(state, onBack = {}, onBind = { _, _, _ -> }, onUnbind = {},
+                    onRenameLogButton = { _, _ -> }, onRemoveButton = {}, onMcpServers = {})
             }
         }
     }

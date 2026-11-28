@@ -176,6 +176,8 @@ fun OpenDictateApp(viewModel: MainViewModel = viewModel()) {
                     onBack = { showHardwareButton = false },
                     onBind = viewModel::bindButton,
                     onUnbind = viewModel::unbindButton,
+                    onRenameLogButton = viewModel::renameLogButton,
+                    onRemoveButton = viewModel::removeButton,
                     onMcpServers = { showMcpServers = true },
                     modifier = Modifier.padding(padding),
                 )

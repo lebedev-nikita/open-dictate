@@ -398,6 +398,9 @@
     <string name="phone_buttons_hidden_title">Кнопки из системного журнала</string>
     <string name="phone_button_hidden">Скрытая кнопка</string>
     <string name="phone_button_hidden_numbered">Скрытая кнопка %1$d</string>
+    <string name="phone_button_name_label">Название</string>
+    <string name="phone_button_log_tag">Тег журнала: %1$s</string>
+    <string name="phone_button_remove">Удалить кнопку</string>
     <string name="phone_button_binding">%1$s · %2$s</string>
     <string name="phone_button_label">Кнопка</string>
     <string name="phone_button_bind_new">Другая кнопка</string>
