@@ -34,6 +34,17 @@ class SettingsStore(context: Context) {
         prefs.edit { remove("custom_transcription_prompt"); remove("transcription_prompt_configured"); remove("transformation_model"); remove("transformation_model_id") }
         // Left by the removed Gemini Nano text model.
         prefs.edit { remove("on_device_text_processing") }
+        if (!prefs.contains(KEY_MCP_LONG_LISTS_ENABLED)) {
+            val servers = McpServer.listFromJson(prefs.getString(KEY_MCP_SERVERS, null))
+            val enabled = McpServer.enableLongListsLeftOff(servers)
+            prefs.edit {
+                if (enabled != servers) {
+                    putString(KEY_MCP_SERVERS, McpServer.listToJson(enabled))
+                    putBoolean(KEY_MCP_COMMANDS, enabled.any { it.activeTools.isNotEmpty() })
+                }
+                putBoolean(KEY_MCP_LONG_LISTS_ENABLED, true)
+            }
+        }
     }
 
     var theme: AppTheme
@@ -380,6 +391,7 @@ class SettingsStore(context: Context) {
         private const val KEY_BUTTON_BINDINGS = "button_bindings"
         private const val KEY_AGENT_MODEL = "agent_model"
         private const val KEY_MCP_SERVERS = "mcp_servers"
+        private const val KEY_MCP_LONG_LISTS_ENABLED = "mcp_long_lists_enabled"
         private const val KEY_MCP_COMMANDS = "mcp_commands_available"
         private const val KEY_EXTERNAL_DICTATION_PACKAGES = "external_dictation_packages"
         private const val KEY_TRANSCRIPTION_RESPONSE_TIMEOUT = "transcription_response_timeout_seconds"

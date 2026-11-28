@@ -281,7 +281,10 @@ phone; when every call finishes, the command is one request. A call marked
 learns only whether they worked. An answer the model reads can steer its next
 calls among the enabled tools: the model is told to treat answers as data, but
 tools should be enabled together only when the user trusts them with each other's
-data. Koog, which runs the agent, logs through SLF4J; `slf4j-simple` is excluded, so
+data. A server's tools are all enabled when it is added. Past about 300 000
+characters of tool definitions, the request defers their schemas to OpenAI's
+hosted tool search, which loads them within the same response from the request
+itself; no server is contacted by OpenAI. Koog, which runs the agent, logs through SLF4J; `slf4j-simple` is excluded, so
 SLF4J has no provider and discards those lines.
 The banner and the notification open only an `https://` link from the tool's answer. A double
 press records only while the app's own accessibility overlay shows the

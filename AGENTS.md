@@ -86,7 +86,10 @@ gets the required argument `then`, removed before the call reaches its server: w
 `finish` the answer stays on the phone, and a command whose calls all finish is one
 model request; with `continue` that answer returns to the model, within `MAX_ROUNDS`
 and `MAX_CALLS`. Calls of one turn run in parallel. A separate signal tool failed on
-Luna; measure on every `AgentModel` before changing the instructions or `then`. Koog's OpenAI client builds the Responses
+Luna; measure on every `AgentModel` before changing the instructions or `then`.
+A server's tools are enabled whole when added. `ToolSearch` defers schemas to
+hosted tool search only past `DEFER_ABOVE_CHARS`: up to 400 tools, sending the
+whole list was faster on every model, cached or not. Koog's OpenAI client builds the Responses
 requests, `OpenAiTranscriptionClient` sends them on the key or plan route, and tools
 run through `McpClient` (MCP Kotlin SDK over Streamable HTTP). Koog logs prompts and
 tool data through SLF4J: keep `slf4j-simple` excluded so SLF4J has no provider. `McpSignIn` signs in with AppAuth and a loopback redirect.

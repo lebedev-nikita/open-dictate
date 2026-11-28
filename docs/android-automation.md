@@ -140,8 +140,11 @@ Add servers under **Settings → Integrations → MCP servers**:
 - **Trust certificates installed on the device**: for a server in your own
   network whose certificate comes from your own certificate authority. Install
   that authority in Android's settings first.
-- **Tools**: a server with more than 20 tools starts with none enabled. Enable
-  the few you will speak to; every enabled tool is sent with each command.
+- **Tools**: a server starts with all of its tools enabled. Turn off the ones
+  the model should never call; every enabled tool is sent with each command.
+  When the enabled tools' definitions pass about 300 000 characters, each
+  server is sent as a list of tool names, and the model loads the schemas it
+  needs through OpenAI's tool search within the same request.
 - **Note for the model**: optional words sent with each command, such as the
   project to use when you name none.
 

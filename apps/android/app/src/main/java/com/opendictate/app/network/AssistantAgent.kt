@@ -33,6 +33,7 @@ import com.opendictate.app.model.AssistantCommand
 import com.opendictate.app.model.AssistantFunction
 import com.opendictate.app.model.DictationError
 import com.opendictate.app.model.ToolAnswer
+import com.opendictate.app.model.ToolSearch
 import kotlin.reflect.KClass
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -73,7 +74,7 @@ internal class AssistantAgent(
             // The transport authorizes each request itself, with a key or a plan token.
             apiKey = "",
             settings = OpenAIClientSettings(),
-            httpClientFactory = TransportFactory(send),
+            httpClientFactory = TransportFactory(send, ToolSearch.forFunctions(functions)),
             toolsConverter = ServerSchemas(functions),
         )
         val agent = AIAgent(
@@ -176,7 +177,10 @@ internal class AssistantAgent(
         }
     }
 
-    private class TransportFactory(private val send: suspend (JSONObject) -> Either<DictationError, JSONObject>) : KoogHttpClient.Factory {
+    private class TransportFactory(
+        private val send: suspend (JSONObject) -> Either<DictationError, JSONObject>,
+        private val search: ToolSearch?,
+    ) : KoogHttpClient.Factory {
         override fun create(
             clientName: String,
             baseUrl: String,
@@ -186,14 +190,15 @@ internal class AssistantAgent(
             connectTimeoutMillis: Long,
             socketTimeoutMillis: Long,
             json: Json,
-        ): KoogHttpClient = Transport(clientName, json, send)
+        ): KoogHttpClient = Transport(clientName, json, send, search)
     }
 
-    /** Carries Koog's Responses requests; nothing else in Koog's client is used. */
+    /** Carries Koog's Responses requests, through [search] for a long tool list; nothing else in Koog's client is used. */
     private class Transport(
         override val clientName: String,
         private val json: Json,
         private val send: suspend (JSONObject) -> Either<DictationError, JSONObject>,
+        private val search: ToolSearch?,
     ) : KoogHttpClient {
         @OptIn(InternalSerializationApi::class)
         override suspend fun <T : Any, R : Any> post(
@@ -205,7 +210,8 @@ internal class AssistantAgent(
             headers: Map<String, String>,
         ): R {
             val body = requestBody as? String ?: throw UnsupportedOperationException("Only serialized requests are sent")
-            val response = send(AssistantCommand.withLenientTools(JSONObject(body))).fold({ throw ModelRequestFailed(it) }, { it })
+            val request = AssistantCommand.withLenientTools(JSONObject(body)).let { search?.request(it) ?: it }
+            val response = send(request).fold({ throw ModelRequestFailed(it) }, { search?.response(it) ?: it })
             return json.decodeFromString(responseType.serializer(), response.toString())
         }
 
