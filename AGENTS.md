@@ -19,12 +19,20 @@ The user chooses between two paths:
   language on the phone, preferring Gemini Nano) streams the same PCM to ML Kit
   speech recognition and applies partial text like `LIVE`. It needs no key, and
   the choice stays on the device, outside Drive sync. Text processing, voice
-  editing and spoken commands always use the OpenAI text model and need a key.
+  editing and spoken commands use the OpenAI text model and need a key, unless
+  the own text API is on.
+
+On Android the text model has three routes, resolved by `TextRoute`: the user's
+own text API (`TextApi`: an address, OpenAI Responses or Anthropic Messages, a
+model and an optional key in its own Keystore namespace, kept on the device) wins
+while it is on, then the ChatGPT plan, then the OpenAI key. Transcription always
+uses the OpenAI key; no route falls back to another.
 
 ML Kit's usage statistics are dropped by removing the datatransport backend
 from the manifest; keep it removed, and check that it still is after ML Kit updates.
 
-There is no backend. Audio goes directly from the device to OpenAI. The user
+There is no backend. Audio goes directly from the device to OpenAI; text goes to
+OpenAI or to the user's own text API. The user
 supplies the API key, secured with Android Keystore or macOS Keychain. Preserve this
 privacy boundary: never log keys, audio, transcripts, focused-field contents,
 or raw OpenAI payloads; never add analytics or persistent audio storage without
@@ -93,6 +101,12 @@ whole list was faster on every model, cached or not. Koog's OpenAI client builds
 requests, `OpenAiTranscriptionClient` sends them on the key or plan route, and tools
 run through `McpClient` (MCP Kotlin SDK over Streamable HTTP). Koog logs prompts and
 tool data through SLF4J: keep `slf4j-simple` excluded so SLF4J has no provider. `McpSignIn` signs in with AppAuth and a loopback redirect. Adding a server can search the official MCP Registry (`McpRegistry`, `McpRegistryClient`); only the search words leave the phone, and the icon of a server added from it is kept in `McpServerIcons`, deleted with the server or a new address.
+On the own text API the agent runs on its model, Koog's OpenAI or Anthropic client
+by protocol, without hosted tool search; `AnthropicMessages` gives Anthropic tools
+their servers' schemas. Text processing builds Responses requests on every route,
+and `AnthropicMessages` translates them for an Anthropic server. Proxies vary:
+check changes on both protocols against a real compatible server, such as the one
+in the root `.env`.
 Servers and tool lists live in `SettingsStore`, tokens in `McpSecrets`; never log
 commands, tool arguments, tool answers or tokens.
 
@@ -260,7 +274,12 @@ and notary credentials outside Git. The root Gradle wrappers forward to
 `apps/android`, preserving existing Android build commands.
 
 Android temporary WAV files must remain cache-only and be deleted in `finally`. Keep
-`android:allowBackup="false"`, cleartext traffic disabled, and accessibility
-scope limited to keyboard detection and focused-field insertion. Review
+`android:allowBackup="false"` and accessibility
+scope limited to keyboard detection and focused-field insertion. The network
+security config permits cleartext only because Android cannot scope it to address
+ranges: plain HTTP is allowed solely for the own text API to local-network hosts
+(`TextApiAddress`), checked before every request, with redirects off. Every other
+connection must stay on fixed HTTPS/WSS endpoints or require `https://`, with
+`followSslRedirects(false)` so no redirect leaves HTTPS. Review
 `PRIVACY.md` and `SECURITY.md` whenever data handling, permissions, networking,
 or storage changes.

@@ -8,6 +8,7 @@ import com.opendictate.app.model.AssistantFunction
 import com.opendictate.app.model.DictationError
 import com.opendictate.app.model.McpServer
 import com.opendictate.app.model.McpTool
+import com.opendictate.app.model.TextApiProtocol
 import java.util.Collections
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
@@ -251,6 +252,68 @@ class AssistantAgentTest {
     /** The tool answers a request carries back to the model, by call. */
     private fun outputs(request: JSONObject): Map<String, String> =
         items(request).filter { it.getString("type") == "function_call_output" }.associate { it.getString("call_id") to it.getString("output") }
+
+    @Test
+    fun anAnthropicServerGetsMessagesWithTheServersSchemasAndTheThinkingBack() {
+        val model = Model(
+            claude("tool_use", thinking(), toolUse("t1", "s1_search", """{"query":"список","then":"continue"}"""),
+                toolUse("t2", "s1_create", """{"text":"молоко","then":"finish"}""")),
+            claude("end_turn", text("В списке молоко.")),
+        )
+        val result = runBlocking {
+            withTimeout(10_000) {
+                AssistantAgent(functions, "claude-sonnet-5-5", model::send, { function, arguments ->
+                    assertFalse(JSONObject(arguments).has("then"))
+                    McpCallResult(if (function.tool.name == "search") "молоко" else "создано", isError = false).right()
+                }, protocol = TextApiProtocol.ANTHROPIC, toolSearch = false).run("что в списке")
+            }
+        }
+
+        assertEquals("В списке молоко.", result.reply.getOrNull())
+        assertEquals(2, result.calls.size)
+        assertEquals(2, model.requests.size)
+        val first = model.requests[0]
+        assertEquals("claude-sonnet-5-5", first.getString("model"))
+        assertEquals("low", first.getJSONObject("output_config").getString("effort"))
+        assertTrue(first.getJSONArray("system").toString().contains("Every tool takes the argument `then`"))
+        val create = (0 until first.getJSONArray("tools").length()).map(first.getJSONArray("tools")::getJSONObject).single { it.getString("name") == "s1_create" }
+        val properties = create.getJSONObject("input_schema").getJSONObject("properties")
+        assertEquals(JSONArray("""["inbox","work"]""").toString(), properties.getJSONObject("folder").getJSONArray("enum").toString())
+        assertEquals(JSONArray("""["finish","continue"]""").toString(), properties.getJSONObject("then").getJSONArray("enum").toString())
+
+        // The second turn carries the thinking block unchanged, then both answers in one user message.
+        val messages = model.requests[1].getJSONArray("messages")
+        val assistant = messages.getJSONObject(1).getJSONArray("content")
+        assertEquals("thinking", assistant.getJSONObject(0).getString("type"))
+        assertEquals("sig", assistant.getJSONObject(0).getString("signature"))
+        val results = (2 until messages.length()).flatMap { index ->
+            val content = messages.getJSONObject(index).getJSONArray("content")
+            (0 until content.length()).map(content::getJSONObject).filter { it.getString("type") == "tool_result" }
+        }.associate { it.getString("tool_use_id") to it.get("content").toString() }
+        assertTrue(results.getValue("t1").contains("молоко"))
+        assertFalse(results.getValue("t2").contains("создано"))
+    }
+
+    @Test
+    fun aProxyAnswerWithoutItsTextFormatStillReads() {
+        // A proxy translating another model to Responses may leave out the echo Koog requires.
+        val answer = response(call("c1", "s1_create", """{"text":"молоко","then":"finish"}""")).getOrNull()!!.apply { remove("text") }
+        val model = Model(answer.right())
+        val result = run(model, modelId = "claude-sonnet-5-5") { _, _ -> McpCallResult("создано", isError = false).right() }
+        assertEquals(listOf("создано"), result.calls.map { it.answer.text })
+        assertEquals("", result.reply.getOrNull())
+    }
+
+    private fun claude(stopReason: String, vararg content: String): Either<DictationError, JSONObject> = JSONObject(
+        """{"id":"msg_1","type":"message","role":"assistant","model":"claude-sonnet-5-5","stop_reason":"$stopReason",""" +
+            """"usage":{"input_tokens":10,"output_tokens":5},"content":[${content.joinToString(",")}]}""",
+    ).right()
+
+    private fun toolUse(id: String, name: String, input: String) = """{"type":"tool_use","id":"$id","name":"$name","input":$input}"""
+
+    private fun thinking() = """{"type":"thinking","thinking":"","signature":"sig"}"""
+
+    private fun text(value: String) = """{"type":"text","text":${JSONObject.quote(value)}}"""
 
     private fun response(vararg items: String): Either<DictationError, JSONObject> = JSONObject(
         """{"id":"resp","created_at":1,"model":"gpt-6-luna","parallel_tool_calls":true,"status":"completed",""" +

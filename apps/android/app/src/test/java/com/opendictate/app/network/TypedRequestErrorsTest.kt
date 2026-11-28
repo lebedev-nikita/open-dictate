@@ -27,7 +27,7 @@ class TypedRequestErrorsTest {
                 val expected = failure.left()
                 assertEquals(expected, client.transcribeFile("synthetic-key", "gpt-transcribe", file, emptySet(), "", 30))
                 assertEquals(expected, client.listModels("synthetic-key"))
-                assertEquals(expected, client.transformText("synthetic-key", "synthetic source", "synthetic instruction"))
+                assertEquals(expected, client.transformText(TextRoute.OpenAiKey("synthetic-key"), "synthetic source", "synthetic instruction"))
                 assertEquals(FailureDetails.http(status), failure.failureDetails)
                 assertFalse(expected.toString().contains("private"))
             }
@@ -50,11 +50,11 @@ class TypedRequestErrorsTest {
     @Test fun `empty transformation and invalid JSON are distinct typed failures`() = runBlocking {
         withResponse(200, """{"output":[]}""") { client, _ ->
             assertEquals(DictationError.EmptyTransformation.left(),
-                client.transformText("synthetic-key", "synthetic source", "synthetic instruction"))
+                client.transformText(TextRoute.OpenAiKey("synthetic-key"), "synthetic source", "synthetic instruction"))
         }
         withResponse(200, "private malformed data") { client, _ ->
             assertEquals(DictationError.InvalidResponse.left(),
-                client.transformText("synthetic-key", "synthetic source", "synthetic instruction"))
+                client.transformText(TextRoute.OpenAiKey("synthetic-key"), "synthetic source", "synthetic instruction"))
         }
     }
 

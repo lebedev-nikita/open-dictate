@@ -14,6 +14,8 @@ import com.opendictate.app.model.LogButtonSignature
 import com.opendictate.app.model.McpServer
 import com.opendictate.app.model.ModelCatalog
 import com.opendictate.app.model.PostProcessingSettings
+import com.opendictate.app.model.TextApi
+import com.opendictate.app.model.TextApiProtocol
 import com.opendictate.app.model.TranscriptionModel
 import com.opendictate.app.model.TranscriptionResponseTimeout
 import com.opendictate.app.model.preferredModelId
@@ -100,6 +102,21 @@ class SettingsStore(context: Context) {
     var agentModel: com.opendictate.app.model.AgentModel
         get() = com.opendictate.app.model.AgentModel.fromId(prefs.getString(KEY_AGENT_MODEL, null))
         set(value) = prefs.edit { putString(KEY_AGENT_MODEL, value.id) }
+
+    /** The user's own text API; its key is in [SecureApiKeyStore] under [TEXT_API_KEY_NAMESPACE]. Device-local, never synced. */
+    var textApi: TextApi
+        get() = TextApi(
+            enabled = prefs.getBoolean(KEY_TEXT_API_ENABLED, false),
+            baseUrl = prefs.getString(KEY_TEXT_API_URL, null).orEmpty(),
+            protocol = TextApiProtocol.fromId(prefs.getString(KEY_TEXT_API_PROTOCOL, null)),
+            model = prefs.getString(KEY_TEXT_API_MODEL, null).orEmpty(),
+        )
+        set(value) = prefs.edit {
+            putBoolean(KEY_TEXT_API_ENABLED, value.enabled)
+            putString(KEY_TEXT_API_URL, value.baseUrl)
+            putString(KEY_TEXT_API_PROTOCOL, value.protocol.id)
+            putString(KEY_TEXT_API_MODEL, value.model)
+        }
 
     var mcpServers: List<McpServer>
         get() = McpServer.listFromJson(prefs.getString(KEY_MCP_SERVERS, null))
@@ -365,6 +382,11 @@ class SettingsStore(context: Context) {
     companion object {
         private val SYNC_LOCK = Any()
         private const val FILE_NAME = "opendictate_settings"
+        const val TEXT_API_KEY_NAMESPACE = "_text_api"
+        private const val KEY_TEXT_API_ENABLED = "text_api_enabled"
+        private const val KEY_TEXT_API_URL = "text_api_url"
+        private const val KEY_TEXT_API_PROTOCOL = "text_api_protocol"
+        private const val KEY_TEXT_API_MODEL = "text_api_model"
         private const val KEY_BUTTON_DIAMETER = "dictation_button_diameter_dp"
         private const val KEY_BUTTON_POSITION = "dictation_button_position"
         private const val KEY_THEME = "theme"

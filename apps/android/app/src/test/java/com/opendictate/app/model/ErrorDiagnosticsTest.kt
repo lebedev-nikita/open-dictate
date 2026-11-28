@@ -44,7 +44,7 @@ class ErrorDiagnosticsTest {
                     .code(status).message("Synthetic").body(body.toResponseBody("application/json".toMediaType())).build()
             }.build()
             val result = OpenAiTranscriptionClient(httpClient = http).postProcess(
-                "synthetic-key", "synthetic source", PostProcessingSettings(enabled = true), emptySet(),
+                com.opendictate.app.network.TextRoute.OpenAiKey("synthetic-key"), "synthetic source", PostProcessingSettings(enabled = true), emptySet(),
             )
             val expected = when (index) {
                 0 -> FailureDetails(ErrorReason.HTTP, 429)

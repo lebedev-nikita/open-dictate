@@ -584,4 +584,24 @@
     <string name="status_banner_hint_to_notification">Swipe away to move it to notifications</string>
     <string name="status_banner_to_notification">Move to notifications</string>
     <string name="status_banner_close">Close</string>
+    <string name="text_api_title">Own text API</string>
+    <string name="text_api_subtitle">OpenAI or Anthropic by key or proxy</string>
+    <string name="text_api_off">Off</string>
+    <string name="text_api_description">Text processing, voice editing and agent commands go to this server. Transcription stays with OpenAI.</string>
+    <string name="text_api_enabled">Use for text</string>
+    <string name="text_api_enabled_hint">Instead of the OpenAI key and ChatGPT</string>
+    <string name="text_api_protocol">Protocol</string>
+    <string name="text_api_url">Server address</string>
+    <string name="text_api_url_hint">HTTP only on a local network</string>
+    <string name="text_api_url_error">Enter an http:// or https:// address</string>
+    <string name="text_api_url_cleartext">Use HTTPS outside a local network</string>
+    <string name="text_api_key">API key</string>
+    <string name="text_api_key_saved">Saved. Leave empty to keep it</string>
+    <string name="text_api_key_optional">Optional</string>
+    <string name="text_api_model">Model</string>
+    <string name="text_api_load_models">Load models</string>
+    <string name="text_api_models_failed">Couldn\'t load models</string>
+    <string name="text_api_models_count">Models: %d</string>
+    <string name="text_api_delete">Delete</string>
+    <string name="chatgpt_own_api_active">Not used while your own text API is on.</string>
 </resources>

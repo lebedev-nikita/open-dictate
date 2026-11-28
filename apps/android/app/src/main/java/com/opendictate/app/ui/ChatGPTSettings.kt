@@ -13,9 +13,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.opendictate.app.R
 
-@Composable internal fun ChatGPTSettings(viewModel: MainViewModel, hasKey: Boolean, active: Boolean) {
+@Composable internal fun ChatGPTSettings(viewModel: MainViewModel, hasKey: Boolean, active: Boolean, ownApiActive: Boolean = false) {
     val connection = viewModel.chatGPT.state.collectAsStateWithLifecycle().value
-    ChatGPTSettingsPanel(connection, hasKey, active, viewModel::connectChatGPT, viewModel::disconnectChatGPT, viewModel::cancelChatGPT)
+    ChatGPTSettingsPanel(connection, hasKey, active, viewModel::connectChatGPT, viewModel::disconnectChatGPT, viewModel::cancelChatGPT, ownApiActive)
 
     if (connection.welcome) AlertDialog(onDismissRequest = viewModel.chatGPT::dismissWelcome,
         title = { Text(stringResource(R.string.chatgpt_welcome)) },
@@ -24,7 +24,7 @@ import com.opendictate.app.R
 }
 
 @Composable internal fun ChatGPTSettingsPanel(connection: com.opendictate.app.chatgpt.ChatGPTSession.State, hasKey: Boolean, active: Boolean,
-    onConnect: () -> Unit, onDisconnect: () -> Unit, onCancel: () -> Unit) {
+    onConnect: () -> Unit, onDisconnect: () -> Unit, onCancel: () -> Unit, ownApiActive: Boolean = false) {
     val checked = connection.connected || connection.busy
     val enabled = !active && !connection.busy && (hasKey || connection.connected)
     Column(Modifier.fillMaxWidth()) {
@@ -38,7 +38,9 @@ import com.opendictate.app.R
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("ChatGPT", style = MaterialTheme.typography.bodyLarge)
-                Text(stringResource(R.string.chatgpt_text_hint), style = MaterialTheme.typography.bodySmall, color = SettingsMuted)
+                // The user's own server takes the text requests while it is on; a connected plan waits.
+                Text(stringResource(if (ownApiActive && connection.connected) R.string.chatgpt_own_api_active else R.string.chatgpt_text_hint),
+                    style = MaterialTheme.typography.bodySmall, color = SettingsMuted)
             }
             Spacer(Modifier.width(12.dp))
             Switch(checked = checked, onCheckedChange = null, enabled = enabled)

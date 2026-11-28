@@ -11,16 +11,17 @@ import com.opendictate.app.MainActivity
 import com.opendictate.app.OpenDictateApplication
 import com.opendictate.app.R
 import com.opendictate.app.data.McpSecrets
-import com.opendictate.app.data.SecureApiKeyStore
 import com.opendictate.app.data.SettingsStore
 import com.opendictate.app.model.AssistantCommand
 import com.opendictate.app.model.DictationError
 import com.opendictate.app.model.McpServer
+import com.opendictate.app.model.TextApiProtocol
 import com.opendictate.app.network.AssistantAgent
 import com.opendictate.app.network.AssistantRun
 import com.opendictate.app.network.McpClient
 import com.opendictate.app.network.McpError
 import com.opendictate.app.network.OpenAiTranscriptionClient
+import com.opendictate.app.network.TextRoute
 import com.opendictate.app.network.ToolCallOutcome
 import com.opendictate.app.ui.userMessage
 import kotlinx.coroutines.CoroutineScope
@@ -83,17 +84,19 @@ internal object AssistantCommands {
         val functions = AssistantCommand.functions(settings.mcpServers)
         val failed = context.getString(R.string.assistant_failed)
         if (functions.isEmpty()) return Report(failed, context.getString(R.string.assistant_no_tools))
-        val apiKey = SecureApiKeyStore(context).get()?.takeIf(String::isNotBlank)
+        val application = context as OpenDictateApplication
+        val route = application.textRoute()
             ?: return Report(failed, DictationError.MissingApiKey.userMessage(context.resources))
-        val chatGPT = (context as OpenDictateApplication).chatGPT
-        val client = OpenAiTranscriptionClient(chatGPT)
-        val account = chatGPT.activeAccount()
+        val client = OpenAiTranscriptionClient(application.chatGPT)
         val secrets = McpSecrets(context)
         val mcp = McpClient()
         val run = AssistantAgent(
             functions = functions,
-            modelId = settings.agentModel.id,
-            send = { body -> client.assistantResponse(apiKey, body, account) },
+            modelId = route.model(settings.agentModel.id),
+            protocol = (route as? TextRoute.Own)?.api?.protocol ?: TextApiProtocol.OPENAI,
+            // Hosted tool search is OpenAI's and proxies may not offer it; the user's own server gets the whole list.
+            toolSearch = route !is TextRoute.Own,
+            send = { body -> client.assistantResponse(route, body) },
             callTool = { function, arguments -> mcp.callTool(function.server, secrets.token(function.server), function.tool.name, arguments) },
         ).run(command)
         return report(context, run)

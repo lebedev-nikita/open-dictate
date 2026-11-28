@@ -40,6 +40,7 @@ import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Spellcheck
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ChevronRight
@@ -143,6 +144,7 @@ internal fun SettingsScreen(
     var dictionaryOpen by rememberSaveable { mutableStateOf(false) }
     var languagesOpen by rememberSaveable { mutableStateOf(false) }
     var timeoutOpen by rememberSaveable { mutableStateOf(false) }
+    var textApiOpen by rememberSaveable { mutableStateOf(false) }
     var gesturesOpen by rememberSaveable { mutableStateOf(false) }
     var buttonAppearanceOpen by rememberSaveable { mutableStateOf(false) }
     val replacements by viewModel.replacements.state.collectAsStateWithLifecycle()
@@ -248,18 +250,21 @@ internal fun SettingsScreen(
                             Text(stringResource(problem), Modifier.padding(start = SettingsRowTextStart, end = 16.dp, bottom = 16.dp),
                                 style = MaterialTheme.typography.bodySmall, color = SettingsMuted)
                         }
-                        // Text editing uses GPT-6 Luna, so its rows only name it; without a key every text row leads to the key.
-                        val textModel = com.opendictate.app.model.TextProcessingModel.title(state.textProcessingModel)
+                        // Text editing uses GPT-6 Luna or the model of the user's own server, so its rows only name it;
+                        // without either every text row leads to the key.
+                        val textModel = com.opendictate.app.model.TextProcessingModel.title(state.activeTextModel)
                         listOf(
                             Icons.Outlined.Spellcheck to R.string.postprocessing_title,
                             Icons.Outlined.AutoFixHigh to R.string.transformation_model_title,
                         ).forEach { (icon, label) ->
                             SettingsDivider()
-                            if (state.hasApiKey) InfoRow(icon, stringResource(label), textModel)
+                            if (state.hasTextModel) InfoRow(icon, stringResource(label), textModel)
                             else ActionRow(icon, stringResource(label), stringResource(R.string.text_model_needs_key), dimmed = true, onClick = onApiKey)
                         }
                         SettingsDivider()
-                        if (state.hasApiKey) {
+                        if (state.textApi.usable) {
+                            InfoRow(Icons.Outlined.AutoAwesome, stringResource(R.string.text_model_commands), state.textApi.model)
+                        } else if (state.hasApiKey) {
                             val agentDescriptions = mapOf(
                                 AgentModel.LUNA to stringResource(R.string.agent_model_luna_description),
                                 AgentModel.TERRA to stringResource(R.string.agent_model_terra_description),
@@ -366,7 +371,9 @@ internal fun SettingsScreen(
                     SettingsGroup {
                         GoogleDriveSyncSettings()
                         SettingsDivider()
-                        ChatGPTSettings(viewModel, state.hasApiKey, dictation.isActive)
+                        ChatGPTSettings(viewModel, state.hasApiKey, dictation.isActive, ownApiActive = state.textApi.usable)
+                        SettingsDivider()
+                        ActionRow(Icons.Outlined.Dns, stringResource(R.string.text_api_title), textApiSummary(state.textApi), { textApiOpen = true })
                         SettingsDivider()
                         ExternalDictationSettings(state.externalDictationEnabled, state.externalDictationApps,
                             viewModel::setExternalDictationEnabled, viewModel::revokeExternalDictation)
@@ -408,6 +415,11 @@ internal fun SettingsScreen(
     if (replacementsOpen) ReplacementSheet(viewModel.replacements) { replacementsOpen = false }
     if (languagesOpen) LanguagesSheet(state.languages, viewModel::toggleLanguage, viewModel::useAutomaticLanguageDetection) { languagesOpen = false }
     if (dictionaryOpen) DictionarySheet(state.prompt, viewModel::savePrompt) { viewModel.sortPrompt(); dictionaryOpen = false }
+    if (textApiOpen) TextApiSheet(state.textApi, state.textApiHasKey, state.textApiModels,
+        onLoadModels = viewModel::loadTextApiModels, onClearModels = viewModel::clearTextApiModels,
+        onSave = { api, key -> viewModel.saveTextApi(api, key); textApiOpen = false },
+        onDelete = { viewModel.deleteTextApi(); textApiOpen = false },
+        onDismiss = { viewModel.clearTextApiModels(); textApiOpen = false })
     if (timeoutOpen) TranscriptionTimeoutDialog(state.transcriptionResponseTimeoutSeconds,
         onDismiss = { timeoutOpen = false }, onSave = { viewModel.setTranscriptionResponseTimeout(it); timeoutOpen = false })
 }

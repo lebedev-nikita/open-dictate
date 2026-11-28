@@ -7,7 +7,7 @@ import kotlinx.coroutines.TimeoutCancellationException
 import org.json.JSONException
 
 enum class ErrorStage { RECORDING, TRANSCRIPTION, POST_PROCESSING, TRANSFORMATION, DELIVERY }
-enum class ErrorRoute { DEVICE, OPENAI_API, CHATGPT }
+enum class ErrorRoute { DEVICE, OPENAI_API, CHATGPT, OWN_API }
 enum class ErrorOperation { DICTATION, VOICE_EDIT, RETRY }
 enum class ErrorReason {
     NETWORK, TIMEOUT, HTTP, AUTHENTICATION, CREDENTIAL_STORAGE, PROVIDER, STREAM_INCOMPLETE, INVALID_RESPONSE,

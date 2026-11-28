@@ -2,7 +2,9 @@ package com.opendictate.app
 
 import android.app.Application
 import com.opendictate.app.audio.LastDictationAudioStore
+import com.opendictate.app.data.SecureApiKeyStore
 import com.opendictate.app.data.TranscriptHistoryStore
+import com.opendictate.app.network.TextRoute
 import com.opendictate.app.model.ErrorContext
 import com.opendictate.app.model.FailureDetails
 import com.opendictate.app.service.ExternalDictationComponents
@@ -40,4 +42,12 @@ class OpenDictateApplication : Application() {
     val transcriptHistoryStore by lazy { TranscriptHistoryStore(this) }
     val errorHistoryStore by lazy { com.opendictate.app.data.ErrorHistoryStore(this) }
     val lastDictationAudioStore by lazy { LastDictationAudioStore(filesDir) }
+
+    /** How the text model is reached now; null without a key, a plan or the user's own server. Reads the keystore. */
+    fun textRoute(apiKey: String? = SecureApiKeyStore(this).get()): TextRoute? {
+        val settings = com.opendictate.app.data.SettingsStore(this)
+        val own = settings.textApi
+        val ownKey = if (own.usable) SecureApiKeyStore(this, com.opendictate.app.data.SettingsStore.TEXT_API_KEY_NAMESPACE).get() else null
+        return TextRoute.resolve(own, ownKey, chatGPT.activeAccount(), apiKey)
+    }
 }

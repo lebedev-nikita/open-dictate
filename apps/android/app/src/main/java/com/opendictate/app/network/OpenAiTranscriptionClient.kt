@@ -17,6 +17,11 @@ import com.opendictate.app.model.ModelCatalog
 import com.opendictate.app.model.PostProcessing
 import com.opendictate.app.model.PostProcessingResult
 import com.opendictate.app.model.PostProcessingSettings
+import com.opendictate.app.model.AnthropicMessages
+import com.opendictate.app.model.TextApi
+import com.opendictate.app.model.TextApiAddress
+import com.opendictate.app.model.TextApiModels
+import com.opendictate.app.model.TextApiProtocol
 import com.opendictate.app.model.TextProcessingModel
 import com.opendictate.app.model.TextProcessingServiceTier
 import java.io.File
@@ -55,6 +60,8 @@ class OpenAiTranscriptionClient(
         .callTimeout(60, TimeUnit.SECONDS)
         .pingInterval(15, TimeUnit.SECONDS)
         .retryOnConnectionFailure(true)
+        // Android permits cleartext for the own text API; a redirect must not take OpenAI traffic to plain HTTP.
+        .followSslRedirects(false)
         .build()
 
     suspend fun listModels(apiKey: String): Either<DictationError, ModelCatalog> = withContext(Dispatchers.IO) {
@@ -127,52 +134,99 @@ class OpenAiTranscriptionClient(
     }
 
     internal suspend fun transformText(
-        apiKey: String,
+        route: TextRoute,
         sourceText: String,
         instruction: String,
         modelId: String = TextProcessingModel.ID,
-        chatGPTAccount: String? = null,
         serviceTier: TextProcessingServiceTier = TextProcessingServiceTier.STANDARD,
     ): Either<DictationError, TextTransformationResult> =
         withTimeoutOrNull(TRANSFORMATION_TIMEOUT_MS) {
             withContext(Dispatchers.IO) {
                 either {
-                    val body = textResponse(apiKey, textTransformationRequest(sourceText, instruction, modelId, serviceTier), chatGPTAccount).bind()
+                    val body = textResponse(route, textTransformationRequest(sourceText, instruction, route.model(modelId), serviceTier)).bind()
                     requestAttempt { extractTransformationResult(body) }
                         .mapLeft { if (it == DictationError.EmptyResult) DictationError.EmptyTransformation else it }.bind()
                 }
             }
         } ?: DictationError.Timeout.left()
 
-    internal suspend fun postProcess(apiKey: String, source: String, settings: PostProcessingSettings, languages: Set<DictationLanguage>, modelId: String = TextProcessingModel.ID, chatGPTAccount: String? = null, serviceTier: TextProcessingServiceTier = TextProcessingServiceTier.STANDARD): PostProcessingResult =
+    internal suspend fun postProcess(route: TextRoute, source: String, settings: PostProcessingSettings, languages: Set<DictationLanguage>, modelId: String = TextProcessingModel.ID, serviceTier: TextProcessingServiceTier = TextProcessingServiceTier.STANDARD): PostProcessingResult =
         PostProcessing.apply(source, settings) {
             withContext(Dispatchers.IO) {
                 either {
-                    val body = textResponse(apiKey, postProcessingRequest(source, settings, modelId, languages.map { it.code }, serviceTier), chatGPTAccount).bind()
+                    val body = textResponse(route, postProcessingRequest(source, settings, route.model(modelId), languages.map { it.code }, serviceTier)).bind()
                     requestAttempt { extractPostProcessingResult(body) }.bind()
                 }
             }
         }
 
-    /** Sends one turn of a spoken command to the text model; see [AssistantAgent]. */
-    internal suspend fun assistantResponse(apiKey: String, body: JSONObject, chatGPTAccount: String? = null): Either<DictationError, JSONObject> =
+    /** Sends one turn of a spoken command to the text model, in the shape its route takes; see [AssistantAgent]. */
+    internal suspend fun assistantResponse(route: TextRoute, body: JSONObject): Either<DictationError, JSONObject> =
         withTimeoutOrNull(TRANSFORMATION_TIMEOUT_MS) {
-            withContext(Dispatchers.IO) { textResponse(apiKey, body, chatGPTAccount) }
+            withContext(Dispatchers.IO) {
+                if (route is TextRoute.Own && route.api.protocol == TextApiProtocol.ANTHROPIC) ownMessages(route, body)
+                else textResponse(route, body)
+            }
         } ?: DictationError.Timeout.left()
 
-    private suspend fun textResponse(apiKey: String, body: JSONObject, account: String?): Either<DictationError, JSONObject> {
-        if (account != null) {
-            return requestAttempt { requireNotNull(chatGPT).response(account, body) }
-                .mapLeft { DictationError.ChatGPT(it.failureDetails) }
+    /** A Responses request on [route]; the user's Anthropic server answers it through [AnthropicMessages]. */
+    private suspend fun textResponse(route: TextRoute, body: JSONObject): Either<DictationError, JSONObject> = when (route) {
+        is TextRoute.ChatGPT -> requestAttempt { requireNotNull(chatGPT).response(route.account, body) }
+            .mapLeft { DictationError.ChatGPT(it.failureDetails) }
+        is TextRoute.OpenAiKey -> postJson(authorizedRequest(route.apiKey, RESPONSES_URL), body, client.newBuilder().callTimeout(30, TimeUnit.SECONDS).build())
+        is TextRoute.Own -> when (route.api.protocol) {
+            // The tier is OpenAI's own; another server may not know it.
+            TextApiProtocol.OPENAI -> ownRequest(route, "responses").fold({ it.left() }, { postJson(it, JSONObject(body.toString()).apply { remove("service_tier") }, ownClient) })
+            TextApiProtocol.ANTHROPIC -> either { AnthropicMessages.response(ownMessages(route, AnthropicMessages.request(body)).bind()) }
         }
-        val request = authorizedRequest(apiKey, RESPONSES_URL).header("Content-Type", "application/json")
-            .post(body.toString().toRequestBody(JSON)).build()
-        return client.newBuilder().callTimeout(30, TimeUnit.SECONDS).build().newCall(request).awaitResponse { response ->
+    }
+
+    /** A Messages request to the user's Anthropic server; models before Claude 4.6 reject an effort, so it is dropped once. */
+    private suspend fun ownMessages(route: TextRoute.Own, body: JSONObject): Either<DictationError, JSONObject> = either {
+        val request = ownRequest(route, "messages").bind()
+        val first = postJson(request, body, ownClient)
+        val retry = first.leftOrNull() == DictationError.Http(400) && AnthropicMessages.hasEffort(body)
+        if (retry) postJson(request, AnthropicMessages.withoutEffort(body), ownClient).bind() else first.bind()
+    }
+
+    /** Lists the models of the user's server, before its settings are saved. */
+    suspend fun listOwnModels(api: TextApi, key: String?): Either<DictationError, List<String>> = withContext(Dispatchers.IO) {
+        either {
+            val path = if (api.protocol == TextApiProtocol.ANTHROPIC) "models?limit=1000" else "models"
+            val request = ownRequest(TextRoute.Own(api, key), path).bind().build()
+            ownClient.newCall(request).awaitResponse { response ->
+                either {
+                    ensure(response.isSuccessful) { DictationError.Http(response.code) }
+                    requestAttempt { TextApiModels.fromResponse(response.body.string()) }.bind()
+                }
+            }.bind()
+        }
+    }
+
+    /** Authorizes a request to the user's server the way its protocol expects; a server without a key gets none. */
+    private fun ownRequest(route: TextRoute.Own, path: String): Either<DictationError, Request.Builder> {
+        val url = route.api.endpoint(path)
+        // The settings screen refuses such an address; this guards the route itself.
+        if (!TextApiAddress.allows(url)) return DictationError.Network.left()
+        val request = Request.Builder().url(url).header("User-Agent", USER_AGENT)
+        val key = route.key?.takeIf(String::isNotBlank)
+        return when (route.api.protocol) {
+            TextApiProtocol.OPENAI -> request.apply { key?.let { header("Authorization", "Bearer $it") } }
+            TextApiProtocol.ANTHROPIC -> request.header("anthropic-version", AnthropicMessages.VERSION).apply { key?.let { header("x-api-key", it) } }
+        }.right()
+    }
+
+    private suspend fun postJson(request: Request.Builder, body: JSONObject, httpClient: OkHttpClient): Either<DictationError, JSONObject> =
+        httpClient.newCall(request.header("Content-Type", "application/json").post(body.toString().toRequestBody(JSON)).build()).awaitResponse { response ->
             either {
                 ensure(response.isSuccessful) { DictationError.Http(response.code) }
                 JSONObject(response.body.string())
             }
         }
+
+    // A redirect could carry the key to another host, or to plain HTTP outside the local network.
+    private val ownClient by lazy {
+        client.newBuilder().followRedirects(false).followSslRedirects(false).callTimeout(30, TimeUnit.SECONDS).build()
     }
 
     internal inner class LiveSession(
@@ -290,7 +344,7 @@ class OpenAiTranscriptionClient(
         Request.Builder()
             .url(url)
             .header("Authorization", "Bearer $apiKey")
-            .header("User-Agent", "OpenDictate-Android/0.1.0")
+            .header("User-Agent", USER_AGENT)
 
     private suspend fun <T> Call.awaitResponse(readResponse: (Response) -> Either<DictationError, T>): Either<DictationError, T> = kotlinx.coroutines.suspendCancellableCoroutine { continuation ->
         // Headers do not finish a call. Keep cancellation attached while its body is read,
@@ -317,6 +371,7 @@ class OpenAiTranscriptionClient(
         private const val TRANSCRIPTIONS_URL = "https://api.openai.com/v1/audio/transcriptions"
         private const val MODELS_URL = "https://api.openai.com/v1/models"
         private const val RESPONSES_URL = "https://api.openai.com/v1/responses"
+        private const val USER_AGENT = "OpenDictate-Android/0.1.0"
         private const val CONNECT_TIMEOUT_MS = 12_000L
         private const val TRANSFORMATION_TIMEOUT_MS = 30_000L
         private const val MAX_QUEUED_CHUNKS = 300

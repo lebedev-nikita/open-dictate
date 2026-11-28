@@ -584,4 +584,24 @@
     <string name="status_banner_hint_to_notification">Смахните, чтобы убрать в уведомления</string>
     <string name="status_banner_to_notification">Убрать в уведомления</string>
     <string name="status_banner_close">Закрыть</string>
+    <string name="text_api_title">Свой API для текста</string>
+    <string name="text_api_subtitle">OpenAI или Anthropic по ключу или через прокси</string>
+    <string name="text_api_off">Выключен</string>
+    <string name="text_api_description">Обработка текста, голосовое редактирование и команды агента пойдут на этот сервер. Распознавание речи остаётся у OpenAI.</string>
+    <string name="text_api_enabled">Использовать для текста</string>
+    <string name="text_api_enabled_hint">Вместо ключа OpenAI и ChatGPT</string>
+    <string name="text_api_protocol">Протокол</string>
+    <string name="text_api_url">Адрес сервера</string>
+    <string name="text_api_url_hint">HTTP — только в локальной сети</string>
+    <string name="text_api_url_error">Введите адрес http:// или https://</string>
+    <string name="text_api_url_cleartext">Вне локальной сети нужен HTTPS</string>
+    <string name="text_api_key">API-ключ</string>
+    <string name="text_api_key_saved">Сохранён. Оставьте пустым, чтобы не менять</string>
+    <string name="text_api_key_optional">Необязательно</string>
+    <string name="text_api_model">Модель</string>
+    <string name="text_api_load_models">Загрузить модели</string>
+    <string name="text_api_models_failed">Не удалось загрузить модели</string>
+    <string name="text_api_models_count">Моделей: %d</string>
+    <string name="text_api_delete">Удалить</string>
+    <string name="chatgpt_own_api_active">Не используется, пока включён свой API для текста.</string>
 </resources>
