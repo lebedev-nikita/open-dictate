@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The agent command's sparkles at the launcher icon's scale, for the launcher shortcut. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="2.55"
+        android:scaleY="2.55"
+        android:translateX="23.4"
+        android:translateY="23.4">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M10,4.5C10.6,10.4 12.6,12.4 18.5,13C12.6,13.6 10.6,15.6 10,21.5C9.4,15.6 7.4,13.6 1.5,13C7.4,12.4 9.4,10.4 10,4.5Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M18.5,1.5C18.8,4.2 19.8,5.2 22.5,5.5C19.8,5.8 18.8,6.8 18.5,9.5C18.2,6.8 17.2,5.8 14.5,5.5C17.2,5.2 18.2,4.2 18.5,1.5Z" />
+    </group>
+</vector>

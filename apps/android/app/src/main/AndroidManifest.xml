@@ -8,6 +8,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Granted at install; the fingerprint gesture API requires it. Swipes carry only a direction. -->
+    <uses-permission android:name="android.permission.USE_FINGERPRINT" />
     <!-- Never granted on install: only adb can grant it, for a button that Android hides from apps. -->
     <uses-permission
         android:name="android.permission.READ_LOGS"
@@ -94,7 +96,8 @@
             tools:node="remove" />
 
 
-        <!-- Commands cannot identify senders; they only control dictation into the focused field. -->
+        <!-- Commands cannot identify senders; they only control dictation into the focused field
+             and agent commands the user speaks under the agent's banner. -->
         <receiver
             android:name=".service.DictationCommandReceiver"
             android:enabled="false"
@@ -105,6 +108,10 @@
                 <action android:name="com.opendictate.app.action.DICTATION_STOP" />
                 <action android:name="com.opendictate.app.action.DICTATION_TOGGLE" />
                 <action android:name="com.opendictate.app.action.DICTATION_CANCEL" />
+                <action android:name="com.opendictate.app.action.AGENT_START" />
+                <action android:name="com.opendictate.app.action.AGENT_STOP" />
+                <action android:name="com.opendictate.app.action.AGENT_TOGGLE" />
+                <action android:name="com.opendictate.app.action.AGENT_CANCEL" />
             </intent-filter>
         </receiver>
 
@@ -122,6 +129,33 @@
                 <action android:name="com.opendictate.app.action.DICTATION_STOP" />
                 <action android:name="com.opendictate.app.action.DICTATION_TOGGLE" />
                 <action android:name="com.opendictate.app.action.DICTATION_CANCEL" />
+                <action android:name="com.opendictate.app.action.AGENT_START" />
+                <action android:name="com.opendictate.app.action.AGENT_STOP" />
+                <action android:name="com.opendictate.app.action.AGENT_TOGGLE" />
+                <action android:name="com.opendictate.app.action.AGENT_CANCEL" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- The launcher shortcut for an agent command; the launcher opens it for this app. -->
+        <activity
+            android:name=".ui.AgentCommandActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
+
+        <!-- Lets the user choose OpenDictate as the digital assistant; it acts only while chosen. -->
+        <activity
+            android:name=".ui.AssistantActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.ASSIST" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
@@ -167,6 +201,21 @@
             <meta-data
                 android:name="android.accessibilityservice"
                 android:resource="@xml/accessibility_service_config" />
+        </service>
+
+        <!-- Android's accessibility button, gesture and volume-key shortcut; it reads nothing on screen. -->
+        <service
+            android:name=".service.AccessibilityShortcutService"
+            android:description="@string/accessibility_shortcut_description"
+            android:exported="true"
+            android:label="@string/accessibility_shortcut_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_shortcut_config" />
         </service>
     </application>
 </manifest>

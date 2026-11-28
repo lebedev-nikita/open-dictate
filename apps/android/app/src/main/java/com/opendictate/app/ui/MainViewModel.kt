@@ -1,13 +1,11 @@
 package com.opendictate.app.ui
 
 import android.Manifest
-import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.Application
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.view.accessibility.AccessibilityManager
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -44,6 +42,8 @@ import com.opendictate.app.network.OpenAiTranscriptionClient
 import com.opendictate.app.service.AssistantCommands
 import com.opendictate.app.service.ExternalDictationComponents
 import com.opendictate.app.service.LogButton
+import com.opendictate.app.service.OpenDictateAccessibilityService
+import com.opendictate.app.service.SystemTriggers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -79,6 +79,11 @@ data class MainUiState(
     val buttonBindings: ButtonBindings = ButtonBindings(),
     /** READ_LOGS was granted through adb; until then the log button is not offered at all. */
     val logButtonPermitted: Boolean = false,
+    /** The service that receives Android's accessibility shortcut is on. */
+    val accessibilityShortcutEnabled: Boolean = false,
+    /** OpenDictate is Android's digital assistant, so the assistant gesture starts an agent command. */
+    val isAssistant: Boolean = false,
+    val hasFingerprintSensor: Boolean = false,
     val mcpServers: List<McpServer> = emptyList(),
     /** Servers with a token in storage, or that need none. */
     val mcpSignedIn: Set<String> = emptySet(),
@@ -168,6 +173,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 accessibilityEnabled = isAccessibilityEnabled(getApplication()),
                 microphoneGranted = hasMicrophonePermission(getApplication()),
                 logButtonPermitted = LogButton.isPermitted(getApplication()),
+                accessibilityShortcutEnabled = SystemTriggers.isShortcutServiceEnabled(getApplication()),
+                isAssistant = SystemTriggers.isAssistant(getApplication()),
             )
         }
     }
@@ -603,6 +610,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         floatingButtonVisible = settings.floatingButtonVisible,
         buttonBindings = settings.buttonBindings,
         logButtonPermitted = LogButton.isPermitted(getApplication()),
+        accessibilityShortcutEnabled = SystemTriggers.isShortcutServiceEnabled(getApplication()),
+        isAssistant = SystemTriggers.isAssistant(getApplication()),
+        hasFingerprintSensor = SystemTriggers.hasFingerprintSensor(getApplication()),
         mcpServers = settings.mcpServers,
         mcpSignedIn = mcpSignedIn(settings.mcpServers),
         externalDictationEnabled = ExternalDictationComponents.isEnabled(getApplication()),
@@ -611,11 +621,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         appFilter = settings.appFilter,
     )
 
-    private fun isAccessibilityEnabled(context: Context): Boolean {
-        val manager = context.getSystemService(AccessibilityManager::class.java)
-        return manager.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
-            .any { it.resolveInfo.serviceInfo.packageName == context.packageName }
-    }
+    /** The main service; the shortcut service alone neither detects fields nor inserts text. */
+    private fun isAccessibilityEnabled(context: Context): Boolean =
+        SystemTriggers.isServiceEnabled(context, OpenDictateAccessibilityService::class.java)
 
     private fun hasMicrophonePermission(context: Context): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==

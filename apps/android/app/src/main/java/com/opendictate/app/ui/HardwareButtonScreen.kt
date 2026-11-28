@@ -27,6 +27,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Assistant
+import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.EditNote
@@ -67,6 +69,7 @@ import com.opendictate.app.model.ButtonBindings
 import com.opendictate.app.model.ButtonGesture
 import com.opendictate.app.model.PhoneButton
 import com.opendictate.app.service.LogButton
+import com.opendictate.app.service.SystemTriggers
 
 /** The one-line summary of the bound phone buttons for the settings list. */
 internal fun hardwareButtonSummary(resources: Resources, bindings: ButtonBindings): String {
@@ -123,6 +126,7 @@ internal fun HardwareButtonScreen(
                         }) { openAction = action }
                     }
                 }
+                if (commands) AgentTriggers(state)
                 if (hiddenButtons.isNotEmpty()) {
                     SectionTitle(stringResource(R.string.phone_buttons_hidden_title))
                     SettingsGroup {
@@ -173,6 +177,11 @@ private fun ActionBindingSheet(
     var unsavedButton by remember { mutableStateOf<PhoneButton?>(null) }
     var bindOpen by remember { mutableStateOf(false) }
     val button = unsavedButton ?: binding?.button
+    val context = LocalContext.current
+    val fingerprintAvailable by SystemTriggers.fingerprintAvailable.collectAsStateWithLifecycle()
+    // Triggers that Android recognizes are always offered; the sensor only where the phone has one.
+    val systemButtons = listOfNotNull(PhoneButton.AccessibilityShortcut,
+        PhoneButton.FingerprintSensor.takeIf { state.hasFingerprintSensor || it in bindings.buttons })
     val postProcessing = state.postProcessing.forMode(state.model).enabled
     val actionNames = ButtonAction.entries.associateWith { stringResource(it.labelRes(postProcessing)) }
     val choose: (PhoneButton) -> Unit = { chosen ->
@@ -203,16 +212,18 @@ private fun ActionBindingSheet(
                 TextButton(onMcpServers, Modifier.padding(start = 0.dp)) { Text(stringResource(R.string.mcp_servers_title)) }
             }
             SheetLabel(stringResource(R.string.phone_button_label))
-            Column(Modifier.selectableGroup()) {
-                (bindings.buttons + listOfNotNull(button)).distinct().forEach { known ->
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = 52.dp).selectable(known == button, role = Role.RadioButton) { choose(known) },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(known == button, onClick = null, Modifier.padding(end = 12.dp))
-                        Text(phoneButtonName(resources, known, bindings), style = MaterialTheme.typography.bodyLarge)
-                    }
+            val choiceRow: @Composable (PhoneButton) -> Unit = { known ->
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 52.dp).selectable(known == button, role = Role.RadioButton) { choose(known) },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(known == button, onClick = null, Modifier.padding(end = 12.dp))
+                    Text(phoneButtonName(resources, known, bindings), style = MaterialTheme.typography.bodyLarge)
                 }
+            }
+            // Phone buttons come first; Android's own triggers are an alternative below them.
+            Column(Modifier.selectableGroup()) {
+                (bindings.buttons + listOfNotNull(button)).filterNot { it.isSystemTrigger }.distinct().forEach { choiceRow(it) }
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 52.dp).selectable(false, role = Role.Button) { bindOpen = true },
                     verticalAlignment = Alignment.CenterVertically,
@@ -222,6 +233,8 @@ private fun ActionBindingSheet(
                         color = MaterialTheme.colorScheme.primary)
                 }
             }
+            SheetLabel(stringResource(R.string.system_triggers_label))
+            Column(Modifier.selectableGroup()) { systemButtons.forEach { choiceRow(it) } }
             if (button != null) {
                 val taken = bindings.takenGestures(button, action)
                 val selected = binding?.gesture?.takeIf { binding.button == button }
@@ -246,17 +259,33 @@ private fun ActionBindingSheet(
                     when (selected) {
                         ButtonGesture.HOLD -> add(stringResource(R.string.button_gesture_hold_hint))
                         ButtonGesture.PRESS, ButtonGesture.DOUBLE_PRESS -> add(stringResource(R.string.button_gesture_toggle_hint))
+                        ButtonGesture.SWIPE_DOWN, ButtonGesture.SWIPE_UP, ButtonGesture.SWIPE_LEFT, ButtonGesture.SWIPE_RIGHT ->
+                            add(stringResource(R.string.button_gesture_swipe_hint))
                         null -> if (taken.keys.containsAll(button.gestures)) add(stringResource(R.string.button_gesture_all_taken))
                     }
                     taken.forEach { (gesture, other) ->
                         add(stringResource(R.string.button_gesture_taken, stringResource(gesture.labelRes()), actionNames.getValue(other)))
                     }
-                    if (button.keepsShortPress) add(stringResource(R.string.button_gesture_volume_hold))
-                    else if (ButtonGesture.HOLD !in button.gestures) add(stringResource(R.string.button_gesture_no_release))
+                    when {
+                        button.keepsShortPress -> add(stringResource(R.string.button_gesture_volume_hold))
+                        button == PhoneButton.FingerprintSensor -> {
+                            if (fingerprintAvailable == false) add(stringResource(R.string.fingerprint_gestures_unavailable))
+                            add(stringResource(R.string.fingerprint_gestures_system))
+                        }
+                        button == PhoneButton.AccessibilityShortcut -> add(stringResource(
+                            if (state.accessibilityShortcutEnabled) R.string.accessibility_shortcut_enabled_hint
+                            else R.string.accessibility_shortcut_setup_hint))
+                        ButtonGesture.HOLD !in button.gestures -> add(stringResource(R.string.button_gesture_no_release))
+                    }
                 }
                 notes.forEach { note ->
                     Spacer(Modifier.height(6.dp))
                     Text(note, style = MaterialTheme.typography.bodySmall, color = SettingsMuted)
+                }
+                if (button == PhoneButton.AccessibilityShortcut) {
+                    TextButton({ context.startActivity(SystemTriggers.accessibilitySettingsIntent()) }) {
+                        Text(stringResource(R.string.accessibility_shortcut_open_settings))
+                    }
                 }
             }
             Spacer(Modifier.height(20.dp))
@@ -280,6 +309,26 @@ private fun ActionBindingSheet(
             onBound = choose,
         ) { bindOpen = false }
     }
+}
+
+/**
+ * Ways to start an agent command that Android offers besides buttons. Phone settings for back taps,
+ * squeezes or a held power button start the digital assistant or an app's shortcut.
+ */
+@Composable
+private fun AgentTriggers(state: MainUiState) {
+    val context = LocalContext.current
+    SectionTitle(stringResource(R.string.agent_triggers_title))
+    SettingsGroup {
+        ActionRow(Icons.Outlined.Assistant, stringResource(R.string.assistant_title),
+            stringResource(if (state.isAssistant) R.string.assistant_chosen else R.string.assistant_not_chosen)) {
+            context.startActivity(SystemTriggers.assistantSettingsIntent(context))
+        }
+        SettingsDivider()
+        InfoRow(Icons.Outlined.TouchApp, stringResource(R.string.agent_shortcut_title), stringResource(R.string.agent_shortcut_hint))
+    }
+    Text(stringResource(R.string.assistant_hint), Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        style = MaterialTheme.typography.bodySmall, color = SettingsMuted)
 }
 
 @Composable

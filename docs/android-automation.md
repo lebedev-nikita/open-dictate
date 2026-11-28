@@ -60,6 +60,23 @@ then try the button. OpenDictate finds the line that only your button leaves,
 and the last step names each gesture and the action it runs. A button that
 leaves no line when it comes up cannot be held.
 
+### Android's accessibility shortcut and the fingerprint sensor
+
+The button list also offers two triggers that Android recognizes itself. Both
+work in any app, with or without a keyboard:
+
+- **Accessibility button** runs on a press or a double press of the shortcut
+  assigned to the separate **OpenDictate shortcut** service: the floating
+  accessibility button, the accessibility gesture or holding both volume keys.
+  Turn the service on and choose its shortcut in Android's accessibility
+  settings. That service reads no events, windows or keys; Android ties a
+  service that receives the shortcut to it, so the main service never asks for
+  it. Android does not report a release, so it cannot be held.
+- **Fingerprint sensor** runs on a swipe up, down, left or right, on phones whose
+  sensor reports swipes; most under-display sensors do not. The main service
+  takes the swipes only while one is bound, and meanwhile Android performs none
+  of its own sensor gestures, such as opening notifications.
+
 Android asks to allow log access each time the app starts reading, and only
 while the app is open. After a restart of the phone or the app, a notification
 asks you to open OpenDictate once. Key presses sent through adb can leave the
@@ -86,6 +103,27 @@ notification instead. The outcome stays for 8 seconds: swipe it up to keep it in
 notifications, aside to close it, or tap it to open its link. Left alone, it
 moves to notifications.
 
+### Other ways to call the agent
+
+Besides phone buttons, the accessibility button and fingerprint swipes, an agent
+command starts from:
+
+- **Digital assistant**: choose OpenDictate as the digital assistant in Android's
+  settings. Whatever starts the assistant then starts a command, and a second
+  start finishes it: holding the power button, a corner swipe, and phone
+  settings for back taps or squeezes that start the assistant, such as Quick Tap
+  and Active Edge on Pixel phones. Android offers no other way for apps to
+  receive back taps or squeezes. OpenDictate replaces the previous assistant.
+- **Launcher shortcut**: hold the OpenDictate icon for **Agent command**, put it
+  on the home screen, or choose it in an app or phone setting that opens
+  shortcuts. It exists while an MCP server has enabled tools.
+- **Quick Settings tile** and the long-press menu of the button above the
+  keyboard.
+- **Commands from other apps**: the `AGENT_*` actions below.
+
+These triggers, unlike phone buttons, also work on the lock screen, so they
+start no command while the phone is locked with a PIN, pattern or password.
+
 Add servers under **Settings → Integrations → MCP servers**:
 
 - **Address**: the server's Streamable HTTP endpoint, `https://` only.
@@ -111,8 +149,16 @@ Send an explicit broadcast to package `com.opendictate.app` with one of these ac
 | `com.opendictate.app.action.DICTATION_STOP` | Stop recording and deliver the text |
 | `com.opendictate.app.action.DICTATION_TOGGLE` | Start when idle, otherwise stop |
 | `com.opendictate.app.action.DICTATION_CANCEL` | Discard the session; Live text is undone |
+| `com.opendictate.app.action.AGENT_START` | Start recording an AI agent command |
+| `com.opendictate.app.action.AGENT_STOP` | Finish recording and send the command |
+| `com.opendictate.app.action.AGENT_TOGGLE` | Start when no command is recording, otherwise finish it |
+| `com.opendictate.app.action.AGENT_CANCEL` | Discard the command being recorded |
 
-Commands use the same path as the button above the keyboard: the current
+Agent commands record under the agent's banner, as from a phone button; see
+[AI agent commands](#ai-agent-commands). They need an MCP server with enabled
+tools and an unlocked phone.
+
+Dictation commands use the same path as the button above the keyboard: the current
 Live or Accurate mode, the focused-field and app guards, the app filter, and
 cancellation when the keyboard closes. Start requires the OpenDictate
 accessibility service, an open keyboard and a focused text field. Stop, toggle

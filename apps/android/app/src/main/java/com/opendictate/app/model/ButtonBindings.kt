@@ -17,25 +17,51 @@ enum class ButtonAction {
 
 /**
  * How a button runs its action. A press starts the action and the next press of a bound button
- * finishes it; a hold runs the action until the button comes up.
+ * finishes it; a hold runs the action until the button comes up. A swipe along the fingerprint
+ * sensor starts its action, and the next bound swipe finishes it.
  */
-enum class ButtonGesture { PRESS, HOLD, DOUBLE_PRESS }
+enum class ButtonGesture {
+    PRESS, HOLD, DOUBLE_PRESS, SWIPE_DOWN, SWIPE_UP, SWIPE_LEFT, SWIPE_RIGHT;
 
-/** A phone button: a key Android reports to the app, or one found by its line in the system log. */
+    companion object {
+        val TAPS: Set<ButtonGesture> = setOf(PRESS, HOLD, DOUBLE_PRESS)
+        val SWIPES: Set<ButtonGesture> = setOf(SWIPE_DOWN, SWIPE_UP, SWIPE_LEFT, SWIPE_RIGHT)
+    }
+}
+
+/**
+ * A phone button: a key Android reports to the app, one found by its line in the system log, or a
+ * trigger that Android itself recognizes and passes to the app's accessibility services.
+ */
 sealed interface PhoneButton {
     data class Key(val keyCode: Int) : PhoneButton
     data class Log(val signature: LogButtonSignature) : PhoneButton
 
     /**
-     * Gestures the button can tell apart. A hold needs the release, which some log buttons do not
-     * leave. Volume keys keep their short press for the volume, so they offer only a hold.
+     * Android's accessibility button, gesture or volume-key shortcut, assigned in Android's settings
+     * to the OpenDictate shortcut service. Android reports each use, never a release.
+     */
+    data object AccessibilityShortcut : PhoneButton
+
+    /** Swipes along the fingerprint sensor, on phones whose sensor reports them. */
+    data object FingerprintSensor : PhoneButton
+
+    /**
+     * Gestures the button can tell apart. A hold needs the release, which some log buttons and
+     * the accessibility shortcut do not report. Volume keys keep their short press for the volume,
+     * so they offer only a hold.
      */
     val gestures: Set<ButtonGesture>
         get() = when {
             this is Key && DictationKeys.holdsBeforeStart(keyCode) -> setOf(ButtonGesture.HOLD)
-            this is Log && !signature.releaseLogged -> setOf(ButtonGesture.PRESS, ButtonGesture.DOUBLE_PRESS)
-            else -> ButtonGesture.entries.toSet()
+            this is Log && !signature.releaseLogged || this == AccessibilityShortcut ->
+                setOf(ButtonGesture.PRESS, ButtonGesture.DOUBLE_PRESS)
+            this == FingerprintSensor -> ButtonGesture.SWIPES
+            else -> ButtonGesture.TAPS
         }
+
+    /** Android recognizes the trigger without a key event or a log line, so it works anywhere. */
+    val isSystemTrigger: Boolean get() = this == AccessibilityShortcut || this == FingerprintSensor
 
     /** A short press still does what the key does without the app. */
     val keepsShortPress: Boolean get() = this is Key && DictationKeys.holdsBeforeStart(keyCode)
@@ -90,11 +116,16 @@ data class ButtonBindings(val bindings: List<ButtonBinding> = emptyList()) {
                     is PhoneButton.Log -> put("logTag", button.signature.tag)
                         .put("logMessage", button.signature.message)
                         .put("logRelease", button.signature.releaseLogged)
+                    PhoneButton.AccessibilityShortcut -> put("system", SYSTEM_ACCESSIBILITY_SHORTCUT)
+                    PhoneButton.FingerprintSensor -> put("system", SYSTEM_FINGERPRINT)
                 }
             }
     }).toString()
 
     companion object {
+        private const val SYSTEM_ACCESSIBILITY_SHORTCUT = "accessibilityShortcut"
+        private const val SYSTEM_FINGERPRINT = "fingerprint"
+
         fun fromJson(json: String?): ButtonBindings {
             val array = runCatching { JSONArray(json ?: return ButtonBindings()) }.getOrNull() ?: return ButtonBindings()
             val parsed = (0 until array.length()).mapNotNull { index ->
@@ -105,7 +136,11 @@ data class ButtonBindings(val bindings: List<ButtonBinding> = emptyList()) {
                     item.has("key") -> PhoneButton.Key(item.optInt("key")).takeIf { DictationKeys.isBindable(it.keyCode) }
                     item.has("logTag") -> LogButtonSignature(item.optString("logTag"), item.optString("logMessage"),
                         item.optBoolean("logRelease")).takeIf { LogButtonSignature.isFilterableTag(it.tag) }?.let(PhoneButton::Log)
-                    else -> null
+                    else -> when (item.optString("system")) {
+                        SYSTEM_ACCESSIBILITY_SHORTCUT -> PhoneButton.AccessibilityShortcut
+                        SYSTEM_FINGERPRINT -> PhoneButton.FingerprintSensor
+                        else -> null
+                    }
                 } ?: return@mapNotNull null
                 ButtonBinding(action, button, gesture)
             }

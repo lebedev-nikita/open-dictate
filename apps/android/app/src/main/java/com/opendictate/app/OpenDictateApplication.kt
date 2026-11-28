@@ -7,6 +7,8 @@ import com.opendictate.app.model.ErrorContext
 import com.opendictate.app.model.FailureDetails
 import com.opendictate.app.service.ExternalDictationComponents
 import com.opendictate.app.service.LogButton
+import com.opendictate.app.service.SystemTriggers
+import java.io.Closeable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -28,7 +30,12 @@ class OpenDictateApplication : Application() {
         driveSync
         ExternalDictationComponents.sync(this)
         LogButton.attach(this)
+        val settings = com.opendictate.app.data.SettingsStore(this)
+        SystemTriggers.syncAgentShortcut(this, settings.assistantCommandsAvailable)
+        // Preferences hold listeners weakly, so the application keeps this one.
+        agentShortcutObserver = settings.observeAssistantCommandsAvailable { SystemTriggers.syncAgentShortcut(this, it) }
     }
+    private var agentShortcutObserver: Closeable? = null
     val chatGPT by lazy { com.opendictate.app.chatgpt.ChatGPTSession(this) }
     val transcriptHistoryStore by lazy { TranscriptHistoryStore(this) }
     val errorHistoryStore by lazy { com.opendictate.app.data.ErrorHistoryStore(this) }

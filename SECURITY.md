@@ -250,6 +250,24 @@ from the app's own screen. A press toggles dictation into the focused field unde
 the usual guards. Any app that can write the same log line can trigger a press,
 but not read the result.
 
+Android's accessibility shortcut reaches the app through a second accessibility
+service, `AccessibilityShortcutService`, which requests only the accessibility
+button: no events, window content or keys. Android ties a service that requests
+the button to its shortcut, so the main service never requests it. It passes each
+use to the main service, which runs the bound action under the usual guards.
+Fingerprint swipes reach the main service, which declares the capability but
+requests the swipes only while one is bound; Android then sends it every swipe
+on the sensor and performs none of its own sensor gestures. Swipes carry only a
+direction; the app neither authenticates nor reads fingerprints. The gesture API
+requires `USE_FINGERPRINT`, an install-time permission the manifest declares.
+
+OpenDictate can be chosen as Android's digital assistant through an exported
+`ACTION_ASSIST` activity, which starts an agent command only while the app holds
+the assistant role. The launcher shortcut opens an unexported activity. Agent
+commands from the assistant, the shortcut, the accessibility shortcut, fingerprint
+swipes and other apps are refused while the phone is locked with a PIN, pattern
+or password, since these triggers stay available on the lock screen.
+
 Spoken commands run as an agent. The transcript and the enabled tools of the
 user's MCP servers go to the text model with `store: false`; the phone makes the
 tool calls the model asks for, several at once when they are independent, and
@@ -280,7 +298,9 @@ Control from other apps is off by default. Its exported `RECOGNIZE_SPEECH`
 activity, command receiver and windowless command activity are disabled
 components until the user enables it. Commands carry no sender identity, so they
 only start, stop or cancel dictation into the focused field under the usual
-focus, package, app-filter and keyboard guards; they never return text. Opening
+focus, package, app-filter and keyboard guards, or an agent command the user
+speaks under its banner; they never return text. A sender cannot choose the
+agent's words, but a command it starts records whatever is said near the phone. Opening
 the command activity closes the keyboard, so its sessions instead require the
 focused field to keep focus and are cancelled a second after it loses focus. Starting requires the accessibility
 service, which shows the session before the microphone starts. Text reaches another

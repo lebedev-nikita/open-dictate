@@ -3,6 +3,7 @@ package com.opendictate.app.service
 import android.Manifest
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.accessibilityservice.FingerprintGestureController
 import android.annotation.SuppressLint
 import android.content.ClipData
 import android.content.ClipDescription
@@ -41,6 +42,7 @@ import com.opendictate.app.model.ButtonGesture
 import com.opendictate.app.model.ButtonGestureRecognizer
 import com.opendictate.app.model.ButtonSignal
 import com.opendictate.app.model.DictationCommand
+import com.opendictate.app.model.DictationCommandEffect
 import com.opendictate.app.model.DictationKeys
 import com.opendictate.app.model.FieldFocus
 import com.opendictate.app.model.FieldFocusGrace
@@ -140,8 +142,9 @@ class OpenDictateAccessibilityService : AccessibilityService() {
         buttonBindingsObserver = settings.observeButtonBindings { bindings ->
             buttonBindings = bindings
             resetButtons()
-            updateKeyFiltering()
+            updateServiceFlags()
         }
+        fingerprintGestureController.registerFingerprintGestureCallback(fingerprintCallback, handler)
         running = this
         commandSession = CommandSession(this, windowManager, settings, scope)
         overlay = DictationOverlayView(
@@ -185,24 +188,83 @@ class OpenDictateAccessibilityService : AccessibilityService() {
         scope.launch {
             DictationKeyCapture.active.collect {
                 resetButtons()
-                updateKeyFiltering()
+                updateServiceFlags()
             }
         }
         scheduleOverlayUpdate()
     }
 
-    /** Key events reach the service only while a key is bound or being learned in settings. */
-    private fun updateKeyFiltering() {
+    /**
+     * Key events reach the service only while a key is bound or being learned in settings, and
+     * fingerprint swipes only while one is bound: while the service takes them, Android performs
+     * none of its own fingerprint gestures.
+     */
+    private fun updateServiceFlags() {
         val info = serviceInfo ?: return
-        val filter = buttonBindings.keyCodes.isNotEmpty() || DictationKeyCapture.active.value
-        val flags = if (filter) {
-            info.flags or AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
-        } else {
-            info.flags and AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS.inv()
+        val filterKeys = buttonBindings.keyCodes.isNotEmpty() || DictationKeyCapture.active.value
+        val fingerprint = PhoneButton.FingerprintSensor in buttonBindings.buttons
+        var flags = info.flags.withFlag(AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS, filterKeys)
+        flags = flags.withFlag(AccessibilityServiceInfo.FLAG_REQUEST_FINGERPRINT_GESTURES, fingerprint)
+        if (flags != info.flags) {
+            info.flags = flags
+            serviceInfo = info
         }
-        if (flags == info.flags) return
-        info.flags = flags
-        serviceInfo = info
+        SystemTriggers.fingerprintAvailable.value = if (fingerprint) fingerprintGestureController.isGestureDetectionAvailable else null
+    }
+
+    private fun Int.withFlag(flag: Int, on: Boolean): Int = if (on) this or flag else this and flag.inv()
+
+    private val fingerprintCallback = object : FingerprintGestureController.FingerprintGestureCallback() {
+        override fun onGestureDetected(gesture: Int) {
+            onFingerprintSwipe(when (gesture) {
+                FingerprintGestureController.FINGERPRINT_GESTURE_SWIPE_DOWN -> ButtonGesture.SWIPE_DOWN
+                FingerprintGestureController.FINGERPRINT_GESTURE_SWIPE_UP -> ButtonGesture.SWIPE_UP
+                FingerprintGestureController.FINGERPRINT_GESTURE_SWIPE_LEFT -> ButtonGesture.SWIPE_LEFT
+                FingerprintGestureController.FINGERPRINT_GESTURE_SWIPE_RIGHT -> ButtonGesture.SWIPE_RIGHT
+                else -> return
+            })
+        }
+
+        override fun onGestureDetectionAvailabilityChanged(available: Boolean) {
+            if (PhoneButton.FingerprintSensor in buttonBindings.buttons) SystemTriggers.fingerprintAvailable.value = available
+        }
+    }
+
+    /** A swipe on the sensor starts its action; any bound swipe finishes a running session. */
+    private fun onFingerprintSwipe(gesture: ButtonGesture) {
+        val button = PhoneButton.FingerprintSensor
+        if (gesture !in availableGestures(button)) return
+        if (buttonSessionActive()) return stopButtonSession()
+        val action = buttonBindings.actionFor(button, gesture) ?: return
+        startButtonAction(action, held = false, noFieldHintDelayMs = 0, systemTrigger = true)
+    }
+
+    /** A use of Android's accessibility shortcut, passed on by [AccessibilityShortcutService]. */
+    internal fun onAccessibilityShortcut() {
+        val button = PhoneButton.AccessibilityShortcut
+        when {
+            button !in buttonBindings.buttons -> Toast.makeText(this, R.string.accessibility_shortcut_unbound, Toast.LENGTH_LONG).show()
+            availableGestures(button).isEmpty() -> Toast.makeText(this, R.string.agent_command_needs_server_hint, Toast.LENGTH_LONG).show()
+            else -> {
+                val channel = buttonChannel(button)
+                performButtonSignal(channel, buttonDown(channel, SystemClock.uptimeMillis()))
+            }
+        }
+    }
+
+    /**
+     * Runs an agent command from another app, the launcher shortcut or Android's assistant gesture.
+     * Start toggles like a button press; stop and cancel act on a command being recorded.
+     */
+    internal fun performAgentCommand(command: DictationCommand) {
+        val session = commandSession ?: return
+        when (command.effect(session.isListening)) {
+            DictationCommandEffect.START -> startButtonAction(ButtonAction.AGENT_COMMAND, held = false,
+                noFieldHintDelayMs = 0, systemTrigger = true)
+            DictationCommandEffect.STOP -> session.stop()
+            DictationCommandEffect.CANCEL -> session.cancel()
+            DictationCommandEffect.NONE -> Unit
+        }
     }
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
@@ -283,7 +345,7 @@ class OpenDictateAccessibilityService : AccessibilityService() {
                     } else {
                         0L
                     }
-                    startButtonAction(action, held, hintDelay)
+                    startButtonAction(action, held, hintDelay, channel.button.isSystemTrigger)
                     return
                 }
                 handler.removeCallbacks(showNoFieldHint)
@@ -294,7 +356,9 @@ class OpenDictateAccessibilityService : AccessibilityService() {
                     cancelStartingSession = commandStartPending
                 }
                 // The command itself waits for the replaced session to end.
-                if (action == ButtonAction.AGENT_COMMAND) startButtonAction(action, held, 0) else startAfterSessionEnds { startButtonAction(action, held, 0) }
+                val systemTrigger = channel.button.isSystemTrigger
+                if (action == ButtonAction.AGENT_COMMAND) startButtonAction(action, held, 0, systemTrigger)
+                else startAfterSessionEnds { startButtonAction(action, held, 0, systemTrigger) }
             }
             ButtonSignal.Stop -> stopButtonSession()
             ButtonSignal.Release -> {
@@ -313,7 +377,19 @@ class OpenDictateAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun startButtonAction(action: ButtonAction, held: Boolean, noFieldHintDelayMs: Long) {
+    /**
+     * A [systemTrigger] also works on the lock screen, where Android's shortcuts and the assistant
+     * gesture stay available, so it does not give the agent commands there.
+     */
+    private fun startButtonAction(action: ButtonAction, held: Boolean, noFieldHintDelayMs: Long, systemTrigger: Boolean = false) {
+        if (action == ButtonAction.AGENT_COMMAND) {
+            if (!settings.assistantCommandsAvailable) {
+                return Toast.makeText(this, R.string.agent_command_needs_server_hint, Toast.LENGTH_LONG).show()
+            }
+            if (systemTrigger && SystemTriggers.isLocked(this)) {
+                return Toast.makeText(this, R.string.agent_command_locked, Toast.LENGTH_LONG).show()
+            }
+        }
         when (action) {
             ButtonAction.DICTATION -> startFromCommand(keyboardOptional = true, noFieldHintDelayMs = noFieldHintDelayMs)
             ButtonAction.ALTERNATE_DICTATION -> startFromCommand(keyboardOptional = true, noFieldHintDelayMs = noFieldHintDelayMs,
@@ -383,6 +459,8 @@ class OpenDictateAccessibilityService : AccessibilityService() {
         appFilterObserver?.close()
         buttonBindingsObserver?.close()
         buttonAppearanceObserver?.close()
+        fingerprintGestureController.unregisterFingerprintGestureCallback(fingerprintCallback)
+        SystemTriggers.fingerprintAvailable.value = null
         handler.removeCallbacksAndMessages(null)
         removeOverlay()
         fieldBanner?.removeNow()
