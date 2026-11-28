@@ -235,6 +235,11 @@ overlay visibility, focus changes, cancellation, and transcript insertion on a
 real device or emulator for Accessibility changes; JVM tests cannot validate
 those system interactions.
 
+Never run `adb`, or Gradle tasks that use it such as `installDebug` and
+`connectedDebugAndroidTest`, unless the developer explicitly allows it in the
+current conversation: a connected device is usually the developer's own phone.
+Without that permission, report the device checks you did not run.
+
 ## Releases and secrets
 
 Create every Android and macOS release candidate as a draft GitHub release.
