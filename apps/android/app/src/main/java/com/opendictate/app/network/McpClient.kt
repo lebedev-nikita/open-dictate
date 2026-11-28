@@ -64,6 +64,8 @@ internal object McpTrust {
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
         .writeTimeout(30, TimeUnit.SECONDS)
+        // Android permits cleartext for the own text API; a redirect must not take a server to plain HTTP.
+        .followSslRedirects(false)
         .apply { if (server.trustDeviceCertificates) sslSocketFactory(deviceTrust.first, deviceTrust.second) }
         .build()
 }

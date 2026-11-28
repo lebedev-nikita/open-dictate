@@ -67,6 +67,21 @@ if remote revocation cannot be confirmed, the app tells you. Returning sign-in
 retains the account/client registration and host ID. Explicitly disconnecting
 returns text processing to your API key.
 
+## Optional own text API (Android)
+
+On Android you can send text processing, voice editing and AI agent commands to
+a server you choose instead of OpenAI's text model: OpenAI or Anthropic with your
+own key, or an OpenAI- or Anthropic-compatible proxy such as one on your home
+network. While it is on, the recognized transcript, the text being edited, your
+spoken instructions, agent commands, tool descriptions and the tool answers the
+model needs go to that server, and its operator's privacy terms apply. Audio
+transcription still goes to OpenAI. The server address, protocol and model stay in
+app-private preferences, and its key is encrypted with Android Keystore; none of
+them are synchronized. Plain `http://` addresses are accepted only for local-network
+hosts (private, loopback and Tailscale addresses, `localhost`, names without a dot
+and names under `.local`, `.lan`, `.home`, `.home.arpa`, `.internal` or `.ts.net`),
+where text and the key travel unencrypted over that network; other servers need `https://`.
+
 ## Optional Google Drive synchronization
 
 Replica versions and validated settings are cached only in process memory to avoid
@@ -195,7 +210,8 @@ Google Account. See [setup and conflict behavior](https://github.com/lebedev-nik
 - On phones that recognize the dictation language themselves, the On device
   mode recognizes speech through Google ML Kit and Android's AICore service,
   with Gemini Nano where the phone has it. Audio stays on the phone and is not
-  sent to OpenAI. Voice-editing and spoken-command text still goes to OpenAI.
+  sent to OpenAI. Voice-editing and spoken-command text still goes to OpenAI, or
+  to your own text API when one is on.
   The choice stays on the phone and is not synchronized. AICore may download
   model files from Google. ML Kit would also report usage statistics to Google,
   such as the device model, app version, latencies, error codes and configured
@@ -231,7 +247,7 @@ Google Account. See [setup and conflict behavior](https://github.com/lebedev-nik
   history is controlled by the device's system settings.
 - A separate local error history retains up to 100 recent dictation errors. It
   contains app version, timestamps, random attempt identifiers, processing stage,
-  API/ChatGPT/device route, bundled model identifier, failure category, HTTP status
+  API/ChatGPT/own API/device route, model identifier, failure category, HTTP status
   and duration. It excludes dictated text, field contents, audio, keys, account
   identifiers and raw responses. No diagnostic data is automatically uploaded or
   synchronized. Hold the history button in settings to view or clear it, or
@@ -252,7 +268,8 @@ Google Account. See [setup and conflict behavior](https://github.com/lebedev-nik
   logcat passes the app only lines with that tag. The log is not read while no
   such button is bound.
 - Spoken commands are off until you add an MCP server and enable its tools. A
-  command you dictate for the AI agent is sent to OpenAI's text model
+  command you dictate for the AI agent is sent to OpenAI's text model (or your
+  own text API when one is on)
   together with the names, descriptions and argument schemas of the enabled
   tools and any note you wrote for a server. A server's tools are all enabled
   when you add it; you can turn any of them off. The tool calls the model chooses,

@@ -30,8 +30,8 @@ class ChatGPTSessionTest {
             assertTrue(session.state.value.failed)
             val api = OkHttpClient.Builder().addInterceptor { error("API fallback must not run") }.build()
             val result = com.opendictate.app.network.OpenAiTranscriptionClient(chatGPT = session, httpClient = api)
-                .postProcess("must-not-be-used", "Synthetic", com.opendictate.app.model.PostProcessingSettings(true),
-                    emptySet(), chatGPTAccount = captured)
+                .postProcess(com.opendictate.app.network.TextRoute.ChatGPT(captured), "Synthetic", com.opendictate.app.model.PostProcessingSettings(true),
+                    emptySet())
             assertFalse(result.failed)
             assertEquals("Synthetic.", result.text)
             assertEquals("oaiapp_test", session.activeAccount())
@@ -244,8 +244,8 @@ class ChatGPTSessionTest {
             val api = OkHttpClient.Builder().addInterceptor { error("API fallback must not run") }.build()
             val result = com.opendictate.app.network.OpenAiTranscriptionClient(
                 chatGPT = ChatGPTSession(context, http), httpClient = api,
-            ).postProcess("synthetic-key", "synthetic source", com.opendictate.app.model.PostProcessingSettings(true),
-                emptySet(), chatGPTAccount = "oaiapp_test")
+            ).postProcess(com.opendictate.app.network.TextRoute.ChatGPT("oaiapp_test"), "synthetic source", com.opendictate.app.model.PostProcessingSettings(true),
+                emptySet())
             assertEquals("synthetic source", result.text)
             assertTrue(result.failure is com.opendictate.app.model.DictationError.ChatGPT)
             assertEquals(com.opendictate.app.model.FailureDetails(com.opendictate.app.model.ErrorReason.HTTP, 429), result.failure?.failureDetails)
@@ -341,7 +341,7 @@ class ChatGPTSessionTest {
             val settings = com.opendictate.app.model.PostProcessingSettings(enabled = true, formatValues = true,
                 formats = com.opendictate.app.model.ValueFormatting.systemDefaults(java.util.Locale.US))
             val result = com.opendictate.app.network.OpenAiTranscriptionClient(chatGPT = session)
-                .postProcess("must-not-be-used", "сто двадцать три", settings, languages = setOf(com.opendictate.app.model.DictationLanguage.RUSSIAN), chatGPTAccount = "oaiapp_test")
+                .postProcess(com.opendictate.app.network.TextRoute.ChatGPT("oaiapp_test"), "сто двадцать три", settings, languages = setOf(com.opendictate.app.model.DictationLanguage.RUSSIAN))
             assertFalse(result.failed); assertEquals("123", result.text)
         } finally { cleanup() }
     }

@@ -9,6 +9,9 @@ import ai.koog.agents.core.tools.ToolException
 import ai.koog.agents.core.tools.ToolRegistry
 import ai.koog.http.client.KoogHttpClient
 import ai.koog.prompt.dsl.prompt
+import ai.koog.prompt.executor.clients.anthropic.AnthropicClientSettings
+import ai.koog.prompt.executor.clients.anthropic.AnthropicLLMClient
+import ai.koog.prompt.executor.clients.anthropic.AnthropicParams
 import ai.koog.prompt.executor.clients.openai.OpenAIClientSettings
 import ai.koog.prompt.executor.clients.openai.OpenAILLMClient
 import ai.koog.prompt.executor.clients.openai.OpenAIResponsesParams
@@ -30,7 +33,9 @@ import ai.koog.serialization.kotlinx.toKotlinxJsonObject
 import ai.koog.serialization.typeToken
 import arrow.core.Either
 import com.opendictate.app.model.AssistantCommand
+import com.opendictate.app.model.AnthropicMessages
 import com.opendictate.app.model.AssistantFunction
+import com.opendictate.app.model.TextApiProtocol
 import com.opendictate.app.model.DictationError
 import com.opendictate.app.model.ToolAnswer
 import com.opendictate.app.model.ToolSearch
@@ -59,29 +64,45 @@ data class AssistantRun(val calls: List<ToolCallOutcome>, val reply: Either<Dict
  * command ends there, after one request for a plain command, and the answers stay on the phone.
  * Otherwise Koog sends the answers the model asked for and it goes on.
  *
- * Koog's OpenAI client builds the Responses requests and reads the answers; [send] carries them,
- * so a command uses the same route as the rest of the text model: the API key or the ChatGPT plan.
+ * Koog's OpenAI or Anthropic client builds the requests and reads the answers; [send] carries
+ * them, so a command uses the same route as the rest of the text model: the API key, the ChatGPT
+ * plan or the user's own server. [protocol] is the wire format of that route.
  */
 internal class AssistantAgent(
     private val functions: List<AssistantFunction>,
     private val modelId: String,
     private val send: suspend (JSONObject) -> Either<DictationError, JSONObject>,
     private val callTool: suspend (AssistantFunction, String) -> Either<McpError, McpCallResult>,
+    private val protocol: TextApiProtocol = TextApiProtocol.OPENAI,
+    private val toolSearch: Boolean = true,
 ) {
     suspend fun run(command: String): AssistantRun {
         val calls = Calls()
-        val client = OpenAILLMClient(
-            // The transport authorizes each request itself, with a key or a plan token.
-            apiKey = "",
-            settings = OpenAIClientSettings(),
-            httpClientFactory = TransportFactory(send, ToolSearch.forFunctions(functions)),
-            toolsConverter = ServerSchemas(functions),
-        )
+        val (provider, client, model) = when (protocol) {
+            TextApiProtocol.OPENAI -> Triple(LLMProvider.OpenAI, OpenAILLMClient(
+                // The transport authorizes each request itself, with a key or a plan token.
+                apiKey = "",
+                settings = OpenAIClientSettings(),
+                httpClientFactory = TransportFactory(send, ToolSearch.forFunctions(functions).takeIf { toolSearch }, AssistantCommand::withLenientTools),
+                toolsConverter = ServerSchemas(functions),
+            ), LLModel(LLMProvider.OpenAI, modelId, CAPABILITIES))
+            TextApiProtocol.ANTHROPIC -> {
+                val model = LLModel(LLMProvider.Anthropic, modelId, ANTHROPIC_CAPABILITIES)
+                Triple(LLMProvider.Anthropic, AnthropicLLMClient(
+                    apiKey = "",
+                    // Koog names each model's API identifier; the user's model is its own.
+                    settings = AnthropicClientSettings(modelVersionsMap = mapOf(model to modelId)),
+                    httpClientFactory = TransportFactory(send, search = null) { AnthropicMessages.agentRequest(it, schemas) },
+                ), model)
+            }
+        }
         val agent = AIAgent(
-            promptExecutor = MultiLLMPromptExecutor(mapOf(LLMProvider.OpenAI to client)),
+            promptExecutor = MultiLLMPromptExecutor(mapOf(provider to client)),
             agentConfig = AIAgentConfig(
-                prompt = prompt("spoken-command", PARAMS) { system(AssistantCommand.instructions(functions)) },
-                model = LLModel(LLMProvider.OpenAI, modelId, CAPABILITIES),
+                prompt = prompt("spoken-command", if (protocol == TextApiProtocol.ANTHROPIC) ANTHROPIC_PARAMS else PARAMS) {
+                    system(AssistantCommand.instructions(functions))
+                },
+                model = model,
                 maxAgentIterations = MAX_ITERATIONS,
             ),
             strategy = strategy,
@@ -177,9 +198,11 @@ internal class AssistantAgent(
         }
     }
 
+    /** [prepare] gives Koog's requests their final form, before [search] defers a long OpenAI tool list. */
     private class TransportFactory(
         private val send: suspend (JSONObject) -> Either<DictationError, JSONObject>,
         private val search: ToolSearch?,
+        private val prepare: (JSONObject) -> JSONObject,
     ) : KoogHttpClient.Factory {
         override fun create(
             clientName: String,
@@ -190,15 +213,16 @@ internal class AssistantAgent(
             connectTimeoutMillis: Long,
             socketTimeoutMillis: Long,
             json: Json,
-        ): KoogHttpClient = Transport(clientName, json, send, search)
+        ): KoogHttpClient = Transport(clientName, json, send, search, prepare)
     }
 
-    /** Carries Koog's Responses requests, through [search] for a long tool list; nothing else in Koog's client is used. */
+    /** Carries Koog's requests, through [search] for a long OpenAI tool list; nothing else in Koog's client is used. */
     private class Transport(
         override val clientName: String,
         private val json: Json,
         private val send: suspend (JSONObject) -> Either<DictationError, JSONObject>,
         private val search: ToolSearch?,
+        private val prepare: (JSONObject) -> JSONObject,
     ) : KoogHttpClient {
         @OptIn(InternalSerializationApi::class)
         override suspend fun <T : Any, R : Any> post(
@@ -210,8 +234,10 @@ internal class AssistantAgent(
             headers: Map<String, String>,
         ): R {
             val body = requestBody as? String ?: throw UnsupportedOperationException("Only serialized requests are sent")
-            val request = AssistantCommand.withLenientTools(JSONObject(body)).let { search?.request(it) ?: it }
+            val request = prepare(JSONObject(body)).let { search?.request(it) ?: it }
             val response = send(request).fold({ throw ModelRequestFailed(it) }, { search?.response(it) ?: it })
+            // Koog requires a Responses answer to echo its text format, which proxies translating other models may leave out.
+            if (response.has("output") && !response.has("text")) response.put("text", JSONObject().put("format", JSONObject().put("type", "text")))
             return json.decodeFromString(responseType.serializer(), response.toString())
         }
 
@@ -250,6 +276,12 @@ internal class AssistantAgent(
         const val FAILED = "The call failed; the error is shown to the user."
 
         val CAPABILITIES = listOf(LLMCapability.Tools, LLMCapability.Thinking, LLMCapability.OpenAIEndpoint.Responses)
+
+        // Thinking blocks come back with their signatures and go back unchanged with the tool answers.
+        val ANTHROPIC_CAPABILITIES = listOf(LLMCapability.Completion, LLMCapability.Tools, LLMCapability.Thinking)
+
+        // Claude makes parallel calls by default; the effort is set in [AnthropicMessages.agentRequest].
+        val ANTHROPIC_PARAMS = AnthropicParams(toolChoice = LLMParams.ToolChoice.Auto)
 
         // Without stored responses, reasoning carries over between turns only in encrypted form.
         val PARAMS = OpenAIResponsesParams(

@@ -43,6 +43,9 @@ no backend, analytics or account to create.
 - English/Russian settings, automatic speech language detection and language hints.
 - Focus guards prevent delayed text from being inserted in another field or app.
 - Optional [ChatGPT plan usage](docs/chatgpt-plan.md) for Luna text processing; transcription still requires an API key.
+- Android: an optional own text API for text processing, voice editing and agent commands —
+  OpenAI or Anthropic with your key, or a compatible proxy at home (plain HTTP only on a
+  local network). With On device recognition, no OpenAI key is needed at all.
 - macOS meeting transcripts: the microphone is "Me", the call app's audio is "Other speaker".
   Each phrase is transcribed with `gpt-transcribe` as it ends and saved locally as a
   timestamped transcript you can copy or export as Markdown. Other participants' speech

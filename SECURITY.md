@@ -183,7 +183,8 @@ OIDC identity. Only official OpenAI authorization, token, JWKS, revocation and
 API endpoints receive these credentials. Credentials never come from another
 app or Codex installation. Redirects, cookies and persistent HTTP caches are
 disabled. The loopback listener is bounded and closes after completion,
-cancellation or timeout; Android still disables cleartext client traffic.
+cancellation or timeout. Android permits cleartext only for the own text API on
+local-network hosts (see below); ChatGPT endpoints are fixed HTTPS URLs.
 
 Account registrations and rotating tokens stay in a separate encrypted Android
 credential namespace or non-synchronizing device-only macOS Keychain item.
@@ -204,6 +205,31 @@ Plan inference requires `store: false`, `stream: true`, array input and the
 terminal `response.completed`; deltas, incomplete streams and usage errors are
 not successful results. OAuth and SSE responses are bounded and never logged.
 See [setup and protocol references](docs/chatgpt-plan.md).
+
+## Android own text API
+
+The user may route text processing, voice editing and agent commands to their own
+server: OpenAI Responses (`/responses`) or Anthropic Messages (`/messages`), at an
+address, model and optional key they enter. While it is on, it replaces the OpenAI
+key and the ChatGPT plan for text; transcription still uses the OpenAI key, and
+no request falls back from one route to another. Text processing builds the same
+Responses request on both protocols; for Anthropic it is translated to Messages
+with the JSON schema in `output_config.format` and a low effort, retried once
+without effort when an older model answers HTTP 400. Agent commands use Koog's
+OpenAI or Anthropic client, the tools' own schemas, and no hosted tool search.
+
+Android cannot limit cleartext to address ranges, so the network security config
+permits it and the app enforces the boundary: the own text API accepts `http://`
+only for IP literals in loopback, private, link-local, `100.64.0.0/10` and
+`fc00::/7` ranges and for local names (`localhost`, single labels, `.local`,
+`.lan`, `.home`, `.home.arpa`, `.internal`, `.ts.net`), checked on save and before
+every request, without DNS lookups. Its client follows no redirects, so the key
+never reaches another host or scheme. All other connections use fixed `https://`
+or `wss://` endpoints, MCP and Drive addresses must be `https://`, and no client
+follows a redirect from HTTPS to plain HTTP. The key is
+encrypted in its own Keystore namespace; the address, protocol and model stay in
+app-private preferences outside Drive sync. Keys, payloads and server answers are
+never logged.
 
 ## Android
 
@@ -331,7 +357,7 @@ The On device mode uses ML Kit GenAI speech recognition
 package visibility for AICore and Google Text-to-Speech. Microphone PCM reaches
 the recognizer through an in-memory pipe; the only file is the existing retry
 recording. Recognizer failures become fixed error reasons, and their messages are
-not kept. Text requests always go to the OpenAI text model. ML Kit's datatransport
+not kept. Text requests go to the OpenAI text model, or to the own text API when it is on. ML Kit's datatransport
 backend (`TransportBackendDiscovery`) is removed from the merged manifest, so its
 usage statistics are dropped instead of uploaded; recheck this after every ML Kit
 update.

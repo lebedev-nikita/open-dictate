@@ -7,8 +7,8 @@ import android.content.pm.PackageManager
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.core.content.ContextCompat
+import com.opendictate.app.OpenDictateApplication
 import com.opendictate.app.R
-import com.opendictate.app.data.SecureApiKeyStore
 import com.opendictate.app.data.SettingsStore
 import com.opendictate.app.model.DictationError
 import com.opendictate.app.model.ExternalDictationOutcome
@@ -52,8 +52,10 @@ internal class CommandSession(
     fun start(held: Boolean) {
         current?.let { if (it.recordingPhase) return else it.toNotification() }
         if (!settings.assistantCommandsAvailable) return
-        // On-device dictation records without a key, but the OpenAI text model decides the command.
-        if (!SecureApiKeyStore(context).hasKey()) return toast(DictationError.MissingApiKey.userMessage(context.resources))
+        // On-device dictation records without a key, but a text model decides the command.
+        if ((context.applicationContext as OpenDictateApplication).textRoute() == null) {
+            return toast(DictationError.MissingApiKey.userMessage(context.resources))
+        }
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             return toast(DictationError.MicrophonePermission.userMessage(context.resources))
         }

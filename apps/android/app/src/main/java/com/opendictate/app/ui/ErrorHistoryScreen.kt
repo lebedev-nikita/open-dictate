@@ -108,6 +108,7 @@ private fun ErrorHistoryRow(entry: ErrorHistoryEntry, onCopy: () -> Unit) {
         ErrorRoute.DEVICE -> stringResource(R.string.error_route_device)
         ErrorRoute.OPENAI_API -> "OpenAI API"
         ErrorRoute.CHATGPT -> "ChatGPT"
+        ErrorRoute.OWN_API -> stringResource(R.string.text_api_title)
     }
     val reason = when (entry.failure.reason) {
         ErrorReason.NETWORK -> R.string.error_reason_network

@@ -34,6 +34,7 @@ import com.opendictate.app.model.OnDeviceModels
 import com.opendictate.app.model.OnDeviceStatus
 import com.opendictate.app.model.DictationChoice
 import com.opendictate.app.model.PhoneButton
+import com.opendictate.app.model.TextApi
 import com.opendictate.app.ondevice.OnDeviceSpeech
 import com.opendictate.app.model.TranscriptionModel
 import com.opendictate.app.model.TranscriptionResponseTimeout
@@ -69,6 +70,10 @@ data class MainUiState(
     /** The OpenAI model for post-processing and text transformation. */
     val textProcessingModel: String = com.opendictate.app.model.TextProcessingModel.ID,
     val agentModel: com.opendictate.app.model.AgentModel = com.opendictate.app.model.AgentModel.DEFAULT,
+    /** The user's own server for the text model; while usable it replaces the OpenAI text routes. */
+    val textApi: TextApi = TextApi(),
+    val textApiHasKey: Boolean = false,
+    val textApiModels: TextApiModelsState = TextApiModelsState(),
     /** Whether the phone recognizes the dictation language itself; null until ML Kit has answered. */
     val onDeviceSpeech: OnDeviceStatus? = null,
     val modelsLoading: Boolean = false,
@@ -104,6 +109,15 @@ data class MainUiState(
 )
 
 data class InstalledApp(val packageName: String, val label: String)
+
+/** Models listed by the server in the own text API sheet, for the address and protocol they were loaded with. */
+data class TextApiModelsState(val loading: Boolean = false, val failed: Boolean = false, val models: List<String> = emptyList())
+
+/** Text processing, voice editing and agent commands have a model to use. */
+val MainUiState.hasTextModel: Boolean get() = hasApiKey || textApi.usable
+
+/** The model text processing and voice editing use now. */
+val MainUiState.activeTextModel: String get() = if (textApi.usable) textApi.model else textProcessingModel
 
 data class HistoryUiState(
     val entries: List<TranscriptHistoryItem> = emptyList(),
@@ -309,6 +323,40 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             TranscriptionModel.ON_DEVICE -> Unit
         }
         selectModel(choice.mode)
+    }
+
+    private val textApiKeyStore = SecureApiKeyStore(application, SettingsStore.TEXT_API_KEY_NAMESPACE)
+    private var textApiModelsJob: Job? = null
+
+    /** Lists the server's models with the typed key, or the saved one while the field is empty. */
+    fun loadTextApiModels(api: TextApi, typedKey: String) {
+        textApiModelsJob?.cancel()
+        textApiModelsJob = viewModelScope.launch {
+            mutableState.update { it.copy(textApiModels = TextApiModelsState(loading = true)) }
+            val key = typedKey.trim().ifEmpty { withContext(Dispatchers.IO) { textApiKeyStore.get() }.orEmpty() }
+            val models = apiClient.listOwnModels(api, key).getOrNull()
+            mutableState.update { it.copy(textApiModels = TextApiModelsState(failed = models == null, models = models.orEmpty())) }
+        }
+    }
+
+    /** Saves the server; an empty [key] keeps the saved one. */
+    fun saveTextApi(api: TextApi, key: String?) {
+        textApiModelsJob?.cancel()
+        if (key != null) textApiKeyStore.save(key)
+        settings.textApi = api
+        mutableState.update { it.copy(textApi = api, textApiHasKey = textApiKeyStore.hasKey(), textApiModels = TextApiModelsState()) }
+    }
+
+    fun deleteTextApi() {
+        textApiModelsJob?.cancel()
+        textApiKeyStore.clear()
+        settings.textApi = TextApi()
+        mutableState.update { it.copy(textApi = TextApi(), textApiHasKey = false, textApiModels = TextApiModelsState()) }
+    }
+
+    fun clearTextApiModels() {
+        textApiModelsJob?.cancel()
+        mutableState.update { it.copy(textApiModels = TextApiModelsState()) }
     }
 
     fun selectAgentModel(model: com.opendictate.app.model.AgentModel) {
@@ -663,6 +711,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         postProcessing = settings.postProcessing,
         textProcessingModel = settings.textProcessingModel,
         agentModel = settings.agentModel,
+        textApi = settings.textApi,
+        textApiHasKey = SecureApiKeyStore(getApplication(), SettingsStore.TEXT_API_KEY_NAMESPACE).hasKey(),
         selectionDictionaryActionEnabled = isSelectionDictionaryActionEnabled(),
         floatingButtonVisible = settings.floatingButtonVisible,
         buttonBindings = settings.buttonBindings,

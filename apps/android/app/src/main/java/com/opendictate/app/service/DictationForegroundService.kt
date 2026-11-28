@@ -18,6 +18,7 @@ import arrow.core.raise.ensure
 import arrow.core.raise.ensureNotNull
 import com.opendictate.app.MainActivity
 import com.opendictate.app.OpenDictateApplication
+import com.opendictate.app.network.TextRoute
 import com.opendictate.app.R
 import com.opendictate.app.audio.LastDictationAudioStore
 import com.opendictate.app.audio.PcmAudioRecorder
@@ -133,8 +134,10 @@ class DictationForegroundService : Service() {
             settings.postProcessing, postProcessingOverride.takeUnless { external })
         val model = options.model
         val apiKey = SecureApiKeyStore(this).get()?.takeIf(String::isNotBlank)
-        // Voice editing needs the OpenAI text model even when the phone recognizes the speech.
-        if (apiKey == null && OnDeviceModels.requiresApiKey(model, cloudText = operation == DictationOperation.TRANSFORMATION)) {
+        val textRoute = (application as OpenDictateApplication).textRoute(apiKey)
+        // Voice editing needs a text model even when the phone recognizes the speech; the user's own server needs no OpenAI key.
+        val keyNeeded = OnDeviceModels.requiresApiKey(model, cloudText = operation == DictationOperation.TRANSFORMATION && textRoute !is TextRoute.Own)
+        if ((apiKey == null && keyNeeded) || (operation == DictationOperation.TRANSFORMATION && textRoute == null)) {
             externalRequestId?.let { ExternalDictationBus.deliver(it, ExternalDictationOutcome.Failed(DictationError.MissingApiKey)) }
             publishError(DictationError.MissingApiKey, operation = operation)
             stopSelf()
@@ -150,13 +153,12 @@ class DictationForegroundService : Service() {
         }
         val liveModelId = settings.liveModelId
         val accurateModelId = settings.accurateModelId
-        val chatGPTAccount = (application as OpenDictateApplication).chatGPT.activeAccount()
-        val textProcessingModel = settings.textProcessingModel
+        val textProcessingModel = textRoute?.model(settings.textProcessingModel) ?: settings.textProcessingModel
         val textProcessingServiceTier = settings.textProcessingServiceTier
         val diagnostics = DictationDiagnostics((application as OpenDictateApplication).errorHistoryStore, model,
             if (operation == DictationOperation.TRANSFORMATION) ErrorOperation.VOICE_EDIT else ErrorOperation.DICTATION)
         activeDiagnostics = diagnostics
-        val textRoute = if (chatGPTAccount != null) ErrorRoute.CHATGPT else ErrorRoute.OPENAI_API
+        val textErrorRoute = textRoute?.errorRoute ?: ErrorRoute.OPENAI_API
         val speechLocale = OnDeviceModels.speechLocale(settings.languages, systemLanguageTags())
         val postProcessing = options.postProcessing
         activePostProcessingEnabled = operation == DictationOperation.DICTATION && postProcessing.shouldProcess
@@ -309,14 +311,13 @@ class DictationForegroundService : Service() {
                     val result = if (operation == DictationOperation.TRANSFORMATION) {
                         publishProcessingStage(sessionId, operation, model, DictationProcessingStage.TRANSFORMATION)
                         updateNotification(true, operation)
-                        diagnostics.stage(ErrorStage.TRANSFORMATION, textRoute, textProcessingModel)
+                        diagnostics.stage(ErrorStage.TRANSFORMATION, textErrorRoute, textProcessingModel)
                         val transformation = apiClient.transformText(
-                            apiKey = requireNotNull(apiKey),
+                            route = requireNotNull(textRoute),
                             sourceText = requireNotNull(sourceText),
                             instruction = transcript.trim(),
                             modelId = textProcessingModel,
                             serviceTier = textProcessingServiceTier,
-                            chatGPTAccount = chatGPTAccount,
                         ).bind()
                         modelMessage = transformation.message
                         transformation.text
@@ -324,11 +325,11 @@ class DictationForegroundService : Service() {
                         if (postProcessing.shouldProcess) {
                             publishProcessingStage(sessionId, operation, model, DictationProcessingStage.POST_PROCESSING)
                         }
-                        diagnostics.stage(ErrorStage.POST_PROCESSING, textRoute, textProcessingModel)
-                        // Only the Accurate path post-processes, and it always has a key.
+                        diagnostics.stage(ErrorStage.POST_PROCESSING, textErrorRoute, textProcessingModel)
+                        // Only the Accurate path post-processes, and it always has a key, so a text route.
                         val timed = measureRequest(SystemClock::elapsedRealtime) {
                             if (!postProcessing.shouldProcess) PostProcessingResult(transcript)
-                            else apiClient.postProcess(requireNotNull(apiKey), transcript, postProcessing, languages, textProcessingModel, chatGPTAccount, textProcessingServiceTier)
+                            else apiClient.postProcess(requireNotNull(textRoute), transcript, postProcessing, languages, textProcessingModel, textProcessingServiceTier)
                         }
                         if (postProcessing.shouldProcess) postProcessingMillis = timed.milliseconds
                         val processed = timed.value
@@ -415,12 +416,12 @@ class DictationForegroundService : Service() {
         val languages = settings.languages
         val dictionary = settings.prompt
         val responseTimeoutSeconds = settings.transcriptionResponseTimeoutSeconds
-        val chatGPTAccount = (application as OpenDictateApplication).chatGPT.activeAccount()
-        val textProcessingModel = settings.textProcessingModel
+        val textRoute = requireNotNull((application as OpenDictateApplication).textRoute(apiKey))
+        val textProcessingModel = textRoute.model(settings.textProcessingModel)
         val textProcessingServiceTier = settings.textProcessingServiceTier
         val diagnostics = DictationDiagnostics((application as OpenDictateApplication).errorHistoryStore, model, ErrorOperation.RETRY)
         activeDiagnostics = diagnostics
-        val textRoute = if (chatGPTAccount != null) ErrorRoute.CHATGPT else ErrorRoute.OPENAI_API
+        val textErrorRoute = textRoute.errorRoute
         val postProcessing = settings.postProcessing.forMode(model)
         activePostProcessingEnabled = postProcessing.shouldProcess
         activeOperation = DictationOperation.DICTATION
@@ -447,8 +448,8 @@ class DictationForegroundService : Service() {
                     if (postProcessing.shouldProcess) {
                         publishProcessingStage(sessionId, DictationOperation.DICTATION, model, DictationProcessingStage.POST_PROCESSING)
                     }
-                    diagnostics.stage(ErrorStage.POST_PROCESSING, textRoute, textProcessingModel)
-                    val postProcessingAttempt = measureRequest(SystemClock::elapsedRealtime) { apiClient.postProcess(apiKey, transcript, postProcessing, languages, textProcessingModel, chatGPTAccount, textProcessingServiceTier) }
+                    diagnostics.stage(ErrorStage.POST_PROCESSING, textErrorRoute, textProcessingModel)
+                    val postProcessingAttempt = measureRequest(SystemClock::elapsedRealtime) { apiClient.postProcess(textRoute, transcript, postProcessing, languages, textProcessingModel, textProcessingServiceTier) }
                     val processed = postProcessingAttempt.value
                     ensureActive()
                     processed.failure?.let { diagnostics.record(it.failureDetails) }
