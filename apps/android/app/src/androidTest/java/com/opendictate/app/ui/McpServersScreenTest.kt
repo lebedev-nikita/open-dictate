@@ -67,6 +67,36 @@ class McpServersScreenTest {
         }
     }
 
+    @Test fun oneButtonSelectsOrClearsEveryTool() {
+        compose.runOnUiThread { AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(arguments.getString("mcpLocale", "en"))) }
+        compose.activityRule.scenario.recreate()
+        val model = ViewModelProvider(compose.activity)[MainViewModel::class.java]
+        val server = McpServer(SERVER_ID, "T3 Code", "https://macbook.t3.home.arpa/mcp", McpAuth.BROWSER)
+            .withTools(listOf(McpTool("t3_thread_launch", "Start a thread", "{}"), McpTool("t3_thread_list", "List threads", "{}")))
+        compose.runOnUiThread { model.saveMcpServer(server, null) }
+        fun enabled() = model.state.value.mcpServers.single { it.id == SERVER_ID }.enabledTools
+        try {
+            compose.onNodeWithText(label(R.string.mcp_servers_title)).performScrollTo().performClick()
+            compose.onNodeWithText(label(R.string.mcp_server_choose_tools)).performScrollTo().performClick()
+            compose.onNodeWithText(label(R.string.mcp_server_clear_tools)).performScrollTo().performClick()
+            compose.waitForIdle()
+            assertEquals(emptySet<String>(), enabled())
+            compose.onNodeWithText("t3_thread_list").performScrollTo()
+            SystemClock.sleep(300)
+            shot?.let { capture("$it-tools-cleared") }
+            compose.onNodeWithText("t3_thread_list").performClick()
+            compose.onNodeWithText(label(R.string.mcp_server_select_tools)).performScrollTo().performClick()
+            compose.waitForIdle()
+            assertEquals(setOf("t3_thread_launch", "t3_thread_list"), enabled())
+            compose.onNodeWithText(label(R.string.mcp_server_clear_tools)).assertExists()
+            compose.onNodeWithText("t3_thread_list").performScrollTo()
+            SystemClock.sleep(300)
+            shot?.let { capture("$it-tools-all") }
+        } finally {
+            compose.runOnUiThread { model.deleteMcpServer(SERVER_ID) }
+        }
+    }
+
     private fun imeBottom(): Int {
         val insets = ViewCompat.getRootWindowInsets(compose.activity.window.decorView) ?: return 0
         return insets.getInsets(WindowInsetsCompat.Type.ime()).bottom

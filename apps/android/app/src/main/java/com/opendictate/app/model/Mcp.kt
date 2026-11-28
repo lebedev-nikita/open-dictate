@@ -43,6 +43,13 @@ data class McpServer(
         return copy(tools = listed, enabledTools = enabled)
     }
 
+    /** Whether every listed tool is enabled, so the list offers to clear them all. */
+    val allToolsEnabled: Boolean get() = tools.all { it.name in enabledTools }
+
+    /** Enables every listed tool, or none of them. */
+    fun withAllToolsEnabled(enabled: Boolean): McpServer =
+        copy(enabledTools = if (enabled) tools.map(McpTool::name).toSet() else emptySet())
+
     fun toJson(): JSONObject = JSONObject()
         .put("id", id)
         .put("name", name)

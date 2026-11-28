@@ -64,6 +64,20 @@ class McpTest {
     }
 
     @Test
+    fun everyToolIsSelectedOrClearedAtOnce() {
+        assertTrue(code.allToolsEnabled)
+        val cleared = code.withAllToolsEnabled(false)
+        assertEquals(emptySet<String>(), cleared.enabledTools)
+        assertFalse(cleared.allToolsEnabled)
+        val one = code.copy(enabledTools = setOf("t3_thread_list"))
+        assertFalse(one.allToolsEnabled)
+        val selected = one.withAllToolsEnabled(true)
+        assertEquals(setOf("t3_thread_launch", "t3_thread_list"), selected.enabledTools)
+        assertTrue(selected.allToolsEnabled)
+        assertEquals(code.tools, selected.tools)
+    }
+
+    @Test
     fun functionNamesAreSafeAndDistinctAcrossServers() {
         val functions = AssistantCommand.functions(listOf(code, home))
         assertEquals(listOf("s1_t3_thread_launch", "s1_t3_thread_list", "s2_light_turn_on", "s2_t3_thread_list"), functions.map { it.name })

@@ -534,6 +534,8 @@
     <string name="mcp_server_sign_in">Sign in</string>
     <string name="mcp_server_refresh">Refresh</string>
     <string name="mcp_server_choose_tools">Choose tools</string>
+    <string name="mcp_server_select_tools">Select all</string>
+    <string name="mcp_server_clear_tools">Clear all</string>
     <string name="quick_tile_title">Quick Settings</string>
     <string name="quick_tile_hint">A tap on the tile starts a command, a second tap sends it.</string>
     <string name="quick_tile_edit_hint">Add it while editing the Quick Settings panel.</string>

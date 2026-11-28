@@ -534,6 +534,8 @@
     <string name="mcp_server_sign_in">Войти</string>
     <string name="mcp_server_refresh">Обновить</string>
     <string name="mcp_server_choose_tools">Выбрать инструменты</string>
+    <string name="mcp_server_select_tools">Выбрать все</string>
+    <string name="mcp_server_clear_tools">Снять все</string>
     <string name="quick_tile_title">Быстрые настройки</string>
     <string name="quick_tile_hint">Касание плитки начинает команду, второе отправляет её.</string>
     <string name="quick_tile_edit_hint">Добавьте её, изменяя панель быстрых настроек.</string>
