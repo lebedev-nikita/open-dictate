@@ -297,12 +297,10 @@ internal fun SettingsScreen(
 
                     SectionTitle(stringResource(R.string.dictation_button_title))
                     SettingsGroup {
+                        // The rows of the button above the keyboard stay together; the phone's buttons follow them.
                         ToggleRow(Icons.Outlined.Visibility, stringResource(R.string.floating_button_title),
                             stringResource(R.string.floating_button_subtitle), state.floatingButtonVisible,
                             viewModel::setFloatingButtonVisible)
-                        SettingsDivider()
-                        ActionRow(Icons.Outlined.SmartButton, stringResource(R.string.dictation_key_title),
-                            hardwareButtonSummary(LocalContext.current.resources, state.buttonBindings), onHardwareButton)
                         SettingsDivider()
                         ActionRow(Icons.Outlined.Tune, stringResource(R.string.dictation_button_appearance),
                             stringResource(R.string.dictation_button_appearance_summary,
@@ -317,6 +315,9 @@ internal fun SettingsScreen(
                         ToggleRow(Icons.Outlined.AutoFixHigh, stringResource(R.string.transformation_model_title),
                             stringResource(R.string.settings_transformation_hint), state.transformationButtonEnabled,
                             viewModel::setTransformationButtonEnabled, enabled = !dictation.isActive)
+                        SettingsDivider()
+                        ActionRow(Icons.Outlined.SmartButton, stringResource(R.string.dictation_key_title),
+                            hardwareButtonSummary(LocalContext.current.resources, state.buttonBindings), onHardwareButton)
                         SettingsDivider()
                         ToggleRow(Icons.Outlined.BookmarkAdd, stringResource(R.string.settings_selection_dictionary),
                             stringResource(R.string.dictionary_selection_action_subtitle), state.selectionDictionaryActionEnabled,

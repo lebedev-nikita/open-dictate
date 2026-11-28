@@ -34,12 +34,12 @@ that line. Reading the log needs a permission that only adb can grant:
 adb shell pm grant com.opendictate.app android.permission.READ_LOGS
 ```
 
-## Phone buttons
+## Phone buttons and gestures
 
-**Settings → Dictation button → Phone buttons** lists the actions a button can
-run: dictation, dictation with the opposite post-processing setting, editing
-text by voice, and a command for the AI agent. Choose a button and a gesture for
-each:
+**Settings → Dictation button → Phone buttons and gestures** lists the actions a
+button can run: dictation, dictation with the opposite post-processing setting,
+editing text by voice, and a command for the AI agent. Choose a button and a
+gesture for each:
 
 - **Press** starts the action; the next press of a bound button finishes it.
 - **Hold** runs the action until you let go.
@@ -62,8 +62,8 @@ leaves no line when it comes up cannot be held.
 
 ### Android's accessibility shortcut and the fingerprint sensor
 
-The button list also offers two triggers that Android recognizes itself. Both
-work in any app, with or without a keyboard:
+Under **Android features**, the button list also offers two triggers that
+Android recognizes itself. Both work in any app, with or without a keyboard:
 
 - **Accessibility button** runs on a press or a double press of the shortcut
   assigned to the separate **OpenDictate shortcut** service: the floating

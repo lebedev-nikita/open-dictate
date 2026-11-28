@@ -249,9 +249,9 @@
     <string name="drive_sync_source_local_description">Заменить настройки в облаке локальными. Их получат остальные подключённые устройства.</string>
     <string name="drive_sync_use_cloud">Использовать облачные</string>
     <string name="drive_sync_use_local">Использовать локальные</string>
-    <string name="gestures_title">Жесты</string>
+    <string name="gestures_title">Управление кнопкой</string>
     <string name="gestures_summary">Удержание и свайпы</string>
-    <string name="gestures_close">Закрыть жесты</string>
+    <string name="gestures_close">Закрыть</string>
     <string name="gestures_hold_description">Удерживайте неактивную кнопку, чтобы открыть или закрыть меню.</string>
     <string name="gestures_left_description">Во время записи или обработки потяните влево и отпустите.</string>
     <string name="gestures_right_description">Скройте неактивную кнопку свайпом вправо. Для возврата закройте и откройте клавиатуру.</string>
@@ -384,7 +384,7 @@
     <string name="floating_button_subtitle">Если выключить, диктовка показывается вверху экрана</string>
     <string name="command_no_field">Откройте поле ввода, чтобы диктовать</string>
     <string name="command_microphone_unavailable">Android не разрешил включить микрофон</string>
-    <string name="dictation_key_title">Кнопки телефона</string>
+    <string name="dictation_key_title">Кнопки и жесты телефона</string>
     <string name="dictation_key_none">Кнопка не назначена</string>
     <string name="dictation_key_clear">Убрать</string>
     <string name="dictation_key_volume_up">Громкость вверх</string>
@@ -404,7 +404,7 @@
     <string name="phone_button_binding">%1$s · %2$s</string>
     <string name="phone_button_label">Кнопка</string>
     <string name="phone_button_bind_new">Другая кнопка</string>
-    <string name="system_triggers_label">Жесты Android</string>
+    <string name="system_triggers_label">Функции Android</string>
     <string name="button_gesture_label">Жест</string>
     <string name="button_gesture_press">Нажатие</string>
     <string name="button_gesture_hold">Удержание</string>
@@ -424,8 +424,8 @@
     <string name="agent_command_needs_server_hint">Агент вызывает инструменты ваших MCP-серверов. Сначала добавьте сервер и включите его инструменты.</string>
     <string name="accessibility_shortcut_label">Быстрый запуск OpenDictate</string>
     <string name="accessibility_shortcut_summary">Запускает действие OpenDictate</string>
-    <string name="accessibility_shortcut_description">Запускает действие, выбранное для него в OpenDictate › Кнопки телефона. Не видит экран и то, что вы вводите.</string>
-    <string name="accessibility_shortcut_unbound">Выберите действие для этого ярлыка в OpenDictate › Кнопки телефона</string>
+    <string name="accessibility_shortcut_description">Запускает действие, выбранное для него в OpenDictate › Кнопки и жесты телефона. Не видит экран и то, что вы вводите.</string>
+    <string name="accessibility_shortcut_unbound">Выберите действие для быстрого запуска в OpenDictate › Кнопки и жесты телефона</string>
     <string name="accessibility_shortcut_setup_hint">Включите «Быстрый запуск OpenDictate» в настройках специальных возможностей и выберите для него кнопку, жест или клавиши громкости.</string>
     <string name="accessibility_shortcut_enabled_hint">Срабатывает от кнопки, жеста или клавиш громкости, выбранных для «Быстрого запуска OpenDictate» в настройках Android.</string>
     <string name="accessibility_shortcut_open_settings">Специальные возможности</string>
@@ -503,7 +503,7 @@
         <item quantity="many">%1$d серверов</item>
         <item quantity="other">%1$d сервера</item>
     </plurals>
-    <string name="mcp_servers_intro">Назначьте кнопку телефона команде ИИ-агенту в разделе «Кнопки телефона». Модель выбирает инструменты этих серверов, и телефон вызывает их. Включённые инструменты отправляются в OpenAI с каждой командой, ответ инструмента — только когда он нужен модели.</string>
+    <string name="mcp_servers_intro">Назначьте кнопку телефона команде ИИ-агенту в разделе «Кнопки и жесты телефона». Модель выбирает инструменты этих серверов, и телефон вызывает их. Включённые инструменты отправляются в OpenAI с каждой командой, ответ инструмента — только когда он нужен модели.</string>
     <string name="mcp_server_add">Добавить сервер</string>
     <string name="mcp_server_sheet_edit">Изменить сервер</string>
     <string name="mcp_server_edit">Изменить «%1$s»</string>

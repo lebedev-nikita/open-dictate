@@ -1,5 +1,7 @@
 package com.opendictate.app.ui
 
+import android.app.UiAutomation
+import android.graphics.Bitmap
 import android.view.KeyEvent
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.compose.ui.test.assertIsDisplayed
@@ -13,13 +15,22 @@ import com.opendictate.app.R
 import org.junit.Rule
 import org.junit.Test
 import org.junit.Assert.assertEquals
+import java.io.File
 
+/**
+ * The guide to the button above the keyboard. With `gesturesCaptures` set, screenshots of the
+ * Dictation button group and of the guide go to that directory under the app's cache, named by the
+ * app's language; run once per language after `adb shell cmd locale set-app-locales <package> --locales ru`.
+ */
 class GesturesScreenTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
     @Test fun settingsSheetShowsOnlyGesturesAndSurvivesRecreation() {
         val context = compose.activity
+        compose.onNodeWithText(context.getString(R.string.app_filter_title)).performScrollTo()
+        capture("dictation-button-group")
         compose.onNodeWithText(context.getString(R.string.gestures_title)).performScrollTo().performClick()
+        capture("button-guide")
         compose.activityRule.scenario.recreate()
         val titleStarts = listOf(
             R.string.gestures_menu_action,
@@ -51,5 +62,18 @@ class GesturesScreenTest {
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
         compose.waitForIdle()
         compose.onNodeWithText(context.getString(R.string.dictation_button_title)).assertIsDisplayed()
+    }
+
+    private fun capture(name: String) {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val directory = InstrumentationRegistry.getArguments().getString("gesturesCaptures") ?: return
+        compose.waitForIdle()
+        // Let the sheet finish entering before recording it.
+        android.os.SystemClock.sleep(600)
+        val screenshot = instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES).takeScreenshot()
+        val language = compose.activity.resources.configuration.locales[0].language
+        val folder = File(compose.activity.cacheDir, directory).apply { mkdirs() }
+        File(folder, "$language-$name.png").outputStream().use { screenshot.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        screenshot.recycle()
     }
 }

@@ -253,9 +253,9 @@
     <string name="drive_sync_source_local_description">Replace cloud settings with this device’s settings. Other connected devices will receive them.</string>
     <string name="drive_sync_use_cloud">Use cloud settings</string>
     <string name="drive_sync_use_local">Use local settings</string>
-    <string name="gestures_title">Gestures</string>
-    <string name="gestures_summary">Hold and swipe gestures</string>
-    <string name="gestures_close">Close gestures</string>
+    <string name="gestures_title">Button controls</string>
+    <string name="gestures_summary">Hold and swipe</string>
+    <string name="gestures_close">Close</string>
     <string name="gestures_hold_description">Press and hold the idle button to open or close its menu.</string>
     <string name="gestures_left_description">While recording or processing dictation, swipe the button left and release to cancel.</string>
     <string name="gestures_right_description">Swipe the idle button right to hide it. Close and reopen the keyboard to bring it back.</string>
@@ -388,7 +388,7 @@
     <string name="floating_button_subtitle">When off, dictation shows at the top of the screen</string>
     <string name="command_no_field">Focus a text field to dictate</string>
     <string name="command_microphone_unavailable">Android did not allow the microphone to start</string>
-    <string name="dictation_key_title">Phone buttons</string>
+    <string name="dictation_key_title">Phone buttons and gestures</string>
     <string name="dictation_key_none">No button</string>
     <string name="dictation_key_clear">Remove</string>
     <string name="dictation_key_volume_up">Volume up</string>
@@ -408,7 +408,7 @@
     <string name="phone_button_binding">%1$s · %2$s</string>
     <string name="phone_button_label">Button</string>
     <string name="phone_button_bind_new">Another button</string>
-    <string name="system_triggers_label">Android gestures</string>
+    <string name="system_triggers_label">Android features</string>
     <string name="button_gesture_label">Gesture</string>
     <string name="button_gesture_press">Press</string>
     <string name="button_gesture_hold">Hold</string>
@@ -428,8 +428,8 @@
     <string name="agent_command_needs_server_hint">The agent calls tools of your MCP servers. Add a server and enable its tools first.</string>
     <string name="accessibility_shortcut_label">OpenDictate shortcut</string>
     <string name="accessibility_shortcut_summary">Runs an OpenDictate action</string>
-    <string name="accessibility_shortcut_description">Runs the action chosen for it under OpenDictate › Phone buttons. It does not see the screen or what you type.</string>
-    <string name="accessibility_shortcut_unbound">Choose an action for this shortcut under OpenDictate › Phone buttons</string>
+    <string name="accessibility_shortcut_description">Runs the action chosen for it under OpenDictate › Phone buttons and gestures. It does not see the screen or what you type.</string>
+    <string name="accessibility_shortcut_unbound">Choose an action for this shortcut under OpenDictate › Phone buttons and gestures</string>
     <string name="accessibility_shortcut_setup_hint">Turn on “OpenDictate shortcut” in Accessibility settings and pick a button, gesture or volume keys for it.</string>
     <string name="accessibility_shortcut_enabled_hint">Runs from the button, gesture or volume keys chosen for “OpenDictate shortcut” in Android settings.</string>
     <string name="accessibility_shortcut_open_settings">Accessibility settings</string>
@@ -503,7 +503,7 @@
         <item quantity="one">%1$d server</item>
         <item quantity="other">%1$d servers</item>
     </plurals>
-    <string name="mcp_servers_intro">Assign a phone button to the AI agent command under Phone buttons. The model picks tools of these servers and the phone calls them. Enabled tools go to OpenAI with each command; an answer goes only when the model needs it.</string>
+    <string name="mcp_servers_intro">Assign a phone button to the AI agent command under Phone buttons and gestures. The model picks tools of these servers and the phone calls them. Enabled tools go to OpenAI with each command; an answer goes only when the model needs it.</string>
     <string name="mcp_server_add">Add a server</string>
     <string name="mcp_server_sheet_edit">Edit the server</string>
     <string name="mcp_server_edit">Edit %1$s</string>
