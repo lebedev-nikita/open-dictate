@@ -36,11 +36,23 @@ class McpTest {
     }
 
     @Test
-    fun aLongFirstToolListStartsDisabled() {
-        // T3 Code offers sixty tools, and every enabled one is sent with each command.
+    fun aLongFirstToolListIsEnabledWhole() {
+        // T3 Code offers sixty tools; a long list reaches the model through tool search.
         val many = McpServer("c", "Many", "https://many.example/mcp").withTools((1..60).map { tool("tool_$it") })
-        assertEquals(emptySet<String>(), many.enabledTools)
+        assertEquals(60, many.enabledTools.size)
         assertEquals(60, many.tools.size)
+    }
+
+    @Test
+    fun aLongListTheFormerLimitLeftOffIsEnabledOnce() {
+        val many = McpServer("c", "Many", "https://many.example/mcp").copy(tools = (1..60).map { tool("tool_$it") })
+        val few = McpServer("d", "Few", "https://few.example/mcp").copy(tools = (1..5).map { tool("tool_$it") })
+        val chosen = many.copy(id = "e", enabledTools = setOf("tool_3"))
+        val enabled = McpServer.enableLongListsLeftOff(listOf(many, few, chosen))
+        assertEquals(60, enabled[0].enabledTools.size)
+        // A short list without enabled tools was turned off by the user, as was every choice made.
+        assertEquals(emptySet<String>(), enabled[1].enabledTools)
+        assertEquals(setOf("tool_3"), enabled[2].enabledTools)
     }
 
     @Test

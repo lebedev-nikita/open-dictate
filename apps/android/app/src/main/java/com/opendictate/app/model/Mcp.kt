@@ -35,15 +35,11 @@ data class McpServer(
 
     /**
      * Replaces the tool list. Choices for tools that still exist are kept. The first list of a
-     * server is enabled whole unless it is long: every tool is sent to the model with each command.
+     * server is enabled whole, however long: a long list reaches the model through [ToolSearch].
      */
     fun withTools(listed: List<McpTool>): McpServer {
         val names = listed.map { it.name }.toSet()
-        val enabled = if (tools.isEmpty()) {
-            if (listed.size <= DEFAULT_ENABLED_LIMIT) names else emptySet()
-        } else {
-            enabledTools intersect names
-        }
+        val enabled = if (tools.isEmpty()) names else enabledTools intersect names
         return copy(tools = listed, enabledTools = enabled)
     }
 
@@ -58,7 +54,20 @@ data class McpServer(
         .put("hint", hint)
 
     companion object {
-        const val DEFAULT_ENABLED_LIMIT = 20
+        /** Lists longer than this once started with no tool enabled. */
+        private const val FORMER_ENABLED_LIMIT = 20
+
+        /**
+         * Enables the whole list of each server that the former limit left without an enabled tool,
+         * as a server added now would be. Run once, when the limit went away.
+         */
+        fun enableLongListsLeftOff(servers: List<McpServer>): List<McpServer> = servers.map { server ->
+            if (server.enabledTools.isEmpty() && server.tools.size > FORMER_ENABLED_LIMIT) {
+                server.copy(enabledTools = server.tools.map(McpTool::name).toSet())
+            } else {
+                server
+            }
+        }
 
         fun isValidUrl(url: String): Boolean = URL.matches(url.trim())
 

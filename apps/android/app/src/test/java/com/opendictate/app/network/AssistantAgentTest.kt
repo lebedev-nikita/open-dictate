@@ -38,8 +38,13 @@ class AssistantAgentTest {
         }
     }
 
-    private fun run(model: Model, command: String = "команда", modelId: String = "gpt-6-luna", callTool: suspend (AssistantFunction, String) -> Either<McpError, McpCallResult>) =
-        runBlocking { withTimeout(10_000) { AssistantAgent(functions, modelId, model::send, callTool).run(command) } }
+    private fun run(
+        model: Model,
+        command: String = "команда",
+        modelId: String = "gpt-6-luna",
+        functions: List<AssistantFunction> = this.functions,
+        callTool: suspend (AssistantFunction, String) -> Either<McpError, McpCallResult>,
+    ) = runBlocking { withTimeout(10_000) { AssistantAgent(functions, modelId, model::send, callTool).run(command) } }
 
     @Test
     fun callsThatFinishTakeOneRequestAndRunTogether() {
@@ -198,6 +203,36 @@ class AssistantAgentTest {
         assertEquals(AssistantCommand.MAX_CALLS, made.get())
         assertEquals(AssistantCommand.MAX_CALLS, result.calls.size)
         assertEquals(1, model.requests.size)
+    }
+
+    @Test
+    fun aLongToolListIsSearchedAndItsSearchesGoBack() {
+        // Two hundred tools with long schemas: their definitions pass the size at which they are deferred.
+        val long = """{"type":"object","properties":{"text":{"type":"string","description":"${"x".repeat(2_000)}"}},"required":["text"]}"""
+        val big = McpServer("b", "Big", "https://big.example/mcp").withTools((1..200).map { McpTool("tool_$it", "Tool $it", long) })
+        val functions = AssistantCommand.functions(listOf(notes, big))
+        val model = Model(
+            response(
+                reasoning(),
+                """{"type":"tool_search_call","id":"tsc_1","call_id":null,"execution":"server","arguments":{"paths":["s2"]},"status":"completed"}""",
+                """{"type":"tool_search_output","id":"tso_1","call_id":null,"execution":"server","tools":[],"status":"completed"}""",
+                call("c1", "s2_tool_7", """{"text":"а","then":"continue"}""").replace("\"call_id\"", "\"namespace\":\"s2\",\"call_id\""),
+            ),
+            response(message("Готово.")),
+        )
+        val result = run(model, functions = functions) { function, _ -> McpCallResult("ответ ${function.tool.name}", isError = false).right() }
+
+        assertEquals("tool_7", result.calls.single().function.tool.name)
+        assertEquals("Готово.", result.reply.getOrNull())
+        val first = model.requests[0].getJSONArray("tools")
+        assertEquals(listOf("namespace", "namespace", "tool_search"), (0 until first.length()).map { first.getJSONObject(it).getString("type") })
+        val second = items(model.requests[1])
+        assertEquals(
+            listOf("tool_search_call", "tool_search_output", "function_call"),
+            second.map { it.optString("type") }.filter { it.startsWith("tool_search") || it == "function_call" },
+        )
+        assertEquals("s2", second.single { it.optString("type") == "function_call" }.getString("namespace"))
+        assertEquals("ответ tool_7", outputs(model.requests[1]).getValue("c1"))
     }
 
     @Test
