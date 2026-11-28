@@ -400,8 +400,8 @@
     <string name="phone_buttons_intro">Choose a phone button and a gesture for each action.</string>
     <string name="phone_buttons_intro_any">Choose a phone button and a gesture for each action, including buttons Android hides from apps.</string>
     <string name="phone_buttons_hidden_title">Buttons from the system log</string>
-    <string name="phone_button_hidden">Hidden button</string>
-    <string name="phone_button_hidden_numbered">Hidden button %1$d</string>
+    <string name="phone_button_hidden">[unknown button]</string>
+    <string name="phone_button_hidden_numbered">[unknown button %1$d]</string>
     <string name="phone_button_name_label">Name</string>
     <string name="phone_button_log_tag">Log tag: %1$s</string>
     <string name="phone_button_remove">Remove button</string>

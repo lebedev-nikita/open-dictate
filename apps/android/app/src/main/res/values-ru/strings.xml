@@ -396,8 +396,8 @@
     <string name="phone_buttons_intro">Выберите кнопку телефона и жест для каждого действия.</string>
     <string name="phone_buttons_intro_any">Выберите кнопку телефона и жест для каждого действия, включая кнопки, которые Android скрывает от приложений.</string>
     <string name="phone_buttons_hidden_title">Кнопки из системного журнала</string>
-    <string name="phone_button_hidden">Скрытая кнопка</string>
-    <string name="phone_button_hidden_numbered">Скрытая кнопка %1$d</string>
+    <string name="phone_button_hidden">[неизвестная кнопка]</string>
+    <string name="phone_button_hidden_numbered">[неизвестная кнопка %1$d]</string>
     <string name="phone_button_name_label">Название</string>
     <string name="phone_button_log_tag">Тег журнала: %1$s</string>
     <string name="phone_button_remove">Удалить кнопку</string>
