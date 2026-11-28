@@ -91,6 +91,7 @@ internal fun McpServersScreen(
     onSignIn: (String) -> Unit,
     onRefresh: (String) -> Unit,
     onToolEnabled: (String, String, Boolean) -> Unit,
+    onAllToolsEnabled: (String, Boolean) -> Unit,
     onTryCommand: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -107,7 +108,8 @@ internal fun McpServersScreen(
                 servers.forEach { server ->
                     ServerCard(server, server.id in signedIn, server.id in busy, errors[server.id],
                         onEdit = { editing = server.id }, onSignIn = { onSignIn(server.id) }, onRefresh = { onRefresh(server.id) },
-                        onToolEnabled = { tool, enabled -> onToolEnabled(server.id, tool, enabled) })
+                        onToolEnabled = { tool, enabled -> onToolEnabled(server.id, tool, enabled) },
+                        onAllToolsEnabled = { onAllToolsEnabled(server.id, it) })
                 }
                 Button({ adding = true }, Modifier.align(Alignment.End)) { Text(stringResource(R.string.mcp_server_add)) }
                 if (servers.any { it.activeTools.isNotEmpty() }) {
@@ -136,6 +138,7 @@ private fun ServerCard(
     onSignIn: () -> Unit,
     onRefresh: () -> Unit,
     onToolEnabled: (String, Boolean) -> Unit,
+    onAllToolsEnabled: (Boolean) -> Unit,
 ) {
     var toolsOpen by rememberSaveable(server.id) { mutableStateOf(false) }
     SettingsGroup {
@@ -179,6 +182,10 @@ private fun ServerCard(
             }
             AnimatedVisibility(toolsOpen) {
                 Column(Modifier.padding(bottom = 8.dp)) {
+                    val allEnabled = server.allToolsEnabled
+                    TextButton({ onAllToolsEnabled(!allEnabled) }, Modifier.align(Alignment.End).padding(end = 8.dp)) {
+                        Text(stringResource(if (allEnabled) R.string.mcp_server_clear_tools else R.string.mcp_server_select_tools))
+                    }
                     server.tools.forEach { tool ->
                         val enabled = tool.name in server.enabledTools
                         Row(Modifier.fillMaxWidth().toggleable(enabled, role = Role.Checkbox) { onToolEnabled(tool.name, it) }

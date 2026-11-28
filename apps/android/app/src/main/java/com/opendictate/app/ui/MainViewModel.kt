@@ -485,6 +485,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         })
     }
 
+    fun setAllMcpToolsEnabled(serverId: String, enabled: Boolean) {
+        storeMcpServers(settings.mcpServers.map { if (it.id == serverId) it.withAllToolsEnabled(enabled) else it })
+    }
+
     fun runAssistantCommand(command: String) {
         AssistantCommands.run(getApplication(), command)
     }

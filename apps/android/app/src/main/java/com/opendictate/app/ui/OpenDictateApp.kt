@@ -167,6 +167,7 @@ fun OpenDictateApp(viewModel: MainViewModel = viewModel()) {
                     onSignIn = viewModel::signInMcpServer,
                     onRefresh = viewModel::refreshMcpTools,
                     onToolEnabled = viewModel::setMcpToolEnabled,
+                    onAllToolsEnabled = viewModel::setAllMcpToolsEnabled,
                     onTryCommand = viewModel::runAssistantCommand,
                     modifier = Modifier.padding(padding),
                 )
