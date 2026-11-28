@@ -86,6 +86,8 @@ class StatusBannerView(
     private var downY = 0f
     private var dragging = false
     private var swipeArmed = false
+    /** Fading out after a dismissal: a touch must not bring the card back. */
+    private var leaving = false
 
     var content: StatusBanner = StatusBanner(StatusBannerKind.COMMAND, StatusBannerStage.LISTENING)
         set(value) {
@@ -120,13 +122,22 @@ class StatusBannerView(
     }
 
     fun appear() {
+        leaving = false
         card.alpha = 0f
         card.translationY = -dp(16).toFloat()
         card.animate().alpha(1f).translationY(0f).setDuration(200).setInterpolator(DecelerateInterpolator(2f)).start()
     }
 
+    /** A touch or another animation can cancel the fade, and [then] with it. */
     fun disappear(then: () -> Unit) {
-        card.animate().alpha(0f).translationY(card.translationY - dp(16)).setDuration(150).withEndAction(then).start()
+        leaving = true
+        swipeArmed = false
+        dragging = false
+        card.animate().alpha(0f).translationY(card.translationY - dp(16)).setDuration(DISAPPEAR_MS).withEndAction(then).start()
+    }
+
+    fun stopAnimations() {
+        card.animate().cancel()
     }
 
     private fun render() {
@@ -159,6 +170,7 @@ class StatusBannerView(
     private fun titleText(): String = content.resultTitle ?: context.getString(titleOf(content))
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (leaving) return false
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 downX = event.rawX
@@ -255,6 +267,7 @@ class StatusBannerView(
         const val SHADOW_SIDE_DP = 12
         const val SHADOW_TOP_DP = 4
         const val SHADOW_BOTTOM_DP = 14
+        const val DISAPPEAR_MS = 150L
         private const val MIN_HEIGHT_DP = 52
         private const val CORNER_DP = 22f
         private const val BADGE_DP = 44

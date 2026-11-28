@@ -3,6 +3,8 @@ package com.opendictate.app.overlay
 import android.content.Context
 import android.graphics.PixelFormat
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import android.view.Gravity
 import android.view.WindowInsets
@@ -23,7 +25,13 @@ class StatusBannerWindow(
     onOpen: () -> Unit = {},
 ) {
     private val view = StatusBannerView(context, onStop, onSwipe, onOpen)
+    private val handler = Handler(Looper.getMainLooper())
+    private var params: WindowManager.LayoutParams? = null
+    /** Shown, as opposed to fading out after [dismiss]. */
     private var attached = false
+    /** The view is in the window manager, including while it fades out. */
+    private var added = false
+    private val removal = Runnable { remove(immediate = false) }
 
     var content: StatusBanner
         get() = view.content
@@ -34,6 +42,7 @@ class StatusBannerWindow(
     /** Adds the window; false when Android refuses the overlay. */
     fun show(content: StatusBanner): Boolean {
         if (attached) return true
+        remove(immediate = true)
         view.content = content
         val density = context.resources.displayMetrics.density
         val maxWidth = ((StatusBannerView.MAX_CARD_WIDTH_DP + 2 * StatusBannerView.SHADOW_SIDE_DP) * density).roundToInt()
@@ -52,22 +61,40 @@ class StatusBannerWindow(
         return runCatching { windowManager.addView(view, params) }
             .onFailure { Log.w(TAG, "Could not add the status banner", it) }
             .onSuccess {
+                this.params = params
                 attached = true
+                added = true
                 view.appear()
             }.isSuccess
     }
 
+    /**
+     * Fades the banner out. Taps pass to the app underneath at once, and the window goes even when
+     * the fade is cut short: an invisible banner left behind would catch taps at the top of the screen.
+     */
     fun dismiss() {
         if (!attached) return
         attached = false
-        view.disappear { runCatching { windowManager.removeView(view) } }
+        params?.let {
+            it.flags = it.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+            runCatching { windowManager.updateViewLayout(view, it) }
+        }
+        view.disappear { remove(immediate = false) }
+        handler.postDelayed(removal, StatusBannerView.DISAPPEAR_MS + REMOVAL_GRACE_MS)
     }
 
     fun removeNow() {
-        if (!attached) return
         attached = false
-        view.animate().cancel()
-        runCatching { windowManager.removeViewImmediate(view) }
+        remove(immediate = true)
+    }
+
+    private fun remove(immediate: Boolean) {
+        handler.removeCallbacks(removal)
+        if (!added) return
+        added = false
+        view.stopAnimations()
+        runCatching { if (immediate) windowManager.removeViewImmediate(view) else windowManager.removeView(view) }
+            .onFailure { Log.w(TAG, "Could not remove the status banner", it) }
     }
 
     private fun displayWidthPx(): Int =
@@ -84,5 +111,6 @@ class StatusBannerWindow(
         const val TAG = "OpenDictateBanner"
         const val TOP_MARGIN_DP = 8
         const val FALLBACK_STATUS_BAR_DP = 24
+        const val REMOVAL_GRACE_MS = 100L
     }
 }
