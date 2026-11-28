@@ -402,6 +402,9 @@
     <string name="phone_buttons_hidden_title">Buttons from the system log</string>
     <string name="phone_button_hidden">Hidden button</string>
     <string name="phone_button_hidden_numbered">Hidden button %1$d</string>
+    <string name="phone_button_name_label">Name</string>
+    <string name="phone_button_log_tag">Log tag: %1$s</string>
+    <string name="phone_button_remove">Remove button</string>
     <string name="phone_button_binding">%1$s · %2$s</string>
     <string name="phone_button_label">Button</string>
     <string name="phone_button_bind_new">Another button</string>

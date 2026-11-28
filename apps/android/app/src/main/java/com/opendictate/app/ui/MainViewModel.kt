@@ -442,6 +442,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         mutableState.update { it.copy(buttonBindings = bindings) }
     }
 
+    /** Names a button found in the log; a blank [name] restores the default one. */
+    fun renameLogButton(button: PhoneButton.Log, name: String) {
+        val bindings = settings.buttonBindings.rename(button, name)
+        settings.buttonBindings = bindings
+        mutableState.update { it.copy(buttonBindings = bindings) }
+    }
+
+    /** Forgets [button] and every action it ran. */
+    fun removeButton(button: PhoneButton) {
+        val bindings = settings.buttonBindings.remove(button)
+        settings.buttonBindings = bindings
+        mutableState.update { it.copy(buttonBindings = bindings) }
+    }
+
     /** Saves a server; a pasted [token] replaces the stored one. Its tools are then listed anew. */
     fun saveMcpServer(server: McpServer, token: String?) {
         val previous = settings.mcpServers.firstOrNull { it.id == server.id }

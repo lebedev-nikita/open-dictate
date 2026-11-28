@@ -36,7 +36,14 @@ import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.RecordVoiceOver
 import androidx.compose.material.icons.outlined.SmartButton
 import androidx.compose.material.icons.outlined.SmartToy
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -96,10 +103,13 @@ internal fun HardwareButtonScreen(
     onBack: () -> Unit,
     onBind: (ButtonAction, PhoneButton, ButtonGesture) -> Unit,
     onUnbind: (ButtonAction) -> Unit,
+    onRenameLogButton: (PhoneButton.Log, String) -> Unit,
+    onRemoveButton: (PhoneButton) -> Unit,
     onMcpServers: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var openAction by rememberSaveable { mutableStateOf<ButtonAction?>(null) }
+    var openHidden by remember { mutableStateOf<PhoneButton.Log?>(null) }
     val logStatus by LogButton.status.collectAsStateWithLifecycle()
     val resources = LocalContext.current.resources
     val bindings = state.buttonBindings
@@ -132,14 +142,31 @@ internal fun HardwareButtonScreen(
                     SettingsGroup {
                         hiddenButtons.forEachIndexed { index, button ->
                             if (index > 0) SettingsDivider()
-                            InfoRow(Icons.Outlined.SmartButton, phoneButtonName(resources, button, bindings),
+                            ActionRow(Icons.Outlined.SmartButton, phoneButtonName(resources, button, bindings),
                                 if (logStatus == LogButton.Status.ACTIVE) stringResource(R.string.hardware_button_log_active, button.signature.tag)
-                                else stringResource(R.string.log_button_needs_access))
+                                else stringResource(R.string.log_button_needs_access)) { openHidden = button }
                         }
                     }
                 }
             }
         }
+    }
+    openHidden?.takeIf { it in bindings.buttons }?.let { button ->
+        HiddenButtonDialog(
+            name = phoneButtonName(resources, button, bindings),
+            defaultName = phoneButtonName(resources, button, bindings.rename(button, "")),
+            customName = bindings.nameOf(button).orEmpty(),
+            tag = button.signature.tag,
+            onSave = { name ->
+                onRenameLogButton(button, name)
+                openHidden = null
+            },
+            onRemove = {
+                onRemoveButton(button)
+                openHidden = null
+            },
+            onDismiss = { openHidden = null },
+        )
     }
     openAction?.let { action ->
         ActionBindingSheet(
@@ -309,6 +336,57 @@ private fun ActionBindingSheet(
             onBound = choose,
         ) { bindOpen = false }
     }
+}
+
+/**
+ * Names a button found in the log, which Android leaves unnamed, or removes it with its actions.
+ * An empty name brings back [defaultName], shown as the placeholder.
+ */
+@Composable
+private fun HiddenButtonDialog(
+    name: String,
+    defaultName: String,
+    customName: String,
+    tag: String,
+    onSave: (String) -> Unit,
+    onRemove: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var value by rememberSaveable { mutableStateOf(customName) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(name) },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = value,
+                    onValueChange = { value = it.replace('\n', ' ').take(ButtonBindings.MAX_NAME_LENGTH) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(R.string.phone_button_name_label)) },
+                    placeholder = { Text(defaultName) },
+                    supportingText = { Text(stringResource(R.string.phone_button_log_tag, tag)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { onSave(value) }),
+                )
+                TextButton(onClick = onRemove) {
+                    Text(stringResource(R.string.phone_button_remove), color = SettingsSecondary)
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onSave(value) },
+                colors = ButtonDefaults.buttonColors(containerColor = SettingsText, contentColor = SettingsCanvas),
+            ) { Text(stringResource(R.string.action_save)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+        },
+        containerColor = SettingsSurface,
+        titleContentColor = SettingsText,
+        textContentColor = SettingsMuted,
+    )
 }
 
 /**
