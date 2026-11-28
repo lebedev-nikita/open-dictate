@@ -29,12 +29,18 @@ internal fun phoneButtonName(resources: Resources, button: PhoneButton, bindings
         if (hidden.size > 1 && index >= 0) resources.getString(R.string.phone_button_hidden_numbered, index + 1)
         else resources.getString(R.string.phone_button_hidden)
     }
+    PhoneButton.AccessibilityShortcut -> resources.getString(R.string.phone_button_accessibility_shortcut)
+    PhoneButton.FingerprintSensor -> resources.getString(R.string.phone_button_fingerprint)
 }
 
 internal fun ButtonGesture.labelRes(): Int = when (this) {
     ButtonGesture.PRESS -> R.string.button_gesture_press
     ButtonGesture.HOLD -> R.string.button_gesture_hold
     ButtonGesture.DOUBLE_PRESS -> R.string.button_gesture_double
+    ButtonGesture.SWIPE_DOWN -> R.string.button_gesture_swipe_down
+    ButtonGesture.SWIPE_UP -> R.string.button_gesture_swipe_up
+    ButtonGesture.SWIPE_LEFT -> R.string.button_gesture_swipe_left
+    ButtonGesture.SWIPE_RIGHT -> R.string.button_gesture_swipe_right
 }
 
 /** The alternate dictation is named by what it does, the opposite of ordinary dictation's post-processing. */

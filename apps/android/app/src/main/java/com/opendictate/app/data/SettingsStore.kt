@@ -96,6 +96,14 @@ class SettingsStore(context: Context) {
     val assistantCommandsAvailable: Boolean
         get() = prefs.getBoolean(KEY_MCP_COMMANDS, false)
 
+    fun observeAssistantCommandsAvailable(onChange: (Boolean) -> Unit): Closeable {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key == KEY_MCP_COMMANDS) onChange(assistantCommandsAvailable)
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        return Closeable { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+
     /** When false, the button above the keyboard appears only while a session runs. */
     var floatingButtonVisible: Boolean
         get() = prefs.getBoolean(KEY_FLOATING_BUTTON_VISIBLE, true)

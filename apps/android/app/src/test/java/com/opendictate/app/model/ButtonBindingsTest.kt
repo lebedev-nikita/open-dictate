@@ -6,7 +6,13 @@ import com.opendictate.app.model.ButtonAction.VOICE_EDIT
 import com.opendictate.app.model.ButtonGesture.DOUBLE_PRESS
 import com.opendictate.app.model.ButtonGesture.HOLD
 import com.opendictate.app.model.ButtonGesture.PRESS
+import com.opendictate.app.model.ButtonGesture.SWIPE_DOWN
+import com.opendictate.app.model.ButtonGesture.SWIPE_LEFT
+import com.opendictate.app.model.ButtonGesture.SWIPE_RIGHT
+import com.opendictate.app.model.ButtonGesture.SWIPE_UP
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Test
@@ -19,10 +25,51 @@ class ButtonBindingsTest {
 
     @Test
     fun buttonsOfferTheGesturesTheyCanTellApart() {
-        assertEquals(ButtonGesture.entries.toSet(), plusKey.gestures)
+        assertEquals(setOf(PRESS, HOLD, DOUBLE_PRESS), plusKey.gestures)
         assertEquals(setOf(PRESS, DOUBLE_PRESS), pressOnly.gestures)
         assertEquals(setOf(HOLD), volumeDown.gestures)
-        assertEquals(ButtonGesture.entries.toSet(), camera.gestures)
+        assertEquals(setOf(PRESS, HOLD, DOUBLE_PRESS), camera.gestures)
+        // Android reports each use of its accessibility shortcut, never a release.
+        assertEquals(setOf(PRESS, DOUBLE_PRESS), PhoneButton.AccessibilityShortcut.gestures)
+        assertEquals(setOf(SWIPE_DOWN, SWIPE_UP, SWIPE_LEFT, SWIPE_RIGHT), PhoneButton.FingerprintSensor.gestures)
+    }
+
+    @Test
+    fun onlyAndroidTriggersAreSystemTriggers() {
+        assertTrue(PhoneButton.AccessibilityShortcut.isSystemTrigger)
+        assertTrue(PhoneButton.FingerprintSensor.isSystemTrigger)
+        assertFalse(plusKey.isSystemTrigger)
+        assertFalse(camera.isSystemTrigger)
+        assertFalse(PhoneButton.FingerprintSensor.keepsShortPress)
+    }
+
+    @Test
+    fun eachSwipeRunsItsOwnAction() {
+        val bindings = ButtonBindings()
+            .bind(AGENT_COMMAND, PhoneButton.FingerprintSensor, SWIPE_DOWN)
+            .bind(DICTATION, PhoneButton.FingerprintSensor, SWIPE_UP)
+        assertEquals(AGENT_COMMAND, bindings.actionFor(PhoneButton.FingerprintSensor, SWIPE_DOWN))
+        assertEquals(DICTATION, bindings.actionFor(PhoneButton.FingerprintSensor, SWIPE_UP))
+        assertSame(bindings, bindings.bind(VOICE_EDIT, PhoneButton.FingerprintSensor, PRESS))
+        assertSame(bindings, bindings.bind(VOICE_EDIT, PhoneButton.AccessibilityShortcut, HOLD))
+        assertSame(bindings, bindings.bind(VOICE_EDIT, plusKey, SWIPE_LEFT))
+        assertEquals(SWIPE_LEFT, bindings.freeGesture(VOICE_EDIT, PhoneButton.FingerprintSensor, PRESS))
+        // Key and log buttons are not system triggers, so their key codes and log tags stay as they were.
+        assertEquals(emptySet<Int>(), bindings.keyCodes)
+        assertEquals(emptyList<LogButtonSignature>(), bindings.logSignatures)
+    }
+
+    @Test
+    fun systemTriggersSurviveStorage() {
+        val bindings = ButtonBindings()
+            .bind(AGENT_COMMAND, PhoneButton.AccessibilityShortcut, PRESS)
+            .bind(DICTATION, PhoneButton.FingerprintSensor, SWIPE_RIGHT)
+            .bind(VOICE_EDIT, camera, HOLD)
+        assertEquals(bindings, ButtonBindings.fromJson(bindings.toJson()))
+        assertEquals(ButtonBindings(), ButtonBindings.fromJson("""[{"action":"DICTATION","gesture":"PRESS","system":"tap"}]"""))
+        // A stored gesture the trigger cannot make is dropped.
+        assertEquals(ButtonBindings(), ButtonBindings.fromJson(
+            """[{"action":"DICTATION","gesture":"HOLD","system":"accessibilityShortcut"}]"""))
     }
 
     @Test

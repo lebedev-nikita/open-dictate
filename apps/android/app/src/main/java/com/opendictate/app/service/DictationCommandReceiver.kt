@@ -14,7 +14,8 @@ import com.opendictate.app.ui.ExternalDictationActivity
 
 /**
  * Receives start, stop, toggle and cancel from automation apps such as Automate or Key Mapper.
- * Senders cannot be identified, so a started session only writes into the focused field.
+ * Senders cannot be identified, so a started session only writes into the focused field, and an
+ * agent command records what the user says under its banner and reports only to the user.
  */
 class DictationCommandReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -27,6 +28,12 @@ class DictationCommandReceiver : BroadcastReceiver() {
 internal object DictationCommands {
     /** [keyboardOptional] starts without a visible keyboard, which an activity launch closes. */
     fun perform(context: Context, command: DictationCommand, keyboardOptional: Boolean) {
+        if (command.agent) {
+            val service = OpenDictateAccessibilityService.running
+            if (service == null) Toast.makeText(context, R.string.accessibility_enable_hint, Toast.LENGTH_SHORT).show()
+            else service.performAgentCommand(command)
+            return
+        }
         val state = DictationStateBus.state.value
         // A RECOGNIZE_SPEECH request may still be starting when the caller already sends stop.
         val pendingExternal = ExternalDictationBus.awaitedRequestId?.takeUnless { state.isActive && !state.external }

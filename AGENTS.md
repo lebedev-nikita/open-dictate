@@ -61,7 +61,14 @@ button and gesture (press, hold or double press), and a button's gesture runs on
 action. Buttons are keys Android reports or buttons that Android withholds from
 apps, such as the OnePlus Plus Key: with adb-granted `READ_LOGS`, `LogButton`
 runs one logcat filtered to the bound lines' tags and reports presses and, where
-logged, releases. `ButtonGestureRecognizer` waits only for gestures bound on the
+logged, releases. Android's own triggers bind the same way:
+the accessibility shortcut through the separate `AccessibilityShortcutService`
+(Android ties a service requesting the accessibility button to its shortcut, so
+the main service must never request it) and fingerprint swipes, requested only
+while bound. The agent also starts as the digital assistant (`AssistantActivity`,
+only while the role is held), from the launcher shortcut and from `AGENT_*`
+commands; `SystemTriggers` refuses these on a locked phone.
+`ButtonGestureRecognizer` waits only for gestures bound on the
 button; the accessibility service runs the actions, and the agent command runs in
 `CommandSession` and ends on release after a hold. One banner at the top shows
 the command from its recording to its outcome; Android starts a background
