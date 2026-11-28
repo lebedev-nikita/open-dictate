@@ -15,6 +15,8 @@ import androidx.test.espresso.Espresso
 import androidx.test.platform.app.InstrumentationRegistry
 import com.opendictate.app.MainActivity
 import com.opendictate.app.R
+import com.opendictate.app.data.McpServerIcons
+import com.opendictate.app.model.AppTheme
 import com.opendictate.app.model.McpAuth
 import com.opendictate.app.model.McpServer
 import com.opendictate.app.model.McpTool
@@ -24,7 +26,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
-/** Pass `mcpLocale` (en or ru) and `mcpScreenshot` (a file name prefix) as instrumentation arguments. */
+/**
+ * Pass `mcpLocale` (en or ru), `mcpScreenshot` (a file name prefix) and optionally `mcpTheme` (an
+ * [AppTheme] name) as instrumentation arguments. The registry test searches the real MCP Registry.
+ */
 class McpServersScreenTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
     private fun label(id: Int) = compose.activity.getString(id)
@@ -97,6 +102,69 @@ class McpServersScreenTest {
         }
     }
 
+    @Test fun aServerFoundInTheRegistryFillsTheForm() {
+        compose.runOnUiThread { AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(arguments.getString("mcpLocale", "en"))) }
+        compose.activityRule.scenario.recreate()
+        val model = ViewModelProvider(compose.activity)[MainViewModel::class.java]
+        val theme = model.state.value.theme
+        arguments.getString("mcpTheme")?.let { name -> compose.runOnUiThread { model.selectTheme(AppTheme.valueOf(name)) } }
+        try {
+            findAndPick()
+            compose.onNodeWithText(label(R.string.action_save)).performScrollTo().performClick()
+            // The saved icon is written to the phone and shown on the server's card.
+            compose.waitUntil(30_000) { model.state.value.mcpServers.any { it.url == TODOIST && it.id in model.state.value.mcpIcons } }
+            val saved = model.state.value.mcpServers.single { it.url == TODOIST }.id
+            assertTrue("The icon is on the phone", McpServerIcons(compose.activity).load(listOf(saved)).isNotEmpty())
+            settle()
+            shot?.let { capture("$it-registry-saved") }
+            compose.runOnUiThread { model.deleteMcpServer(saved) }
+            assertTrue("The icon goes with its server", McpServerIcons(compose.activity).load(listOf(saved)).isEmpty())
+        } finally {
+            compose.runOnUiThread {
+                model.state.value.mcpServers.filter { it.url == TODOIST }.forEach { model.deleteMcpServer(it.id) }
+                model.selectTheme(theme)
+            }
+        }
+    }
+
+    private fun findAndPick() {
+        compose.onNodeWithText(label(R.string.mcp_servers_title)).performScrollTo().performClick()
+        compose.onNodeWithText(label(R.string.mcp_server_add)).performScrollTo().performClick()
+        val search = compose.onNode(hasSetTextAction() and hasText(label(R.string.mcp_registry_search)))
+
+        search.performTextInput("notion")
+        awaitResult("notion.com")
+        Espresso.closeSoftKeyboard()
+        settle()
+        shot?.let { capture("$it-registry-notion") }
+
+        search.performTextClearance()
+        search.performTextInput("todoist")
+        awaitResult("todoist.net")
+        Espresso.closeSoftKeyboard()
+        settle()
+        shot?.let { capture("$it-registry-todoist") }
+
+        compose.onNodeWithText("todoist.net", useUnmergedTree = true).performClick()
+        compose.waitForIdle()
+        compose.onNode(hasSetTextAction() and hasText(TODOIST)).assertExists()
+        compose.onNode(hasSetTextAction() and hasText("Todoist")).assertExists()
+        settle()
+        shot?.let { capture("$it-registry-picked") }
+    }
+
+    /** The registry is on the network; its answer and the icons take a moment. */
+    private fun awaitResult(publisher: String) {
+        compose.waitUntil(30_000) { compose.onAllNodesWithText(publisher, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    /** Icons arrive after the results; the test clock recomposes only when idled, then a frame is drawn. */
+    private fun settle() {
+        SystemClock.sleep(2_500)
+        compose.waitForIdle()
+        SystemClock.sleep(500)
+    }
+
     private fun imeBottom(): Int {
         val insets = ViewCompat.getRootWindowInsets(compose.activity.window.decorView) ?: return 0
         return insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
@@ -111,5 +179,6 @@ class McpServersScreenTest {
 
     private companion object {
         const val SERVER_ID = "mcp-screen-test"
+        const val TODOIST = "https://ai.todoist.net/mcp"
     }
 }

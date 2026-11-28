@@ -260,7 +260,12 @@ Google Account. See [setup and conflict behavior](https://github.com/lebedev-nik
   MCP servers, and their answers are shown in a banner or notification. An
   answer is sent to OpenAI only when the model needs to read it to finish the
   command, for example to look something up before acting; other answers stay
-  on your phone. Nothing goes to a server you did not add. Server addresses
+  on your phone. Nothing goes to a server you did not add. If you search the
+  official MCP Registry while adding a server, your search words go to
+  registry.modelcontextprotocol.io and the icons shown load from the addresses
+  their publishers listed. Your search words are not stored; the icon of a
+  server you add from the registry is saved on your phone and deleted with the
+  server. Server addresses
   and tool lists are stored in app-private preferences, and tokens are encrypted
   with Android Keystore; none of them are synchronized. A command is recorded in
   your current dictation mode. These transcripts are saved to history like other

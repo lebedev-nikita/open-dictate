@@ -132,6 +132,12 @@ start no command while the phone is locked with a PIN, pattern or password.
 
 Add servers under **Settings → Integrations → MCP servers**:
 
+- **Find in the MCP Registry**: type a service's name, such as Notion or
+  Todoist, to search the official [MCP Registry](https://registry.modelcontextprotocol.io).
+  Picking a result fills the name, address and sign-in; each result shows the
+  domain its publisher verified, so the service's own server stands first and
+  proxies of it are easy to tell apart. Only servers the app can reach are
+  listed. A server added this way keeps its icon on the phone.
 - **Address**: the server's Streamable HTTP endpoint, `https://` only.
 - **Sign-in**: through the browser, for servers that follow MCP authorization
   (OAuth with client registration, such as T3 Code); a bearer token you paste;

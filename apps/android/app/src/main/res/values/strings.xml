@@ -507,6 +507,12 @@
     <string name="mcp_server_add">Add a server</string>
     <string name="mcp_server_sheet_edit">Edit the server</string>
     <string name="mcp_server_edit">Edit %1$s</string>
+    <string name="mcp_registry_search">Find in the MCP Registry</string>
+    <string name="mcp_registry_hint">Or enter the address below</string>
+    <string name="mcp_registry_nothing">Nothing found</string>
+    <string name="mcp_registry_failed">The MCP Registry is unreachable</string>
+    <string name="mcp_registry_more">Refine the search to see more</string>
+    <string name="mcp_registry_clear">Clear the search</string>
     <string name="mcp_server_name">Name</string>
     <string name="mcp_server_url">Address</string>
     <string name="mcp_server_url_error">Enter an https:// address</string>

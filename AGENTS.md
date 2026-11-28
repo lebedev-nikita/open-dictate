@@ -92,7 +92,7 @@ hosted tool search only past `DEFER_ABOVE_CHARS`: up to 400 tools, sending the
 whole list was faster on every model, cached or not. Koog's OpenAI client builds the Responses
 requests, `OpenAiTranscriptionClient` sends them on the key or plan route, and tools
 run through `McpClient` (MCP Kotlin SDK over Streamable HTTP). Koog logs prompts and
-tool data through SLF4J: keep `slf4j-simple` excluded so SLF4J has no provider. `McpSignIn` signs in with AppAuth and a loopback redirect.
+tool data through SLF4J: keep `slf4j-simple` excluded so SLF4J has no provider. `McpSignIn` signs in with AppAuth and a loopback redirect. Adding a server can search the official MCP Registry (`McpRegistry`, `McpRegistryClient`); only the search words leave the phone, and the icon of a server added from it is kept in `McpServerIcons`, deleted with the server or a new address.
 Servers and tool lists live in `SettingsStore`, tokens in `McpSecrets`; never log
 commands, tool arguments, tool answers or tokens.
 

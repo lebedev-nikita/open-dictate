@@ -291,7 +291,15 @@ press records only while the app's own accessibility overlay shows the
 command's banner at the top; it takes no focus. The command's words and outcome
 appear in that banner and, once it is put away, in the agent's notification,
 which is private on the lock screen. Only `https://` server addresses are
-accepted. A server may opt in to certificate authorities the
+accepted. Adding a server can search the official MCP Registry
+(`registry.modelcontextprotocol.io`); only the typed words are sent. The app
+offers only Streamable HTTP addresses over `https://` and fills the form, which
+the user saves. Icons that publishers list are fetched over `https://` from their
+own addresses and capped at 1 MB; the icon of a server added from the registry
+is saved as a PNG in app-private storage, outside Drive sync, and deleted with
+the server or when its address changes. Registry entries are not
+vetted, so each shows the domain the registry verified for its publisher, which
+tells a service's own server from proxies of it. A server may opt in to certificate authorities the
 user installed on the device; that trust is built per server from the platform's
 trust manager and never applies to OpenAI or other connections. Tokens are
 encrypted per server with Android Keystore and stay out of logs, notifications
