@@ -197,7 +197,6 @@
     <string name="settings_listening">Слушаю</string>
     <string name="settings_processing">Подготовка текста…</string>
     <string name="settings_dictation">Диктовка</string>
-    <string name="settings_recognition_model">Модель распознавания</string>
     <string name="settings_start">Запуск</string>
     <string name="settings_text_model">Текстовая модель</string>
     <string name="settings_dictionary">Личный словарь</string>
@@ -234,7 +233,7 @@
     <string name="replacements_delete_rule">Удалить замену для %1$s</string>
     <string name="replacements_toggle_rule">Включить замену для %1$s</string>
     <string name="drive_sync_hint">Синхронизация настроек</string>
-    <string name="chatgpt_text_hint">Использовать лимиты подписки. Только для работы с текстом, не для транскрипции.</string>
+    <string name="chatgpt_text_hint">По лимитам подписки</string>
     <string name="drive_sync_authorizing">Ожидание входа в Google…</string>
     <string name="drive_sync_sign_in_again">Войдите снова, чтобы возобновить синхронизацию.</string>
     <string name="drive_sync_off">Не подключено</string>
@@ -284,8 +283,9 @@
     <string name="gestures_keyboard_recovery">Чтобы вернуть кнопку, закройте и снова откройте клавиатуру.</string>
     <string name="postprocessing_cancel">Отмена</string>
     <string name="postprocessing_title">Постобработка</string>
-    <string name="postprocessing_default_enabled">Включена по умолчанию</string>
-    <string name="postprocessing_default_disabled">Выключена по умолчанию</string>
+    <string name="postprocessing_default_enabled">Обрабатывать по умолчанию</string>
+    <string name="postprocessing_summary_off">Выключена по умолчанию</string>
+    <string name="postprocessing_summary_on">Включена по умолчанию</string>
     <string name="postprocessing_default_on_hint">Основная кнопка — с постобработкой, в меню — без неё.</string>
     <string name="postprocessing_default_off_hint">Основная кнопка — без постобработки, в меню — с ней.</string>
     <string name="postprocessing_punctuation">Исправлять пунктуацию</string>
@@ -365,7 +365,7 @@
     <string name="error_reason_missing_recording">Предыдущая запись недоступна</string>
     <string name="error_reason_delivery_rejected">Поле ввода недоступно; результат скопирован</string>
     <string name="error_reason_unknown">Непредвиденная ошибка</string>
-    <string name="external_dictation_title">Управление из других приложений</string>
+    <string name="external_dictation_title">Из других приложений</string>
     <string name="external_dictation_subtitle">Automate, Key Mapper и другие смогут запускать диктовку и команды агенту</string>
     <string name="external_dictation_no_apps">Приложения, получающие текст, сначала спросят доступ</string>
     <string name="external_dictation_revoke">Отозвать доступ у «%1$s»</string>
@@ -384,6 +384,8 @@
     <string name="floating_button_subtitle">Если выключить, диктовка показывается вверху экрана</string>
     <string name="floating_button_show">Показывать кнопку</string>
     <string name="floating_button_hidden">Скрыта</string>
+    <string name="floating_button_shown_left">Показана слева</string>
+    <string name="floating_button_shown_right">Показана справа</string>
     <string name="command_no_field">Откройте поле ввода, чтобы диктовать</string>
     <string name="command_microphone_unavailable">Android не разрешил включить микрофон</string>
     <string name="dictation_key_title">Кнопки и жесты телефона</string>
@@ -450,8 +452,7 @@
     <string name="agent_triggers_title">Как вызвать</string>
     <string name="assistant_title">Цифровой ассистент</string>
     <string name="assistant_chosen">OpenDictate выбран: жест ассистента запускает команду</string>
-    <string name="assistant_not_chosen">Выберите OpenDictate в настройках Android</string>
-    <string name="assistant_hint">Удержание кнопки питания, постукивание по задней панели или сжатие корпуса вызывают ассистента, если телефон это поддерживает. OpenDictate заменит текущего ассистента.</string>
+    <string name="assistant_not_chosen">Кнопка питания, постукивание или сжатие корпуса. OpenDictate заменит текущего ассистента.</string>
     <string name="agent_shortcut_title">Ярлык «Команда агенту»</string>
     <string name="agent_shortcut_hint">Удерживайте значок OpenDictate, чтобы вынести ярлык на главный экран или выбрать его в приложении для жестов</string>
     <string name="agent_shortcut_short">Команда агенту</string>
@@ -574,10 +575,9 @@
     <string name="api_key_needed_or_on_device">Нужен для OpenAI, или выберите локальную модель</string>
     <string name="dictation_model_on_device">Локальная модель</string>
     <string name="text_model_needs_key">Нужен ключ OpenAI</string>
-    <string name="text_model_active">Сейчас используется</string>
-    <string name="text_model_route_own">%1$s · свой API</string>
-    <string name="text_model_route_chatgpt">%1$s · подписка ChatGPT</string>
-    <string name="text_model_route_key">%1$s · ключ OpenAI</string>
+    <string name="text_model_route_own">Работает через свой API</string>
+    <string name="text_model_route_chatgpt">Работает по подписке ChatGPT</string>
+    <string name="text_model_route_key">Работает по ключу OpenAI</string>
     <string name="text_model_missing">Не настроена</string>
     <string name="text_model_missing_hint">Нужен ключ OpenAI или свой API</string>
     <string name="agent_model_luna_description">Экономичная, для простых команд</string>
@@ -607,7 +607,7 @@
     <string name="status_banner_to_notification">Убрать в уведомления</string>
     <string name="status_banner_close">Закрыть</string>
     <string name="text_api_title">Свой API для текста</string>
-    <string name="text_api_subtitle">OpenAI или Anthropic по ключу или через прокси</string>
+    <string name="text_api_subtitle">OpenAI или Anthropic: ключ или прокси</string>
     <string name="text_api_off">Выключен</string>
     <string name="text_api_description">Обработка текста, голосовое редактирование и команды агента пойдут на этот сервер. Распознавание речи остаётся у OpenAI.</string>
     <string name="text_api_enabled">Использовать для текста</string>

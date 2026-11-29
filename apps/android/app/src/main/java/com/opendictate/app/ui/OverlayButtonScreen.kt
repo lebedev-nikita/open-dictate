@@ -51,7 +51,7 @@ internal fun OverlayButtonScreen(
     Box(modifier.fillMaxSize().background(SettingsCanvas).statusBarsPadding().navigationBarsPadding(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 680.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 20.dp)) {
             ScreenHeader(stringResource(R.string.floating_button_title), onBack)
-            Column(Modifier.padding(horizontal = 20.dp)) {
+            Column(Modifier.padding(horizontal = 16.dp)) {
                 SettingsGroup {
                     ToggleRow(Icons.Outlined.Visibility, stringResource(R.string.floating_button_show),
                         stringResource(R.string.floating_button_subtitle), visible, onVisibleChange)

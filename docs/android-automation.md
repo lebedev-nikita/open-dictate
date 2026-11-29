@@ -5,7 +5,7 @@ hardware button, shortcut or Quick Settings tile. OpenDictate has no
 device-specific button code; map the button in the automation app and send a
 command, or let OpenDictate learn a button from the system log.
 
-Enable **Settings → Ways to start → Control from other apps** for the commands and
+Enable **Settings → Ways to start → From other apps** for the commands and
 requests below. It is off by default; while it is off, their entry points are
 disabled Android components. A hardware button needs no such setting.
 
@@ -220,7 +220,7 @@ the app instead.
 OpenDictate answers the standard `android.speech.action.RECOGNIZE_SPEECH`
 activity request. The caller must start it for a result, for example with
 Automate's *App decision* block. The first request from each app asks for
-permission. Revoke access under **Control from other apps** in settings.
+permission. Revoke access under **From other apps** in settings.
 
 A request records with a small panel and transcribes with the Accurate path,
 current post-processing, dictionary and replacements. When the dictation mode

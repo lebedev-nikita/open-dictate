@@ -55,18 +55,18 @@ class SettingsCaptureTest {
 
     @Test fun settingsScreens() {
         for (language in listOf("en", "ru")) {
-            capture(language, "settings-new", 2100) { model -> Settings(MainUiState(), model) }
-            capture(language, "settings-configured", 2100) { model -> Settings(configured, model) }
-            capture(language, "agent-empty", 900) { Agent(MainUiState(hasApiKey = true)) }
-            capture(language, "agent-configured", 1700) { Agent(configured) }
-            capture(language, "overlay-button", 700) {
+            capture(language, "settings-new", 2050) { model -> Settings(MainUiState(), model) }
+            capture(language, "settings-configured", 1950) { model -> Settings(configured, model) }
+            capture(language, "agent-empty", 560) { Agent(MainUiState(hasApiKey = true)) }
+            capture(language, "agent-configured", 1380) { Agent(configured) }
+            capture(language, "overlay-button", 420) {
                 OverlayButtonScreen(visible = true, appearance = configured.dictationButtonAppearance, onBack = {},
                     onVisibleChange = {}, onAppearanceChange = {})
             }
-            capture(language, "post-processing", 700) {
+            capture(language, "post-processing", 460) {
                 PostProcessingScreen(configured.postProcessing, emptySet(), onChange = {}, onBack = {})
             }
-            capture(language, "phone-buttons", 900) {
+            capture(language, "phone-buttons", 520) {
                 HardwareButtonScreen(configured, onBack = {}, onBind = { _, _, _ -> }, onUnbind = {},
                     onRenameLogButton = { _, _ -> }, onRemoveButton = {}, onAgent = {})
             }

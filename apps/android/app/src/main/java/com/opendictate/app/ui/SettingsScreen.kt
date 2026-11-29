@@ -111,6 +111,7 @@ import com.opendictate.app.model.DictationLanguage
 import com.opendictate.app.model.AppTheme
 import com.opendictate.app.model.ModelCatalog
 import com.opendictate.app.model.offered
+import com.opendictate.app.model.DictationButtonPosition
 import com.opendictate.app.model.DictationChoice
 import com.opendictate.app.model.OnDeviceStatus
 import com.opendictate.app.model.TranscriptionModel
@@ -242,9 +243,11 @@ internal fun SettingsScreen(
                             TranscriptionModel.LIVE to stringResource(R.string.model_live_description),
                             TranscriptionModel.ON_DEVICE to stringResource(R.string.model_on_device_description),
                         )
-                        OptionPicker(Icons.Outlined.GraphicEq, stringResource(R.string.settings_recognition_model), dictationChoice,
+                        // The section names the setting, so the row leads with the chosen model and what it does.
+                        OptionPicker(Icons.Outlined.GraphicEq, dictationChoice.title ?: onDeviceTitle, dictationChoice,
                             DictationChoice.options(state.modelCatalog, onDeviceOffered, dictationChoice), viewModel::selectDictation,
-                            title = { it.title ?: onDeviceTitle }, description = { choiceDescriptions[it.mode] })
+                            title = { it.title ?: onDeviceTitle }, description = { choiceDescriptions[it.mode] },
+                            summary = choiceDescriptions[dictationChoice.mode].orEmpty())
                         onDeviceProblem(state.model, state.onDeviceSpeech)?.let { problem ->
                             Text(stringResource(problem), Modifier.padding(start = SettingsRowTextStart, end = 16.dp, bottom = 16.dp),
                                 style = MaterialTheme.typography.bodySmall, color = SettingsMuted)
@@ -263,8 +266,8 @@ internal fun SettingsScreen(
                         if (state.model == TranscriptionModel.ACCURATE) {
                             SettingsDivider()
                             ActionRow(Icons.Outlined.Spellcheck, stringResource(R.string.postprocessing_title),
-                                stringResource(if (state.postProcessing.enabled) R.string.postprocessing_default_enabled
-                                    else R.string.postprocessing_default_disabled), onPostProcessing)
+                                stringResource(if (state.postProcessing.enabled) R.string.postprocessing_summary_on
+                                    else R.string.postprocessing_summary_off), onPostProcessing)
                         }
                         SettingsDivider()
                         // Voice editing needs the text model; without one the row says what is missing.
@@ -282,8 +285,11 @@ internal fun SettingsScreen(
                     SectionTitle(stringResource(R.string.settings_start))
                     SettingsGroup {
                         ActionRow(Icons.Outlined.Keyboard, stringResource(R.string.floating_button_title),
-                            if (state.floatingButtonVisible) dictationButtonAppearanceSummary(state.dictationButtonAppearance)
-                            else stringResource(R.string.floating_button_hidden), onOverlayButton)
+                            stringResource(when {
+                                !state.floatingButtonVisible -> R.string.floating_button_hidden
+                                state.dictationButtonAppearance.position == DictationButtonPosition.LEFT -> R.string.floating_button_shown_left
+                                else -> R.string.floating_button_shown_right
+                            }), onOverlayButton)
                         SettingsDivider()
                         ActionRow(Icons.Outlined.SmartButton, stringResource(R.string.dictation_key_title),
                             hardwareButtonSummary(LocalContext.current.resources, state.buttonBindings), onHardwareButton)
@@ -304,13 +310,14 @@ internal fun SettingsScreen(
                     SettingsGroup {
                         val textModel = com.opendictate.app.model.TextProcessingModel.title(state.activeTextModel)
                         val route = state.textRoute(chatGPT.connected)
-                        InfoRow(Icons.Outlined.AutoAwesome,
-                            stringResource(if (route == null) R.string.text_model_missing else R.string.text_model_active), when (route) {
-                                is TextRoute.Own -> stringResource(R.string.text_model_route_own, textModel)
-                                is TextRoute.ChatGPT -> stringResource(R.string.text_model_route_chatgpt, textModel)
-                                is TextRoute.OpenAiKey -> stringResource(R.string.text_model_route_key, textModel)
-                                null -> stringResource(R.string.text_model_missing_hint)
-                            })
+                        // The model is the row's content; how its requests travel is the detail under it.
+                        InfoRow(Icons.Outlined.AutoAwesome, if (route == null) stringResource(R.string.text_model_missing) else textModel,
+                            stringResource(when (route) {
+                                is TextRoute.Own -> R.string.text_model_route_own
+                                is TextRoute.ChatGPT -> R.string.text_model_route_chatgpt
+                                is TextRoute.OpenAiKey -> R.string.text_model_route_key
+                                null -> R.string.text_model_missing_hint
+                            }))
                         SettingsDivider()
                         ActionRow(Icons.Outlined.Key, stringResource(R.string.api_key_title), stringResource(keyStatus), onApiKey)
                         SettingsDivider()

@@ -118,7 +118,7 @@ internal fun HardwareButtonScreen(
     Box(modifier.fillMaxSize().background(SettingsCanvas).statusBarsPadding().navigationBarsPadding(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 680.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 20.dp)) {
             ScreenHeader(stringResource(R.string.dictation_key_title), onBack)
-            Column(Modifier.padding(horizontal = 20.dp)) {
+            Column(Modifier.padding(horizontal = 16.dp)) {
                 Text(stringResource(if (state.logButtonPermitted) R.string.phone_buttons_intro_any else R.string.phone_buttons_intro),
                     Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodyMedium, color = SettingsMuted)
                 Spacer(Modifier.height(16.dp))
@@ -407,7 +407,7 @@ internal fun InfoRow(icon: ImageVector, title: String, subtitle: String) {
 
 @Composable
 internal fun ScreenHeader(title: String, onBack: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 20.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 16.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.app_filter_back)) }
         Spacer(Modifier.width(8.dp))
         Text(title, color = SettingsText, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)

@@ -66,13 +66,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -95,6 +94,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.state.ToggleableState
@@ -105,6 +105,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.opendictate.app.R
 import com.opendictate.app.model.AgentModel
@@ -168,7 +169,7 @@ internal fun AgentScreen(
     Box(modifier.fillMaxSize().background(SettingsCanvas).statusBarsPadding().navigationBarsPadding().imePadding(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 680.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
             ScreenHeader(stringResource(R.string.agent_title), onBack)
-            Column(Modifier.padding(horizontal = 20.dp)) {
+            Column(Modifier.padding(horizontal = 16.dp)) {
                 Text(stringResource(R.string.agent_intro), Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
                     style = MaterialTheme.typography.bodyMedium, color = SettingsMuted)
                 if (servers.isEmpty()) {
@@ -189,7 +190,7 @@ internal fun AgentScreen(
                     SettingsGroup { AgentModelRow(state, onAgentModel, onApiKey) }
                     AgentTriggers(state) { bindingOpen = true }
                     SectionTitle(stringResource(R.string.mcp_try_title))
-                    SettingsGroup { TryCommand(onTryCommand) }
+                    TryCommand(onTryCommand)
                 }
                 Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 32.dp), verticalAlignment = Alignment.Top) {
                     Icon(Icons.Outlined.Lock, null, Modifier.padding(top = 2.dp).size(16.dp), tint = SettingsMuted)
@@ -238,7 +239,7 @@ private fun AgentModelRow(state: MainUiState, onSelect: (AgentModel) -> Unit, on
 /**
  * The ways to start a command: the phone button or gesture bound to it, the Quick Settings tile, and
  * what Android offers besides. Phone settings for back taps, squeezes or a held power button start
- * the digital assistant or an app's shortcut.
+ * the digital assistant, so its row names them until OpenDictate is the assistant.
  */
 @Composable
 private fun AgentTriggers(state: MainUiState, onButton: () -> Unit) {
@@ -260,8 +261,6 @@ private fun AgentTriggers(state: MainUiState, onButton: () -> Unit) {
         SettingsDivider()
         InfoRow(Icons.Outlined.TouchApp, stringResource(R.string.agent_shortcut_title), stringResource(R.string.agent_shortcut_hint))
     }
-    Text(stringResource(R.string.assistant_hint), Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        style = MaterialTheme.typography.bodySmall, color = SettingsMuted)
 }
 
 /** With no servers yet, adding one is the only thing to do here. */
@@ -287,14 +286,14 @@ private fun NoServers(onAdd: () -> Unit) {
     }
 }
 
-/** Another server is added from a row under the list, aligned with the servers' names. */
+/** Another server is added from a row under the list, aligned with the servers' names and every row below. */
 @Composable
 private fun AddServerRow(onAdd: () -> Unit) {
     SettingsGroup {
         Surface(onClick = onAdd, color = SettingsSurface) {
             Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Add, null, tint = SettingsText) }
-                Spacer(Modifier.width(12.dp))
+                Icon(Icons.Outlined.Add, null, Modifier.size(24.dp), tint = SettingsText)
+                Spacer(Modifier.width(16.dp))
                 Text(stringResource(R.string.mcp_server_add), style = MaterialTheme.typography.bodyLarge)
             }
         }
@@ -315,7 +314,8 @@ private fun ServerCard(
 ) {
     SettingsGroup {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            ServerIcon(icon, server.name, SettingsInset)
+            // The icon and its gap end where the text of every settings row starts.
+            ServerIcon(icon, server.name, SettingsInset, size = 28.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(server.name, style = MaterialTheme.typography.bodyLarge)
@@ -326,9 +326,9 @@ private fun ServerCard(
         }
         ServerStatus(server, signedIn, busy, error, onEdit, onSignIn, onRefresh)
         if (server.tools.isNotEmpty()) {
-            SettingsDivider(startInset = 16.dp)
+            SettingsDivider()
             Surface(onClick = onTools, color = SettingsSurface) {
-                Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 16.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = SettingsRowTextStart, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.mcp_server_tools_title), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                     Text(stringResource(R.string.mcp_server_tools_count, server.enabledTools.size, server.tools.size),
                         style = MaterialTheme.typography.bodyMedium, color = SettingsMuted)
@@ -361,8 +361,8 @@ private fun ServerStatus(
         server.tools.isEmpty() -> R.string.mcp_server_no_tools
         else -> return
     }
-    SettingsDivider(startInset = 16.dp)
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 16.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
+    SettingsDivider()
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = SettingsRowTextStart, end = 12.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically) {
         if (busy) {
             CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
@@ -477,28 +477,32 @@ private fun QuickSettingsTile() {
     }
 }
 
-/** Runs a typed command exactly as a spoken one, to try the servers without the button. */
+/**
+ * Runs a typed command exactly as a spoken one, to try the servers without the button. The field is
+ * the settings screen's test field: a card of its own under the section title, whose text starts at
+ * the title's edge. It is one line high until the command needs more, so the words and Run share a
+ * center line, and Run sits the same 8 dp from the field's top, bottom and end.
+ */
 @Composable
 internal fun TryCommand(onRun: (String) -> Unit) {
     var command by rememberSaveable { mutableStateOf("") }
     val run = { if (command.isNotBlank()) { onRun(command.trim()); command = "" } }
+    val label = stringResource(R.string.mcp_try_label)
     // Focusing the field scrolls the whole field into view, so Run stays above the keyboard.
-    Column(Modifier.keepFullBoundsInView().padding(16.dp)) {
-        TextField(command, { command = it }, Modifier.fillMaxWidth(), minLines = 2, maxLines = 4, shape = FieldShape,
-            label = { Text(stringResource(R.string.mcp_try_label)) },
-            supportingText = { Text(stringResource(R.string.mcp_try_hint)) },
+    Column(Modifier.keepFullBoundsInView()) {
+        OutlinedTextField(command, { command = it }, Modifier.fillMaxWidth().semantics { contentDescription = label },
+            maxLines = 4, shape = RoundedCornerShape(16.dp), placeholder = { Text(label) },
             trailingIcon = {
-                FilledIconButton(run, enabled = command.isNotBlank()) {
+                FilledIconButton(run, Modifier.padding(end = 4.dp), enabled = command.isNotBlank()) {
                     Icon(Icons.AutoMirrored.Outlined.Send, stringResource(R.string.mcp_try_run), Modifier.size(20.dp))
                 }
             },
-            colors = TextFieldDefaults.colors(
-                focusedContainerColor = SettingsInset, unfocusedContainerColor = SettingsInset,
-                focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
-                focusedSupportingTextColor = SettingsMuted, unfocusedSupportingTextColor = SettingsMuted,
-            ),
+            colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = SettingsSurface, focusedContainerColor = SettingsSurface,
+                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
             keyboardActions = KeyboardActions(onSend = { run() }))
+        Text(stringResource(R.string.mcp_try_hint), Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+            style = MaterialTheme.typography.bodySmall, color = SettingsMuted)
     }
 }
 
@@ -775,12 +779,13 @@ private fun RegistryIcon(url: String?, title: String) {
 
 /** A server's icon, or its name's first letter on [background] when there is none. */
 @Composable
-private fun ServerIcon(icon: Bitmap?, name: String, background: Color) {
-    Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(background), contentAlignment = Alignment.Center) {
+private fun ServerIcon(icon: Bitmap?, name: String, background: Color, size: Dp = 40.dp) {
+    Box(Modifier.size(size).clip(RoundedCornerShape(size / 4)).background(background), contentAlignment = Alignment.Center) {
         if (icon != null) {
             Image(remember(icon) { icon.asImageBitmap() }, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
         } else {
-            Text(name.trim().take(1).uppercase(), style = MaterialTheme.typography.titleMedium, color = SettingsMuted)
+            Text(name.trim().take(1).uppercase(), color = SettingsMuted,
+                style = if (size < 40.dp) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium)
         }
     }
 }

@@ -31,12 +31,12 @@ import com.opendictate.app.R
         Row(Modifier.fillMaxWidth()
             .toggleable(value = checked, enabled = enabled, role = Role.Switch,
                 onValueChange = { if (it) onConnect() else onDisconnect() })
-            .heightIn(min = 80.dp)
-            .padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
+            .heightIn(min = 72.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Icon(painterResource(R.drawable.ic_chatgpt_24), null, Modifier.size(24.dp), tint = SettingsText)
             Spacer(Modifier.width(16.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.weight(1f)) {
                 Text("ChatGPT", style = MaterialTheme.typography.bodyLarge)
                 // The user's own server takes the text requests while it is on; a connected plan waits.
                 Text(stringResource(if (ownApiActive && connection.connected) R.string.chatgpt_own_api_active else R.string.chatgpt_text_hint),

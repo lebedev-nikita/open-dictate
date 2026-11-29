@@ -6,12 +6,15 @@ import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.SystemBarStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.opendictate.app.model.AppTheme
 
 internal val SettingsCanvas: Color @Composable get() = MaterialTheme.colorScheme.background
@@ -54,6 +57,23 @@ private val DarkSettingsColors = darkColorScheme(
     surfaceTint = Color.Transparent,
 )
 
+/**
+ * Material's type scale with the typeface's own letter spacing, and its two sizes outside the app's
+ * scale (12, 14, 16, 24) moved onto it: screen titles from 22 to 24 and the smallest label from 11 to 12.
+ */
+private val SettingsTypography = Typography().run {
+    fun TextStyle.plain() = copy(letterSpacing = 0.sp)
+    Typography(
+        displayLarge = displayLarge.plain(), displayMedium = displayMedium.plain(), displaySmall = displaySmall.plain(),
+        headlineLarge = headlineLarge.plain(), headlineMedium = headlineMedium.plain(), headlineSmall = headlineSmall.plain(),
+        titleLarge = titleLarge.plain().copy(fontSize = 24.sp, lineHeight = 32.sp), titleMedium = titleMedium.plain(),
+        titleSmall = titleSmall.plain(),
+        bodyLarge = bodyLarge.plain(), bodyMedium = bodyMedium.plain(), bodySmall = bodySmall.plain(),
+        labelLarge = labelLarge.plain(), labelMedium = labelMedium.plain(),
+        labelSmall = labelSmall.plain().copy(fontSize = 12.sp),
+    )
+}
+
 @Composable
 internal fun OpenDictateTheme(theme: AppTheme = AppTheme.SYSTEM, content: @Composable () -> Unit) {
     val dark = theme.isDark(isSystemInDarkTheme())
@@ -66,6 +86,7 @@ internal fun OpenDictateTheme(theme: AppTheme = AppTheme.SYSTEM, content: @Compo
     }
     MaterialTheme(
         colorScheme = if (dark) DarkSettingsColors else LightSettingsColors,
+        typography = SettingsTypography,
         content = content,
     )
 }
