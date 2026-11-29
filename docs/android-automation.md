@@ -137,22 +137,27 @@ Add servers under **Settings → Integrations → MCP servers**:
   Picking a result fills the name, address and sign-in; each result shows the
   domain its publisher verified, so the service's own server stands first and
   proxies of it are easy to tell apart. Only servers the app can reach are
-  listed. A server added this way keeps its icon on the phone.
-- **Address**: the server's Streamable HTTP endpoint, `https://` only.
+  listed. A server added this way keeps its icon on the phone. To change its
+  name or address, edit it after saving.
+- **Enter the address manually**: the server's Streamable HTTP endpoint,
+  `https://` only.
 - **Sign-in**: through the browser, for servers that follow MCP authorization
   (OAuth with client registration, such as T3 Code); a bearer token you paste;
   or none. Browser sign-in returns to a port the app listens on, on the phone
   itself, so keep OpenDictate's accessibility service on while you sign in.
+- **More settings** hold the next two options.
 - **Trust certificates installed on the device**: for a server in your own
   network whose certificate comes from your own certificate authority. Install
   that authority in Android's settings first.
-- **Tools**: a server starts with all of its tools enabled. Turn off the ones
-  the model should never call; every enabled tool is sent with each command.
+- **Note for the model**: optional words sent with each command, such as the
+  project to use when you name none.
+- **Tools**: a server starts with all of its tools enabled. Tap **Tools** on
+  its card to turn off the ones the model should never call; every enabled tool
+  is sent with each command. The same sheet refreshes the list, and a long list
+  can be searched.
   When the enabled tools' definitions pass about 300 000 characters, each
   server is sent as a list of tool names, and the model loads the schemas it
   needs through OpenAI's tool search within the same request.
-- **Note for the model**: optional words sent with each command, such as the
-  project to use when you name none.
 
 ## Commands: dictate into the focused field
 

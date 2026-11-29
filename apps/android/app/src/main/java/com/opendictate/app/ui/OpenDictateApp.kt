@@ -169,6 +169,7 @@ fun OpenDictateApp(viewModel: MainViewModel = viewModel()) {
                     onToolEnabled = viewModel::setMcpToolEnabled,
                     onAllToolsEnabled = viewModel::setAllMcpToolsEnabled,
                     onTryCommand = viewModel::runAssistantCommand,
+                    onButtons = { showMcpServers = false; showHardwareButton = true },
                     modifier = Modifier.padding(padding),
                     icons = state.mcpIcons,
                 )
