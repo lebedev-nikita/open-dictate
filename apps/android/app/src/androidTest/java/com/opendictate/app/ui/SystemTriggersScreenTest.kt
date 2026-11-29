@@ -46,17 +46,23 @@ class SystemTriggersScreenTest {
     }
 
     @Test fun systemTriggersAreOfferedAndExplainedInBothLanguages() {
-        render(MainUiState(buttonBindings = bindings, mcpServers = listOf(server), hasFingerprintSensor = true))
+        render(MainUiState(buttonBindings = bindings, mcpServers = listOf(server), fingerprintSwipes = true))
         capture("$language-phone-buttons")
 
+        // Bound, but turned off in Android since: the sheet says so and leads to the steps.
         text(R.string.button_action_agent_command).performClick()
+        text(R.string.accessibility_shortcut_off).assertIsDisplayed()
         text(R.string.accessibility_shortcut_setup_hint).assertIsDisplayed()
-        text(R.string.accessibility_shortcut_open_settings).assertIsDisplayed()
         capture("$language-agent-accessibility-shortcut")
+
+        text(R.string.accessibility_shortcut_setup_how).performScrollTo().performClick()
+        text(R.string.accessibility_shortcut_step_choose).assertIsDisplayed()
+        text(R.string.accessibility_shortcut_setup_open).assertIsDisplayed()
+        capture("$language-accessibility-shortcut-setup")
     }
 
     @Test fun theAgentScreenListsEveryWayToStartACommandAndBindsItsButton() {
-        val state = MainUiState(hasApiKey = true, buttonBindings = bindings, mcpServers = listOf(server), hasFingerprintSensor = true)
+        val state = MainUiState(hasApiKey = true, buttonBindings = bindings, mcpServers = listOf(server), fingerprintSwipes = true)
         compose.setContent {
             OpenDictateTheme(AppTheme.LIGHT) {
                 AgentScreen(state, onBack = {}, onSave = { _, _, _ -> }, onDelete = {}, onSignIn = {}, onRefresh = {},
@@ -78,7 +84,7 @@ class SystemTriggersScreenTest {
 
     @Test fun fingerprintSwipesShowTheirGesturesAndLimits() {
         SystemTriggers.fingerprintAvailable.value = false
-        render(MainUiState(buttonBindings = bindings, mcpServers = listOf(server), hasFingerprintSensor = true,
+        render(MainUiState(buttonBindings = bindings, mcpServers = listOf(server), fingerprintSwipes = true,
             accessibilityShortcutEnabled = true, isAssistant = true))
         text(R.string.button_action_dictation).performClick()
         text(R.string.button_gesture_swipe_right).assertIsDisplayed()

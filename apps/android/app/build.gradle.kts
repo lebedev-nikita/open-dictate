@@ -133,6 +133,8 @@ dependencies {
     // Scenario tests run the real services on the JVM against a local stand-in for OpenAI.
     testImplementation("org.robolectric:robolectric:4.18.1")
     testImplementation("com.squareup.okhttp3:mockwebserver3:5.5.0")
+    // Taps and reads the settings' Compose content on the JVM.
+    testImplementation("androidx.compose.ui:ui-test-junit4")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")

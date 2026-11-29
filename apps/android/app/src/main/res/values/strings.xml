@@ -443,6 +443,16 @@
     <string name="accessibility_shortcut_setup_hint">Turn on “OpenDictate shortcut” in Accessibility settings and pick a button, gesture or volume keys for it.</string>
     <string name="accessibility_shortcut_enabled_hint">Runs from the button, gesture or volume keys chosen for “OpenDictate shortcut” in Android settings.</string>
     <string name="accessibility_shortcut_open_settings">Accessibility settings</string>
+    <string name="accessibility_shortcut_kinds">On-screen button, gesture or volume keys</string>
+    <string name="accessibility_shortcut_off">Not turned on in Android settings</string>
+    <string name="accessibility_shortcut_setup_how">How to turn it on</string>
+    <string name="accessibility_shortcut_setup_intro">Runs the action from Android’s on-screen button, a gesture or the volume keys. You turn it on in Android settings.</string>
+    <string name="accessibility_shortcut_step_choose">Choose “OpenDictate shortcut”</string>
+    <string name="accessibility_shortcut_step_choose_hint">Among downloaded apps</string>
+    <string name="accessibility_shortcut_step_enable">Turn the shortcut on</string>
+    <string name="accessibility_shortcut_step_enable_hint">Allow access. It does not see the screen or what you type.</string>
+    <string name="accessibility_shortcut_step_kind">Pick what runs it</string>
+    <string name="accessibility_shortcut_setup_open">Open settings</string>
     <string name="phone_button_accessibility_shortcut">Accessibility button</string>
     <string name="phone_button_fingerprint">Fingerprint sensor</string>
     <string name="button_gesture_swipe_down">Swipe down</string>

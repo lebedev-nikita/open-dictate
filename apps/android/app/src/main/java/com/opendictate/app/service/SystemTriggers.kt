@@ -1,6 +1,7 @@
 package com.opendictate.app.service
 
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.annotation.SuppressLint
 import android.app.KeyguardManager
 import android.app.role.RoleManager
 import android.content.ComponentName
@@ -8,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Bundle
 import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
 import androidx.core.content.pm.ShortcutInfoCompat
@@ -31,8 +33,17 @@ internal object SystemTriggers {
     fun isLocked(context: Context): Boolean =
         context.getSystemService(KeyguardManager::class.java)?.isDeviceLocked == true
 
-    fun hasFingerprintSensor(context: Context): Boolean =
-        context.packageManager.hasSystemFeature(PackageManager.FEATURE_FINGERPRINT)
+    /**
+     * Whether the phone's sensor can report swipes, known without asking for them. Android passes
+     * swipes on only where the phone's `config_fingerprintSupportsGestures` is set, which few sensors
+     * under the screen or in the power button have; a phone that hides the value counts as able.
+     */
+    @SuppressLint("DiscouragedApi")
+    fun reportsFingerprintSwipes(context: Context): Boolean {
+        if (!context.packageManager.hasSystemFeature(PackageManager.FEATURE_FINGERPRINT)) return false
+        val id = context.resources.getIdentifier("config_fingerprintSupportsGestures", "bool", "android")
+        return id == 0 || context.resources.getBoolean(id)
+    }
 
     fun isShortcutServiceEnabled(context: Context): Boolean = isServiceEnabled(context, AccessibilityShortcutService::class.java)
 
@@ -55,8 +66,16 @@ internal object SystemTriggers {
             .map { Intent(it).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
             .first { it.resolveActivity(context.packageManager) != null || it.action == Settings.ACTION_SETTINGS }
 
-    fun accessibilitySettingsIntent(): Intent =
-        Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    /**
+     * Android's accessibility settings. Android opens a service's own page only for the system, so
+     * the extras ask its list to scroll to the shortcut service; settings that ignore them open the list.
+     */
+    fun accessibilitySettingsIntent(context: Context): Intent {
+        val service = ComponentName(context, AccessibilityShortcutService::class.java).flattenToString()
+        return Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            .putExtra(SETTINGS_ROW_KEY, service)
+            .putExtra(SETTINGS_ROW_ARGUMENTS, Bundle().apply { putString(SETTINGS_ROW_KEY, service) })
+    }
 
     /** Offers the agent in the launcher's shortcuts while it has a tool to call. */
     fun syncAgentShortcut(context: Context, available: Boolean) {
@@ -72,6 +91,9 @@ internal object SystemTriggers {
     }
 
     private const val AGENT_SHORTCUT_ID = "agent_command"
+    /** The row for Android's Settings to scroll to and highlight; its list keys services by component. */
+    private const val SETTINGS_ROW_KEY = ":settings:fragment_args_key"
+    private const val SETTINGS_ROW_ARGUMENTS = ":settings:show_fragment_args"
     /** `Settings.Secure.ASSISTANT` before roles; hidden, but readable on those versions. */
     private const val LEGACY_ASSISTANT_SETTING = "assistant"
 }

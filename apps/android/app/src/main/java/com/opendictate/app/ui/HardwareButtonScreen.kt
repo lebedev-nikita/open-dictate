@@ -4,6 +4,7 @@ package com.opendictate.app.ui
 
 import android.content.res.Resources
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,12 +23,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Mic
@@ -53,13 +56,16 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -194,18 +200,42 @@ internal fun ActionBindingSheet(
     onAgent: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = SettingsSurface,
+    ) {
+        ActionBinding(action, title, state, commandsAvailable, onBind, onUnbind, onAgent, onDismiss)
+    }
+}
+
+/**
+ * What [ActionBindingSheet] shows. Only what works on this phone can be chosen: the fingerprint
+ * sensor is offered where it reports swipes, and Android's accessibility shortcut opens its setup
+ * until the user has turned it on in Android's settings, then is chosen for them.
+ */
+@Composable
+internal fun ActionBinding(
+    action: ButtonAction,
+    title: String,
+    state: MainUiState,
+    commandsAvailable: Boolean,
+    onBind: (PhoneButton, ButtonGesture) -> Unit,
+    onUnbind: () -> Unit,
+    onAgent: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     val resources = LocalContext.current.resources
     val bindings = state.buttonBindings
     val binding = bindings.forAction(action)
     // A button whose gestures are all taken stays chosen here without being saved.
     var unsavedButton by remember { mutableStateOf<PhoneButton?>(null) }
     var bindOpen by remember { mutableStateOf(false) }
+    var shortcutSetupOpen by rememberSaveable { mutableStateOf(false) }
     val button = unsavedButton ?: binding?.button
     val context = LocalContext.current
     val fingerprintAvailable by SystemTriggers.fingerprintAvailable.collectAsStateWithLifecycle()
-    // Triggers that Android recognizes are always offered; the sensor only where the phone has one.
-    val systemButtons = listOfNotNull(PhoneButton.AccessibilityShortcut,
-        PhoneButton.FingerprintSensor.takeIf { state.hasFingerprintSensor || it in bindings.buttons })
+    val shortcutEnabled = state.accessibilityShortcutEnabled
     val postProcessing = state.postProcessing.forMode(state.model).enabled
     val actionNames = ButtonAction.entries.associateWith { stringResource(it.labelRes(postProcessing)) }
     val choose: (PhoneButton) -> Unit = { chosen ->
@@ -217,111 +247,123 @@ internal fun ActionBindingSheet(
             onBind(chosen, gesture)
         }
     }
+    val currentChoose by rememberUpdatedState(choose)
+    // The user set the shortcut up to use it here, so it is chosen once they return with it on.
+    LaunchedEffect(shortcutEnabled) {
+        if (shortcutEnabled && shortcutSetupOpen) {
+            shortcutSetupOpen = false
+            currentChoose(PhoneButton.AccessibilityShortcut)
+        }
+    }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = SettingsSurface,
-    ) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Outlined.Close, stringResource(R.string.action_cancel), tint = SettingsMuted)
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
+            IconButton(onClick = onDismiss) {
+                Icon(Icons.Outlined.Close, stringResource(R.string.action_cancel), tint = SettingsMuted)
+            }
+        }
+        if (action == ButtonAction.AGENT_COMMAND && !commandsAvailable) {
+            Spacer(Modifier.height(4.dp))
+            Text(stringResource(R.string.agent_command_needs_server_hint), style = MaterialTheme.typography.bodyMedium, color = SettingsMuted)
+            TextButton(onAgent, Modifier.padding(start = 0.dp)) { Text(stringResource(R.string.agent_title)) }
+        }
+        SheetLabel(stringResource(R.string.phone_button_label))
+        // Phone buttons come first; Android's own triggers are an alternative below them.
+        Column(Modifier.selectableGroup()) {
+            (bindings.buttons + listOfNotNull(button)).filterNot { it.isSystemTrigger }.distinct().forEach { known ->
+                ButtonChoiceRow(phoneButtonName(resources, known, bindings), known == button) { choose(known) }
+            }
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 52.dp).selectable(false, role = Role.Button) { bindOpen = true },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Outlined.Add, null, Modifier.padding(end = 12.dp).size(24.dp), tint = MaterialTheme.colorScheme.primary)
+                Text(stringResource(R.string.phone_button_bind_new), style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.primary)
+            }
+        }
+        SheetLabel(stringResource(R.string.system_triggers_label))
+        Column(Modifier.selectableGroup()) {
+            ButtonChoiceRow(
+                name = phoneButtonName(resources, PhoneButton.AccessibilityShortcut, bindings),
+                selected = button == PhoneButton.AccessibilityShortcut,
+                note = stringResource(if (shortcutEnabled) R.string.accessibility_shortcut_kinds else R.string.accessibility_shortcut_off),
+                onSetup = if (shortcutEnabled) null else ({ shortcutSetupOpen = true }),
+            ) { choose(PhoneButton.AccessibilityShortcut) }
+            // A sensor that cannot report swipes stays only where it is already chosen, to be replaced.
+            if (state.fingerprintSwipes || button == PhoneButton.FingerprintSensor) {
+                ButtonChoiceRow(phoneButtonName(resources, PhoneButton.FingerprintSensor, bindings),
+                    button == PhoneButton.FingerprintSensor) { choose(PhoneButton.FingerprintSensor) }
+            }
+        }
+        if (button != null) {
+            val taken = bindings.takenGestures(button, action)
+            val selected = binding?.gesture?.takeIf { binding.button == button }
+            SheetLabel(stringResource(R.string.button_gesture_label))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ButtonGesture.entries.filter { it in button.gestures }.forEach { gesture ->
+                    val isSelected = gesture == selected
+                    FilterChip(
+                        selected = isSelected,
+                        onClick = { onBind(button, gesture); unsavedButton = null },
+                        label = { Text(stringResource(gesture.labelRes()), maxLines = 1) },
+                        enabled = gesture !in taken,
+                        leadingIcon = if (isSelected) {
+                            { Icon(Icons.Outlined.Check, null, Modifier.size(FilterChipDefaults.IconSize)) }
+                        } else {
+                            null
+                        },
+                    )
                 }
             }
-            if (action == ButtonAction.AGENT_COMMAND && !commandsAvailable) {
-                Spacer(Modifier.height(4.dp))
-                Text(stringResource(R.string.agent_command_needs_server_hint), style = MaterialTheme.typography.bodyMedium, color = SettingsMuted)
-                TextButton(onAgent, Modifier.padding(start = 0.dp)) { Text(stringResource(R.string.agent_title)) }
-            }
-            SheetLabel(stringResource(R.string.phone_button_label))
-            val choiceRow: @Composable (PhoneButton) -> Unit = { known ->
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 52.dp).selectable(known == button, role = Role.RadioButton) { choose(known) },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    RadioButton(known == button, onClick = null, Modifier.padding(end = 12.dp))
-                    Text(phoneButtonName(resources, known, bindings), style = MaterialTheme.typography.bodyLarge)
+            val notes = buildList {
+                when (selected) {
+                    ButtonGesture.HOLD -> add(stringResource(R.string.button_gesture_hold_hint))
+                    ButtonGesture.PRESS, ButtonGesture.DOUBLE_PRESS -> add(stringResource(R.string.button_gesture_toggle_hint))
+                    ButtonGesture.SWIPE_DOWN, ButtonGesture.SWIPE_UP, ButtonGesture.SWIPE_LEFT, ButtonGesture.SWIPE_RIGHT ->
+                        add(stringResource(R.string.button_gesture_swipe_hint))
+                    null -> if (taken.keys.containsAll(button.gestures)) add(stringResource(R.string.button_gesture_all_taken))
                 }
-            }
-            // Phone buttons come first; Android's own triggers are an alternative below them.
-            Column(Modifier.selectableGroup()) {
-                (bindings.buttons + listOfNotNull(button)).filterNot { it.isSystemTrigger }.distinct().forEach { choiceRow(it) }
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 52.dp).selectable(false, role = Role.Button) { bindOpen = true },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Icons.Outlined.Add, null, Modifier.padding(end = 12.dp).size(24.dp), tint = MaterialTheme.colorScheme.primary)
-                    Text(stringResource(R.string.phone_button_bind_new), style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.primary)
+                taken.forEach { (gesture, other) ->
+                    add(stringResource(R.string.button_gesture_taken, stringResource(gesture.labelRes()), actionNames.getValue(other)))
+                }
+                when {
+                    button.keepsShortPress -> add(stringResource(R.string.button_gesture_volume_hold))
+                    button == PhoneButton.FingerprintSensor -> {
+                        if (!state.fingerprintSwipes || fingerprintAvailable == false) add(stringResource(R.string.fingerprint_gestures_unavailable))
+                        add(stringResource(R.string.fingerprint_gestures_system))
+                    }
+                    button == PhoneButton.AccessibilityShortcut -> add(stringResource(
+                        if (shortcutEnabled) R.string.accessibility_shortcut_enabled_hint
+                        else R.string.accessibility_shortcut_setup_hint))
+                    ButtonGesture.HOLD !in button.gestures -> add(stringResource(R.string.button_gesture_no_release))
                 }
             }
-            SheetLabel(stringResource(R.string.system_triggers_label))
-            Column(Modifier.selectableGroup()) { systemButtons.forEach { choiceRow(it) } }
-            if (button != null) {
-                val taken = bindings.takenGestures(button, action)
-                val selected = binding?.gesture?.takeIf { binding.button == button }
-                SheetLabel(stringResource(R.string.button_gesture_label))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ButtonGesture.entries.filter { it in button.gestures }.forEach { gesture ->
-                        val isSelected = gesture == selected
-                        FilterChip(
-                            selected = isSelected,
-                            onClick = { onBind(button, gesture); unsavedButton = null },
-                            label = { Text(stringResource(gesture.labelRes()), maxLines = 1) },
-                            enabled = gesture !in taken,
-                            leadingIcon = if (isSelected) {
-                                { Icon(Icons.Outlined.Check, null, Modifier.size(FilterChipDefaults.IconSize)) }
-                            } else {
-                                null
-                            },
-                        )
-                    }
-                }
-                val notes = buildList {
-                    when (selected) {
-                        ButtonGesture.HOLD -> add(stringResource(R.string.button_gesture_hold_hint))
-                        ButtonGesture.PRESS, ButtonGesture.DOUBLE_PRESS -> add(stringResource(R.string.button_gesture_toggle_hint))
-                        ButtonGesture.SWIPE_DOWN, ButtonGesture.SWIPE_UP, ButtonGesture.SWIPE_LEFT, ButtonGesture.SWIPE_RIGHT ->
-                            add(stringResource(R.string.button_gesture_swipe_hint))
-                        null -> if (taken.keys.containsAll(button.gestures)) add(stringResource(R.string.button_gesture_all_taken))
-                    }
-                    taken.forEach { (gesture, other) ->
-                        add(stringResource(R.string.button_gesture_taken, stringResource(gesture.labelRes()), actionNames.getValue(other)))
-                    }
-                    when {
-                        button.keepsShortPress -> add(stringResource(R.string.button_gesture_volume_hold))
-                        button == PhoneButton.FingerprintSensor -> {
-                            if (fingerprintAvailable == false) add(stringResource(R.string.fingerprint_gestures_unavailable))
-                            add(stringResource(R.string.fingerprint_gestures_system))
-                        }
-                        button == PhoneButton.AccessibilityShortcut -> add(stringResource(
-                            if (state.accessibilityShortcutEnabled) R.string.accessibility_shortcut_enabled_hint
-                            else R.string.accessibility_shortcut_setup_hint))
-                        ButtonGesture.HOLD !in button.gestures -> add(stringResource(R.string.button_gesture_no_release))
-                    }
-                }
-                notes.forEach { note ->
-                    Spacer(Modifier.height(6.dp))
-                    Text(note, style = MaterialTheme.typography.bodySmall, color = SettingsMuted)
-                }
-                if (button == PhoneButton.AccessibilityShortcut) {
-                    TextButton({ context.startActivity(SystemTriggers.accessibilitySettingsIntent()) }) {
+            notes.forEach { note ->
+                Spacer(Modifier.height(6.dp))
+                Text(note, style = MaterialTheme.typography.bodySmall, color = SettingsMuted)
+            }
+            if (button == PhoneButton.AccessibilityShortcut) {
+                // Once on, Android's settings are where its button, gesture or keys are changed.
+                if (shortcutEnabled) {
+                    TextButton({ context.startActivity(SystemTriggers.accessibilitySettingsIntent(context)) }) {
                         Text(stringResource(R.string.accessibility_shortcut_open_settings))
                     }
+                } else {
+                    TextButton({ shortcutSetupOpen = true }) { Text(stringResource(R.string.accessibility_shortcut_setup_how)) }
                 }
             }
-            Spacer(Modifier.height(20.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-                if (binding != null) {
-                    TextButton({
-                        unsavedButton = null
-                        onUnbind()
-                    }) { Text(stringResource(R.string.dictation_key_clear)) }
-                }
-                Button(onDismiss) { Text(stringResource(R.string.settings_done)) }
+        }
+        Spacer(Modifier.height(20.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+            if (binding != null) {
+                TextButton({
+                    unsavedButton = null
+                    onUnbind()
+                }) { Text(stringResource(R.string.dictation_key_clear)) }
             }
+            Button(onDismiss) { Text(stringResource(R.string.settings_done)) }
         }
     }
     if (bindOpen) {
@@ -332,6 +374,90 @@ internal fun ActionBindingSheet(
             actionNames = actionNames,
             onBound = choose,
         ) { bindOpen = false }
+    }
+    if (shortcutSetupOpen && !shortcutEnabled) AccessibilityShortcutSetupSheet { shortcutSetupOpen = false }
+}
+
+/**
+ * One button to choose. While [onSetup] is given, the button cannot be chosen yet: the row opens
+ * what turns it on instead.
+ */
+@Composable
+private fun ButtonChoiceRow(name: String, selected: Boolean, note: String? = null, onSetup: (() -> Unit)? = null, onChoose: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 52.dp)
+            .then(if (onSetup == null) Modifier.selectable(selected, role = Role.RadioButton, onClick = onChoose)
+                else Modifier.clickable(role = Role.Button, onClick = onSetup))
+            .padding(vertical = if (note == null) 0.dp else 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected, onClick = null, Modifier.padding(end = 12.dp), enabled = onSetup == null)
+        Column(Modifier.weight(1f)) {
+            Text(name, style = MaterialTheme.typography.bodyLarge)
+            if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = SettingsMuted)
+        }
+        if (onSetup != null) Icon(Icons.Outlined.ChevronRight, null, Modifier.padding(start = 12.dp).size(20.dp), tint = SettingsMuted)
+    }
+}
+
+/**
+ * How to turn on Android's accessibility shortcut for OpenDictate, which only the user can do, in
+ * Android's settings. The caller closes the sheet when they return with the shortcut service on.
+ */
+@Composable
+private fun AccessibilityShortcutSetupSheet(onDismiss: () -> Unit) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = SettingsSurface,
+    ) {
+        AccessibilityShortcutSetup(onDismiss)
+    }
+}
+
+/** What [AccessibilityShortcutSetupSheet] shows: what the shortcut is and the steps in Android's settings. */
+@Composable
+internal fun AccessibilityShortcutSetup(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.phone_button_accessibility_shortcut), Modifier.weight(1f).semantics { heading() },
+                style = MaterialTheme.typography.headlineSmall)
+            IconButton(onClick = onDismiss) {
+                Icon(Icons.Outlined.Close, stringResource(R.string.action_cancel), tint = SettingsMuted)
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(stringResource(R.string.accessibility_shortcut_setup_intro), style = MaterialTheme.typography.bodyMedium, color = SettingsMuted)
+        Spacer(Modifier.height(8.dp))
+        SetupStep(1, stringResource(R.string.accessibility_shortcut_step_choose), stringResource(R.string.accessibility_shortcut_step_choose_hint))
+        SettingsDivider(startInset = 42.dp)
+        SetupStep(2, stringResource(R.string.accessibility_shortcut_step_enable), stringResource(R.string.accessibility_shortcut_step_enable_hint))
+        SettingsDivider(startInset = 42.dp)
+        SetupStep(3, stringResource(R.string.accessibility_shortcut_step_kind), stringResource(R.string.accessibility_shortcut_kinds))
+        Spacer(Modifier.height(16.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+            TextButton(onDismiss) { Text(stringResource(R.string.action_cancel)) }
+            Button({ context.startActivity(SystemTriggers.accessibilitySettingsIntent(context)) }) {
+                Text(stringResource(R.string.accessibility_shortcut_setup_open))
+            }
+        }
+    }
+}
+
+/** A step the user takes in Android's settings, where the app cannot see how far they are. */
+@Composable
+private fun SetupStep(number: Int, title: String, note: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 14.dp)) {
+        Box(Modifier.size(28.dp).clip(CircleShape).background(SettingsInset), contentAlignment = Alignment.Center) {
+            Text(number.toString(), style = MaterialTheme.typography.labelLarge, color = SettingsText)
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, Modifier.padding(top = 3.dp), style = MaterialTheme.typography.bodyLarge)
+            Spacer(Modifier.height(4.dp))
+            Text(note, style = MaterialTheme.typography.bodySmall, color = SettingsMuted)
+        }
     }
 }
 

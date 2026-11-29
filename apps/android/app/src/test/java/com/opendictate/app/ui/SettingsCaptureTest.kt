@@ -6,9 +6,17 @@ import android.os.Looper
 import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
+import com.opendictate.app.R
 import com.opendictate.app.model.AppTheme
 import com.opendictate.app.model.ButtonAction
 import com.opendictate.app.model.ButtonBindings
@@ -70,8 +78,28 @@ class SettingsCaptureTest {
                 HardwareButtonScreen(configured, onBack = {}, onBind = { _, _, _ -> }, onUnbind = {},
                     onRenameLogButton = { _, _ -> }, onRemoveButton = {}, onAgent = {})
             }
+            // The sheet's content without its window, which the JVM cannot draw.
+            val shortcut = configured.buttonBindings.bind(ButtonAction.AGENT_COMMAND, PhoneButton.AccessibilityShortcut, ButtonGesture.PRESS)
+            capture(language, "binding-shortcut-off", 640) { Binding(configured) }
+            capture(language, "binding-shortcut-on", 640) { Binding(configured.copy(accessibilityShortcutEnabled = true)) }
+            capture(language, "binding-shortcut-chosen", 760) {
+                Binding(configured.copy(buttonBindings = shortcut, accessibilityShortcutEnabled = true))
+            }
+            capture(language, "binding-shortcut-chosen-off", 800) { Binding(configured.copy(buttonBindings = shortcut)) }
+            capture(language, "binding-fingerprint", 700) {
+                Binding(configured.copy(fingerprintSwipes = true, accessibilityShortcutEnabled = true))
+            }
+            capture(language, "shortcut-setup", 520) { Sheet { AccessibilityShortcutSetup(onDismiss = {}) } }
         }
     }
+
+    @Composable private fun Binding(state: MainUiState) = Sheet {
+        ActionBinding(ButtonAction.AGENT_COMMAND, stringResource(R.string.button_action_agent_command), state,
+            commandsAvailable = true, onBind = { _, _ -> }, onUnbind = {}, onAgent = {}, onDismiss = {})
+    }
+
+    @Composable private fun Sheet(content: @Composable () -> Unit) =
+        Box(Modifier.fillMaxSize().background(SettingsSurface).padding(top = 24.dp)) { content() }
 
     @Composable private fun Settings(state: MainUiState, model: MainViewModel) = SettingsScreen(
         state = state, dictation = DictationState(), scrollState = rememberScrollState(), maximumDisplayRefreshRate = 0f,

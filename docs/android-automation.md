@@ -62,20 +62,22 @@ leaves no line when it comes up cannot be held.
 
 ### Android's accessibility shortcut and the fingerprint sensor
 
-Under **Android features**, the button list also offers two triggers that
-Android recognizes itself. Both work in any app, with or without a keyboard:
+Under **Android features**, the button list also offers triggers that Android
+recognizes itself. They work in any app, with or without a keyboard:
 
 - **Accessibility button** runs on a press or a double press of the shortcut
   assigned to the separate **OpenDictate shortcut** service: the floating
   accessibility button, the accessibility gesture or holding both volume keys.
-  Turn the service on and choose its shortcut in Android's accessibility
-  settings. That service reads no events, windows or keys; Android ties a
-  service that receives the shortcut to it, so the main service never asks for
-  it. Android does not report a release, so it cannot be held.
-- **Fingerprint sensor** runs on a swipe up, down, left or right, on phones whose
-  sensor reports swipes; most under-display sensors do not. The main service
-  takes the swipes only while one is bound, and meanwhile Android performs none
-  of its own sensor gestures, such as opening notifications.
+  Until the service is on, the row opens the steps and Android's accessibility
+  settings, where you turn it on and choose its shortcut; when you return with
+  it on, it is chosen. That service reads no events, windows or keys; Android
+  ties a service that receives the shortcut to it, so the main service never
+  asks for it. Android does not report a release, so it cannot be held.
+- **Fingerprint sensor** runs on a swipe up, down, left or right. It is offered
+  only on phones whose sensor reports swipes; most sensors under the screen or
+  in the power button do not. The main service takes the swipes only while one
+  is bound, and meanwhile Android performs none of its own sensor gestures, such
+  as opening notifications.
 
 Android asks to allow log access each time the app starts reading, and only
 while the app is open. After a restart of the phone or the app, a notification
