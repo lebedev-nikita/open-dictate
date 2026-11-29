@@ -103,9 +103,9 @@ class OverlayMotionTest {
         assertEquals(616, OverlayMotion.windowHeightPx(density, showMenu = true, showTransformation = true))
         assertEquals(136, OverlayMotion.windowHeightPx(density, showMenu = false))
         assertEquals(104, OverlayMotion.widthPx(density))
-        assertEquals(464, OverlayMotion.widthPx(density, showMenu = true))
+        assertEquals(496, OverlayMotion.widthPx(density, showMenu = true))
         assertEquals(160, OverlayMotion.windowWidthPx(density))
-        assertEquals(520, OverlayMotion.windowWidthPx(density, showMenu = true))
+        assertEquals(552, OverlayMotion.windowWidthPx(density, showMenu = true))
         assertEquals(0, OverlayMotion.windowOffsetX(density))
         val actionRightInset = OverlayMotion.windowOffsetX(density) +
             (OverlayMotion.windowWidthPx(density) - OverlayMotion.widthPx(density)) / 2
@@ -123,7 +123,7 @@ class OverlayMotionTest {
     fun `open menu widens the overlay without changing action height`() {
         val density = 2f
 
-        assertEquals(464, OverlayMotion.widthPx(density, showMenu = true))
+        assertEquals(496, OverlayMotion.widthPx(density, showMenu = true))
         assertEquals(464, OverlayMotion.heightPx(density, showMenu = true))
         assertEquals(104, OverlayMotion.actionHeightPx(density))
     }

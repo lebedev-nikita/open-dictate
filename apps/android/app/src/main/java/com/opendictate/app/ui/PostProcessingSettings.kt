@@ -2,6 +2,7 @@ package com.opendictate.app.ui
 
 import android.content.res.Resources
 import androidx.compose.foundation.LocalOverscrollFactory
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -36,6 +37,20 @@ import java.util.Locale
 import org.json.JSONObject
 import com.opendictate.app.model.ValueFormatting
 import com.opendictate.app.model.ValueKind
+
+/** Post-processing on its own screen: whether it runs by default and what it corrects. */
+@Composable
+internal fun PostProcessingScreen(settings: PostProcessingSettings, selectedLanguages: Set<String>, onChange: (PostProcessingSettings) -> Unit,
+    onBack: () -> Unit, modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxSize().background(SettingsCanvas).statusBarsPadding().navigationBarsPadding(), contentAlignment = Alignment.TopCenter) {
+        Column(Modifier.widthIn(max = 680.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 20.dp)) {
+            ScreenHeader(stringResource(R.string.postprocessing_title), onBack)
+            Column(Modifier.padding(horizontal = 20.dp)) {
+                SettingsGroup { PostProcessingSettingsPanel(settings, selectedLanguages, onChange) }
+            }
+        }
+    }
+}
 
 @Composable
 internal fun PostProcessingSettingsPanel(settings: PostProcessingSettings, selectedLanguages: Set<String>, onChange: (PostProcessingSettings) -> Unit) {

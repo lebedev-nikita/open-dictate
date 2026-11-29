@@ -23,8 +23,8 @@ import org.junit.Rule
 import org.junit.Test
 
 /**
- * The phone buttons screen with Android's own triggers: the accessibility shortcut, fingerprint
- * swipes and the agent's other entry points. With `systemTriggersCaptures` set, screenshots of
+ * Android's own triggers on the phone buttons screen, the accessibility shortcut and fingerprint
+ * swipes, and the agent's ways to start a command on its screen. With `systemTriggersCaptures` set, screenshots of
  * each state go to that directory under the app's cache, named by the app's language; run once per
  * language after `adb shell cmd locale set-app-locales <package> --locales ru`.
  */
@@ -47,8 +47,6 @@ class SystemTriggersScreenTest {
 
     @Test fun systemTriggersAreOfferedAndExplainedInBothLanguages() {
         render(MainUiState(buttonBindings = bindings, mcpServers = listOf(server), hasFingerprintSensor = true))
-        text(R.string.agent_triggers_title).performScrollTo().assertIsDisplayed()
-        text(R.string.assistant_not_chosen).assertIsDisplayed()
         capture("$language-phone-buttons")
 
         text(R.string.button_action_agent_command).performClick()
@@ -57,11 +55,31 @@ class SystemTriggersScreenTest {
         capture("$language-agent-accessibility-shortcut")
     }
 
+    @Test fun theAgentScreenListsEveryWayToStartACommandAndBindsItsButton() {
+        val state = MainUiState(hasApiKey = true, buttonBindings = bindings, mcpServers = listOf(server), hasFingerprintSensor = true)
+        compose.setContent {
+            OpenDictateTheme(AppTheme.LIGHT) {
+                AgentScreen(state, onBack = {}, onSave = { _, _, _ -> }, onDelete = {}, onSignIn = {}, onRefresh = {},
+                    onToolEnabled = { _, _, _ -> }, onAllToolsEnabled = { _, _ -> }, onTryCommand = {}, onAgentModel = {},
+                    onBind = { _, _ -> }, onUnbind = {}, onApiKey = {})
+            }
+        }
+        text(R.string.agent_triggers_title).performScrollTo().assertIsDisplayed()
+        text(R.string.quick_tile_title).performScrollTo().assertIsDisplayed()
+        text(R.string.assistant_not_chosen).performScrollTo().assertIsDisplayed()
+        text(R.string.agent_shortcut_title).performScrollTo().assertIsDisplayed()
+        capture("$language-agent-triggers")
+
+        // The row opens the same sheet as the phone buttons screen.
+        text(R.string.agent_trigger_button).performScrollTo().performClick()
+        text(R.string.accessibility_shortcut_setup_hint).assertIsDisplayed()
+        capture("$language-agent-button")
+    }
+
     @Test fun fingerprintSwipesShowTheirGesturesAndLimits() {
         SystemTriggers.fingerprintAvailable.value = false
         render(MainUiState(buttonBindings = bindings, mcpServers = listOf(server), hasFingerprintSensor = true,
             accessibilityShortcutEnabled = true, isAssistant = true))
-        text(R.string.assistant_chosen).performScrollTo().assertIsDisplayed()
         text(R.string.button_action_dictation).performClick()
         text(R.string.button_gesture_swipe_right).assertIsDisplayed()
         text(R.string.fingerprint_gestures_unavailable).assertIsDisplayed()
@@ -74,7 +92,7 @@ class SystemTriggersScreenTest {
         compose.setContent {
             OpenDictateTheme(AppTheme.LIGHT) {
                 HardwareButtonScreen(state, onBack = {}, onBind = { _, _, _ -> }, onUnbind = {},
-                    onRenameLogButton = { _, _ -> }, onRemoveButton = {}, onMcpServers = {})
+                    onRenameLogButton = { _, _ -> }, onRemoveButton = {}, onAgent = {})
             }
         }
     }

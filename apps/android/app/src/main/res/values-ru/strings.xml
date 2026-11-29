@@ -52,8 +52,6 @@
     <string name="models_error">Не удалось обновить модели</string>
     <string name="models_new">Новых моделей: %1$d</string>
 
-    <string name="transformation_model_title">Преобразование текста</string>
-    <string name="transformation_button_toggle">Показывать «Изменить текст» в меню плавающей кнопки</string>
     <string name="transformation_model_luna_description">Самая быстрая и экономичная · по умолчанию</string>
     <string name="transformation_model_sol_description">Лучшее качество для сложных правок</string>
 
@@ -98,7 +96,7 @@
     <string name="dictionary_full">Словарь заполнен</string>
     <string name="dictionary_selection_action_title">Добавление выделенного текста в словарь</string>
     <string name="dictionary_selection_action_subtitle">Показывать в меню выделения Android (возможно, под ⋮)</string>
-    <string name="advanced_settings_title">Дополнительные настройки</string>
+    <string name="advanced_settings_title">Дополнительно</string>
     <string name="transcription_timeout_title">Ожидание транскрипции</string>
     <string name="transcription_timeout_subtitle">Максимум после остановки записи</string>
     <string name="transcription_timeout_value">%1$d с</string>
@@ -124,7 +122,7 @@
     <string name="overlay_start_dictation_with_actions">Начать диктовку. Удерживайте для дополнительных действий. Потяните вправо, чтобы скрыть до закрытия клавиатуры.</string>
     <string name="overlay_start_dictation_with_dismiss">Начать диктовку. Потяните вправо, чтобы скрыть до закрытия клавиатуры.</string>
     <string name="overlay_start_transformation">Надиктовать инструкцию для преобразования текста</string>
-    <string name="overlay_edit_text">Изменить текст</string>
+    <string name="overlay_edit_text">Редактирование голосом</string>
     <string name="overlay_add_to_dictionary">В словарь</string>
     <string name="overlay_paste_last">Вставить последнюю</string>
     <string name="overlay_last_dictation">Последняя диктовка</string>
@@ -199,10 +197,13 @@
     <string name="settings_listening">Слушаю</string>
     <string name="settings_processing">Подготовка текста…</string>
     <string name="settings_dictation">Диктовка</string>
+    <string name="settings_recognition_model">Модель распознавания</string>
+    <string name="settings_start">Запуск</string>
+    <string name="settings_text_model">Текстовая модель</string>
     <string name="settings_dictionary">Личный словарь</string>
     <string name="settings_dictionary_empty">Имена, термины и редкие слова</string>
     <string name="settings_dictionary_count">Записей в словаре: %1$d</string>
-    <string name="settings_transformation_hint">Показывать «Изменить текст» в меню</string>
+    <string name="settings_transformation_hint">Показывать в меню кнопки</string>
     <string name="settings_selection_dictionary">В словарь из выделения</string>
     <string name="settings_refresh_models">Обновить модели OpenAI</string>
     <string name="settings_models_hint">Доступные модели распознавания</string>
@@ -232,8 +233,7 @@
     <string name="replacements_edit_rule">Изменить замену для %1$s</string>
     <string name="replacements_delete_rule">Удалить замену для %1$s</string>
     <string name="replacements_toggle_rule">Включить замену для %1$s</string>
-    <string name="settings_integrations">Интеграции</string>
-    <string name="drive_sync_hint">Для синхронизации</string>
+    <string name="drive_sync_hint">Синхронизация настроек</string>
     <string name="chatgpt_text_hint">Использовать лимиты подписки. Только для работы с текстом, не для транскрипции.</string>
     <string name="drive_sync_authorizing">Ожидание входа в Google…</string>
     <string name="drive_sync_sign_in_again">Войдите снова, чтобы возобновить синхронизацию.</string>
@@ -256,7 +256,6 @@
     <string name="gestures_left_description">Во время записи или обработки потяните влево и отпустите.</string>
     <string name="gestures_right_description">Скройте неактивную кнопку свайпом вправо. Для возврата закройте и откройте клавиатуру.</string>
 
-    <string name="dictation_button_title">Кнопка диктовки</string>
     <string name="dictation_button_appearance">Внешний вид</string>
     <string name="dictation_button_appearance_title">Внешний вид кнопки</string>
     <string name="dictation_button_appearance_summary">%1$s · %2$s</string>
@@ -286,6 +285,7 @@
     <string name="postprocessing_cancel">Отмена</string>
     <string name="postprocessing_title">Постобработка</string>
     <string name="postprocessing_default_enabled">Включена по умолчанию</string>
+    <string name="postprocessing_default_disabled">Выключена по умолчанию</string>
     <string name="postprocessing_default_on_hint">Основная кнопка — с постобработкой, в меню — без неё.</string>
     <string name="postprocessing_default_off_hint">Основная кнопка — без постобработки, в меню — с ней.</string>
     <string name="postprocessing_punctuation">Исправлять пунктуацию</string>
@@ -343,7 +343,7 @@
     <string name="error_stage_recording">Запись</string>
     <string name="error_stage_transcription">Распознавание</string>
     <string name="error_stage_postprocessing">Постобработка</string>
-    <string name="error_stage_transformation">Голосовое редактирование</string>
+    <string name="error_stage_transformation">Редактирование голосом</string>
     <string name="error_stage_delivery">Вставка текста</string>
     <string name="error_route_device">На устройстве</string>
     <string name="error_model_other">Другая модель</string>
@@ -382,6 +382,8 @@
     <string name="notification_text_external_processing">Текст получит приложение, которое его запросило</string>
     <string name="floating_button_title">Кнопка над клавиатурой</string>
     <string name="floating_button_subtitle">Если выключить, диктовка показывается вверху экрана</string>
+    <string name="floating_button_show">Показывать кнопку</string>
+    <string name="floating_button_hidden">Скрыта</string>
     <string name="command_no_field">Откройте поле ввода, чтобы диктовать</string>
     <string name="command_microphone_unavailable">Android не разрешил включить микрофон</string>
     <string name="dictation_key_title">Кнопки и жесты телефона</string>
@@ -420,6 +422,12 @@
     <string name="button_action_dictation_processed">Диктовка с постобработкой</string>
     <string name="button_action_voice_edit">Редактирование голосом</string>
     <string name="button_action_agent_command">Команда ИИ-агенту</string>
+    <string name="agent_title">ИИ-агент</string>
+    <string name="agent_commands_title">Голосовые команды</string>
+    <string name="agent_commands_empty">Выполняет команды через ваши MCP-серверы</string>
+    <string name="agent_intro">Скажите, что сделать, и агент выполнит это инструментами ваших MCP-серверов.</string>
+    <string name="agent_model_title">Модель агента</string>
+    <string name="agent_trigger_button">Кнопка или жест телефона</string>
     <string name="agent_command_needs_server">Добавьте MCP-сервер, чтобы использовать</string>
     <string name="agent_command_needs_server_hint">Агент вызывает инструменты ваших MCP-серверов. Сначала добавьте сервер и включите его инструменты.</string>
     <string name="accessibility_shortcut_label">Быстрый запуск OpenDictate</string>
@@ -439,7 +447,7 @@
     <string name="fingerprint_gestures_system">Пока свайп назначен, Android не выполняет свои жесты по сканеру, например открытие уведомлений.</string>
     <string name="fingerprint_gestures_unavailable">Сканер этого телефона не сообщает о свайпах.</string>
     <string name="agent_command_locked">Разблокируйте телефон, чтобы дать команду агенту</string>
-    <string name="agent_triggers_title">Другие способы вызвать агента</string>
+    <string name="agent_triggers_title">Как вызвать</string>
     <string name="assistant_title">Цифровой ассистент</string>
     <string name="assistant_chosen">OpenDictate выбран: жест ассистента запускает команду</string>
     <string name="assistant_not_chosen">Выберите OpenDictate в настройках Android</string>
@@ -495,15 +503,12 @@
     <string name="mcp_error_unreachable">Сервер «%1$s» недоступен. Проверьте сеть или VPN.</string>
     <string name="mcp_error_failed">Сервер «%1$s» вернул ошибку.</string>
     <string name="mcp_sign_in_page">Вход выполнен. Вернитесь в OpenDictate.</string>
-    <string name="mcp_servers_title">MCP-серверы</string>
-    <string name="mcp_servers_subtitle">Для команд ИИ-агенту</string>
     <plurals name="mcp_servers_count">
         <item quantity="one">%1$d сервер</item>
         <item quantity="few">%1$d сервера</item>
         <item quantity="many">%1$d серверов</item>
         <item quantity="other">%1$d сервера</item>
     </plurals>
-    <string name="mcp_servers_intro">Команды ИИ-агенту вызывают инструменты этих серверов. Кнопку для команды назначьте в разделе «%1$s».</string>
     <string name="mcp_server_add">Добавить сервер</string>
     <string name="mcp_server_sheet_edit">Изменить сервер</string>
     <string name="mcp_server_edit">Изменить «%1$s»</string>
@@ -568,9 +573,13 @@
     <string name="api_key_optional_on_device">Нужен только для моделей OpenAI</string>
     <string name="api_key_needed_or_on_device">Нужен для OpenAI, или выберите локальную модель</string>
     <string name="dictation_model_on_device">Локальная модель</string>
-    <string name="settings_models">Модели</string>
-    <string name="text_model_commands">Команды ИИ-агенту</string>
     <string name="text_model_needs_key">Нужен ключ OpenAI</string>
+    <string name="text_model_active">Сейчас используется</string>
+    <string name="text_model_route_own">%1$s · свой API</string>
+    <string name="text_model_route_chatgpt">%1$s · подписка ChatGPT</string>
+    <string name="text_model_route_key">%1$s · ключ OpenAI</string>
+    <string name="text_model_missing">Не настроена</string>
+    <string name="text_model_missing_hint">Нужен ключ OpenAI или свой API</string>
     <string name="agent_model_luna_description">Экономичная, для простых команд</string>
     <string name="agent_model_terra_description">Лучше в многошаговых командах</string>
     <string name="agent_model_sol_description">Самая сильная и самая дорогая</string>

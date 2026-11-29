@@ -9,7 +9,7 @@ import kotlin.math.roundToInt
 
 internal object OverlayMotion {
     private const val WIDTH_DP = 52f
-    private const val MENU_WIDTH_DP = 232f
+    private const val MENU_WIDTH_DP = 248f
     private const val ACTION_HEIGHT_DP = 52f
     private const val GAP_DP = 8f
     private const val VERTICAL_SHADOW_INSET_DP = 8f

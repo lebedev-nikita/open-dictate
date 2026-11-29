@@ -86,7 +86,7 @@ class HiddenButtonScreenTest {
                 HardwareButtonScreen(MainUiState(buttonBindings = bindings(), logButtonPermitted = true), onBack = {},
                     onBind = { _, _, _ -> }, onUnbind = {},
                     onRenameLogButton = { button, name -> callbacks.onRename(button, name) },
-                    onRemoveButton = { callbacks.onRemove(it) }, onMcpServers = {})
+                    onRemoveButton = { callbacks.onRemove(it) }, onAgent = {})
             }
         }
         return callbacks

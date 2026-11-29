@@ -39,16 +39,21 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Assistant
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.SmartButton
+import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -87,45 +92,55 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.text.LinkAnnotation
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextLinkStyles
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.opendictate.app.R
+import com.opendictate.app.model.AgentModel
+import com.opendictate.app.model.ButtonAction
+import com.opendictate.app.model.ButtonGesture
 import com.opendictate.app.model.McpAuth
 import com.opendictate.app.model.McpRegistry
 import com.opendictate.app.model.McpRegistryEntry
 import com.opendictate.app.model.McpServer
+import com.opendictate.app.model.PhoneButton
 import com.opendictate.app.network.McpError
 import com.opendictate.app.network.McpRegistryClient
 import com.opendictate.app.service.AgentCommandTileService
+import com.opendictate.app.service.SystemTriggers
 import java.util.UUID
 import kotlinx.coroutines.delay
 
+/** The agent row's second line on the settings screen: what the agent is, or its servers and its button. */
+@Composable
+internal fun agentSummary(state: MainUiState): String {
+    val servers = state.mcpServers
+    if (servers.isEmpty()) return stringResource(R.string.agent_commands_empty)
+    val count = pluralStringResource(R.plurals.mcp_servers_count, servers.size, servers.size)
+    val binding = state.buttonBindings.forAction(ButtonAction.AGENT_COMMAND) ?: return count
+    return "$count · ${phoneButtonName(LocalContext.current.resources, binding.button, state.buttonBindings)}"
+}
+
 /**
- * The MCP servers that receive spoken commands. Each card shows the server, what it still needs and
- * how many of its tools the model may call; the tools themselves are chosen in their own sheet.
+ * Everything about spoken commands in one place: the MCP servers whose tools the agent calls, then,
+ * once a tool is enabled, its model, the ways to start a command and a field to try one. Each card
+ * shows a server, what it still needs and how many of its tools the model may call; the tools
+ * themselves are chosen in their own sheet.
  */
 @Composable
-internal fun McpServersScreen(
-    servers: List<McpServer>,
-    signedIn: Set<String>,
-    busy: Set<String>,
-    errors: Map<String, McpError>,
+internal fun AgentScreen(
+    state: MainUiState,
     onBack: () -> Unit,
     onSave: (McpServer, String?, String?) -> Unit,
     onDelete: (String) -> Unit,
@@ -134,34 +149,48 @@ internal fun McpServersScreen(
     onToolEnabled: (String, String, Boolean) -> Unit,
     onAllToolsEnabled: (String, Boolean) -> Unit,
     onTryCommand: (String) -> Unit,
-    onButtons: () -> Unit,
+    onAgentModel: (AgentModel) -> Unit,
+    onBind: (PhoneButton, ButtonGesture) -> Unit,
+    onUnbind: () -> Unit,
+    onApiKey: () -> Unit,
     modifier: Modifier = Modifier,
-    icons: Map<String, Bitmap> = emptyMap(),
     searchRegistry: suspend (String) -> List<McpRegistryEntry>? = McpRegistryClient::search,
 ) {
+    val servers = state.mcpServers
+    val signedIn = state.mcpSignedIn
+    val busy = state.mcpBusy
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
     var choosingTools by rememberSaveable { mutableStateOf<String?>(null) }
+    var bindingOpen by rememberSaveable { mutableStateOf(false) }
 
     // The keyboard shrinks the list instead of covering its end, where commands are tried.
     Box(modifier.fillMaxSize().background(SettingsCanvas).statusBarsPadding().navigationBarsPadding().imePadding(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 680.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
-            ScreenHeader(stringResource(R.string.mcp_servers_title), onBack)
+            ScreenHeader(stringResource(R.string.agent_title), onBack)
             Column(Modifier.padding(horizontal = 20.dp)) {
-                Intro(onButtons)
+                Text(stringResource(R.string.agent_intro), Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
+                    style = MaterialTheme.typography.bodyMedium, color = SettingsMuted)
                 if (servers.isEmpty()) {
                     NoServers { adding = true }
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         servers.forEach { server ->
-                            ServerCard(server, icons[server.id], server.id in signedIn, server.id in busy, errors[server.id],
+                            ServerCard(server, state.mcpIcons[server.id], server.id in signedIn, server.id in busy, state.mcpErrors[server.id],
                                 onEdit = { editing = server.id }, onSignIn = { onSignIn(server.id) }, onRefresh = { onRefresh(server.id) },
                                 onTools = { choosingTools = server.id })
                         }
                         AddServerRow { adding = true }
                     }
                 }
-                if (servers.any { it.activeTools.isNotEmpty() }) RunCommand(onTryCommand)
+                // Until a tool is enabled there is no command to configure, start or try.
+                if (servers.any { it.activeTools.isNotEmpty() }) {
+                    SectionTitle(stringResource(R.string.agent_model_title))
+                    SettingsGroup { AgentModelRow(state, onAgentModel, onApiKey) }
+                    AgentTriggers(state) { bindingOpen = true }
+                    SectionTitle(stringResource(R.string.mcp_try_title))
+                    SettingsGroup { TryCommand(onTryCommand) }
+                }
                 Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 32.dp), verticalAlignment = Alignment.Top) {
                     Icon(Icons.Outlined.Lock, null, Modifier.padding(top = 2.dp).size(16.dp), tint = SettingsMuted)
                     Spacer(Modifier.width(8.dp))
@@ -183,21 +212,56 @@ internal fun McpServersScreen(
             onToolEnabled = { tool, enabled -> onToolEnabled(server.id, tool, enabled) },
             onAllToolsEnabled = { onAllToolsEnabled(server.id, it) }, onDismiss = { choosingTools = null })
     }
+    // The same sheet as on the phone buttons screen, so one button never gets two actions here.
+    if (bindingOpen) ActionBindingSheet(ButtonAction.AGENT_COMMAND, stringResource(R.string.button_action_agent_command), state,
+        commandsAvailable = true, onBind = onBind, onUnbind = onUnbind, onAgent = {}, onDismiss = { bindingOpen = false })
 }
 
-/** What the servers are for, with the way to the buttons that start a command. */
+/** The model that carries out commands: the agent's own choice, or the model of the user's text API. */
 @Composable
-private fun Intro(onButtons: () -> Unit) {
-    val link = stringResource(R.string.dictation_key_title)
-    val text = stringResource(R.string.mcp_servers_intro, link)
-    val linkStyle = TextLinkStyles(SpanStyle(color = SettingsText, textDecoration = TextDecoration.Underline))
-    val annotated = buildAnnotatedString {
-        append(text)
-        val start = text.indexOf(link)
-        if (start >= 0) addLink(LinkAnnotation.Clickable("buttons", linkStyle) { onButtons() }, start, start + link.length)
+private fun AgentModelRow(state: MainUiState, onSelect: (AgentModel) -> Unit, onApiKey: () -> Unit) {
+    when {
+        state.textApi.usable -> InfoRow(Icons.Outlined.AutoAwesome, state.textApi.model, stringResource(R.string.text_api_title))
+        state.hasApiKey -> {
+            val descriptions = mapOf(
+                AgentModel.LUNA to stringResource(R.string.agent_model_luna_description),
+                AgentModel.TERRA to stringResource(R.string.agent_model_terra_description),
+                AgentModel.SOL to stringResource(R.string.agent_model_sol_description),
+            )
+            OptionPicker(Icons.Outlined.AutoAwesome, state.agentModel.title, state.agentModel, AgentModel.entries, onSelect,
+                title = { it.title }, description = { descriptions[it] }, summary = descriptions.getValue(state.agentModel))
+        }
+        else -> ActionRow(Icons.Outlined.AutoAwesome, stringResource(R.string.text_model_needs_key), "", onApiKey)
     }
-    Text(annotated, Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
-        style = MaterialTheme.typography.bodyMedium, color = SettingsMuted)
+}
+
+/**
+ * The ways to start a command: the phone button or gesture bound to it, the Quick Settings tile, and
+ * what Android offers besides. Phone settings for back taps, squeezes or a held power button start
+ * the digital assistant or an app's shortcut.
+ */
+@Composable
+private fun AgentTriggers(state: MainUiState, onButton: () -> Unit) {
+    val context = LocalContext.current
+    val binding = state.buttonBindings.forAction(ButtonAction.AGENT_COMMAND)
+    SectionTitle(stringResource(R.string.agent_triggers_title))
+    SettingsGroup {
+        ActionRow(Icons.Outlined.SmartButton, stringResource(R.string.agent_trigger_button),
+            if (binding == null) stringResource(R.string.dictation_key_none)
+            else stringResource(R.string.phone_button_binding, phoneButtonName(context.resources, binding.button, state.buttonBindings),
+                stringResource(binding.gesture.labelRes())), onButton)
+        SettingsDivider()
+        QuickSettingsTile()
+        SettingsDivider()
+        ActionRow(Icons.Outlined.Assistant, stringResource(R.string.assistant_title),
+            stringResource(if (state.isAssistant) R.string.assistant_chosen else R.string.assistant_not_chosen)) {
+            context.startActivity(SystemTriggers.assistantSettingsIntent(context))
+        }
+        SettingsDivider()
+        InfoRow(Icons.Outlined.TouchApp, stringResource(R.string.agent_shortcut_title), stringResource(R.string.agent_shortcut_hint))
+    }
+    Text(stringResource(R.string.assistant_hint), Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        style = MaterialTheme.typography.bodySmall, color = SettingsMuted)
 }
 
 /** With no servers yet, adding one is the only thing to do here. */
@@ -390,19 +454,6 @@ private fun ToolsSheet(
     }
 }
 
-/** The Quick Settings tile and a typed command: both start the agent without a phone button. */
-@Composable
-private fun RunCommand(onRun: (String) -> Unit) {
-    Column {
-        SectionTitle(stringResource(R.string.mcp_try_title))
-        SettingsGroup {
-            QuickSettingsTile()
-            SettingsDivider(startInset = 16.dp)
-            TryCommand(onRun)
-        }
-    }
-}
-
 /** Offers the Quick Settings tile that starts a command; older Android adds it in the panel's editor. */
 @Composable
 private fun QuickSettingsTile() {
@@ -412,6 +463,8 @@ private fun QuickSettingsTile() {
     Row(Modifier.fillMaxWidth().clickable(enabled = canAdd, role = Role.Button, onClickLabel = stringResource(R.string.quick_tile_add)) {
         if (AgentCommandTileService.canRequestAdd) AgentCommandTileService.requestAdd(context)
     }.heightIn(min = 72.dp).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Outlined.GridView, null, Modifier.size(24.dp), tint = SettingsMuted)
+        Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             Text(stringResource(R.string.quick_tile_title), style = MaterialTheme.typography.bodyLarge)
             Text(stringResource(R.string.quick_tile_hint), style = MaterialTheme.typography.bodySmall, color = SettingsMuted)
@@ -419,7 +472,7 @@ private fun QuickSettingsTile() {
         }
         if (canAdd) {
             Spacer(Modifier.width(12.dp))
-            Icon(Icons.Outlined.Add, null, tint = SettingsMuted)
+            Icon(Icons.Outlined.Add, null, Modifier.size(20.dp), tint = SettingsMuted)
         }
     }
 }

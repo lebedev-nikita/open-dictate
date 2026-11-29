@@ -14,7 +14,7 @@ no backend, analytics or account to create.
 | | Android | macOS |
 |---|---|---|
 | Start / finish | Tap the keyboard overlay | **Option + Space** |
-| Voice editing | Long-press → Edit text | **Option + Shift + Space** |
+| Voice editing | Long-press → Voice editing | **Option + Shift + Space** |
 | Installation | Signed APK | Universal DMG, Apple Silicon + Intel |
 | Requires | Android 8+ | macOS 14.2+ |
 | Downloads | [Android releases](https://github.com/lebedev-nikita/open-dictate/releases/latest) | [macOS releases](https://github.com/lebedev-nikita/open-dictate/releases?q=macos-v) |

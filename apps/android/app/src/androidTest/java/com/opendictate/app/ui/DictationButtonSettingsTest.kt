@@ -114,10 +114,17 @@ class DictationButtonSettingsTest {
         }
     }
 
+    /** Reloads the settings and opens the screen of the button above the keyboard, where its rows are. */
     private fun reloadSeededPreferences() {
         // recreate() preserves ViewModels; a seeded preference needs a fresh settings owner.
         compose.activityRule.scenario.onActivity { it.viewModelStore.clear() }
         compose.activityRule.scenario.recreate()
+        val show = compose.activity.getString(R.string.floating_button_show)
+        if (compose.onAllNodesWithText(show).fetchSemanticsNodes().isEmpty()) {
+            // The setup steps name the button too; the row that opens its screen comes after them.
+            compose.onAllNodesWithText(compose.activity.getString(R.string.floating_button_title)).onLast().performScrollTo().performClick()
+        }
+        compose.onNodeWithText(show).assertIsDisplayed()
     }
 
     private fun openAppearance() {

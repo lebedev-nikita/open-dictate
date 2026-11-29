@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -58,7 +59,7 @@ class OnDeviceSettingsTest {
         val onDevice = text(R.string.dictation_model_on_device)
 
         show(hasKey = true, speech = OnDeviceStatus.AVAILABLE)
-        compose.onNodeWithText(text(R.string.api_key_saved)).assertExists()
+        compose.onAllNodesWithText(text(R.string.api_key_saved)).onFirst().assertExists()
         compose.onAllNodesWithText(text(R.string.text_model_needs_key)).assertCountEquals(0)
         capture("key-model")
         openDictationMenu("GPT Transcribe")
@@ -68,7 +69,7 @@ class OnDeviceSettingsTest {
         closeMenu()
 
         show(hasKey = true, speech = OnDeviceStatus.UNAVAILABLE)
-        compose.onNodeWithText(text(R.string.api_key_saved)).assertExists()
+        compose.onAllNodesWithText(text(R.string.api_key_saved)).onFirst().assertExists()
         capture("key-no-model")
         openDictationMenu("GPT Transcribe")
         compose.onNodeWithText("GPT Live Transcribe").assertIsDisplayed()
@@ -77,18 +78,18 @@ class OnDeviceSettingsTest {
 
         show(hasKey = false, speech = OnDeviceStatus.UNAVAILABLE)
         compose.onAllNodesWithText(text(R.string.api_key_needed))[0].assertExists()
-        compose.onAllNodesWithText(text(R.string.text_model_needs_key)).assertCountEquals(3)
+        compose.onAllNodesWithText(text(R.string.text_model_needs_key)).assertCountEquals(1)
         capture("no-key-no-model")
 
         // Without a key the recognizer is the way to dictate, and the key step says so.
         show(hasKey = false, speech = OnDeviceStatus.AVAILABLE)
-        compose.onNodeWithText(text(R.string.api_key_needed_or_on_device)).assertExists()
+        compose.onAllNodesWithText(text(R.string.api_key_needed_or_on_device)).onFirst().assertExists()
         capture("no-key-model-accurate")
         openDictationMenu("GPT Transcribe")
         compose.onNodeWithText(onDevice).performClick()
         compose.onNodeWithText(onDevice).performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText(text(R.string.api_key_optional_on_device)).assertExists()
-        compose.onAllNodesWithText(text(R.string.text_model_needs_key)).assertCountEquals(3)
+        compose.onAllNodesWithText(text(R.string.api_key_optional_on_device)).onFirst().assertExists()
+        compose.onAllNodesWithText(text(R.string.text_model_needs_key)).assertCountEquals(1)
         assertEquals(TranscriptionModel.ON_DEVICE, store.model)
         // The mode stays on this phone; other devices keep the synced Live/Accurate choice.
         assertEquals("accurate", store.syncDocument().entries["mode"]?.value)

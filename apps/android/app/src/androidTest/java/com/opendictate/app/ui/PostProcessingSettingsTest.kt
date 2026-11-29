@@ -46,8 +46,10 @@ class PostProcessingSettingsTest {
                 }
             }
             choose(TranscriptionModel.LIVE, "gpt-live-transcribe")
-            compose.onNodeWithContentDescription(label(R.string.postprocessing_default_enabled)).assertDoesNotExist()
+            compose.onNodeWithText(label(R.string.postprocessing_title)).assertDoesNotExist()
             choose(TranscriptionModel.ACCURATE, "gpt-transcribe")
+            // Post-processing has its own screen behind the row that names it.
+            action(R.string.postprocessing_title)
             compose.onNodeWithContentDescription(label(R.string.postprocessing_default_enabled)).performScrollTo().assertIsOff()
             compose.onNodeWithText(label(R.string.postprocessing_punctuation)).assertExists()
             compose.onNodeWithText(label(R.string.postprocessing_values)).assertExists()

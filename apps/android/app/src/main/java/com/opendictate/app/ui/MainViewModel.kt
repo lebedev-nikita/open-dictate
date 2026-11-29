@@ -43,6 +43,7 @@ import com.opendictate.app.network.McpError
 import com.opendictate.app.network.McpRegistryClient
 import com.opendictate.app.network.McpSignIn
 import com.opendictate.app.network.OpenAiTranscriptionClient
+import com.opendictate.app.network.TextRoute
 import com.opendictate.app.service.AssistantCommands
 import com.opendictate.app.service.ExternalDictationComponents
 import com.opendictate.app.service.LogButton
@@ -118,6 +119,13 @@ val MainUiState.hasTextModel: Boolean get() = hasApiKey || textApi.usable
 
 /** The model text processing and voice editing use now. */
 val MainUiState.activeTextModel: String get() = if (textApi.usable) textApi.model else textProcessingModel
+
+/**
+ * Where the text model's requests go now, for the settings to name it. [TextRoute.resolve] decides, as it
+ * does for the requests themselves; the route's account and keys are placeholders, never the saved ones.
+ */
+internal fun MainUiState.textRoute(chatGPTConnected: Boolean): TextRoute? =
+    TextRoute.resolve(textApi, ownKey = null, chatGPTAccount = "plan".takeIf { chatGPTConnected }, apiKey = "key".takeIf { hasApiKey })
 
 data class HistoryUiState(
     val entries: List<TranscriptHistoryItem> = emptyList(),
