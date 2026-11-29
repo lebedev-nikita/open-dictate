@@ -79,7 +79,7 @@ internal fun AppFilterScreen(
         ) {
             item {
                 Row(
-                    Modifier.fillMaxWidth().padding(start = 8.dp, end = 20.dp, top = 8.dp),
+                    Modifier.fillMaxWidth().padding(start = 8.dp, end = 16.dp, top = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IconButton(onClick = onBack) {
@@ -126,7 +126,7 @@ internal fun AppFilterScreen(
                     Text(
                         stringResource(R.string.app_filter_allow_empty),
                         color = SettingsText,
-                        modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
                     )
                 }
             }
@@ -134,7 +134,7 @@ internal fun AppFilterScreen(
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                     label = { Text(stringResource(R.string.app_filter_search)) },
                     leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                     trailingIcon = if (query.isNotEmpty()) {
@@ -171,7 +171,7 @@ internal fun AppFilterScreen(
                             value = selected,
                             role = Role.Switch,
                             onValueChange = { onSelectedChange(app.packageName, it) },
-                        ).padding(horizontal = 20.dp, vertical = 8.dp),
+                        ).padding(horizontal = 16.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {

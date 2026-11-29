@@ -45,7 +45,7 @@ internal fun PostProcessingScreen(settings: PostProcessingSettings, selectedLang
     Box(modifier.fillMaxSize().background(SettingsCanvas).statusBarsPadding().navigationBarsPadding(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 680.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 20.dp)) {
             ScreenHeader(stringResource(R.string.postprocessing_title), onBack)
-            Column(Modifier.padding(horizontal = 20.dp)) {
+            Column(Modifier.padding(horizontal = 16.dp)) {
                 SettingsGroup { PostProcessingSettingsPanel(settings, selectedLanguages, onChange) }
             }
         }

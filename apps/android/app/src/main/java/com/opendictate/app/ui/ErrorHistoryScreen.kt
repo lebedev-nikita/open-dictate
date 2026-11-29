@@ -57,7 +57,7 @@ internal fun ErrorHistoryScreen(state: ErrorHistoryUiState, onBack: () -> Unit, 
                     Icon(Icons.Outlined.DeleteOutline, stringResource(R.string.error_history_clear))
                 }
             }
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 item {
                     Text(stringResource(R.string.error_history_privacy), style = MaterialTheme.typography.bodySmall,

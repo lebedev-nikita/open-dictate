@@ -26,10 +26,10 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
 ## Shipped hierarchy and interactions
 
 - Readiness disclosure: API key, microphone, and Accessibility actions; summary reflects missing steps or connecting/listening/processing state. It starts collapsed and can reopen for setup changes.
-- Dictation: Speech model picker, languages, dictionary (its sheet also holds the selected-text action switch), word replacements, a Post-processing row in Accurate mode that opens its own screen, and the Voice editing switch, disabled during active dictation.
+- Dictation: the speech model picker (the chosen model above what it does), languages, dictionary (its sheet also holds the selected-text action switch), word replacements, a Post-processing row in Accurate mode that opens its own screen, and the Voice editing switch, disabled during active dictation.
 - AI agent / ИИ-агент: one Spoken commands row leading to `AgentScreen.kt`. Its summary says what the agent is, or names the servers and the bound button.
-- Ways to start / Запуск: Button above the keyboard (opens `OverlayButtonScreen.kt`: Show the button switch, Appearance, Button controls), Phone buttons and gestures, app exclusions, Control from other apps.
-- Text model / Текстовая модель: a plain row naming the model and route in use, then the OpenAI key, ChatGPT and the own text API.
+- Ways to start / Запуск: Button above the keyboard (opens `OverlayButtonScreen.kt`: Show the button switch, Appearance, Button controls), Phone buttons and gestures, app exclusions, From other apps.
+- Text model / Текстовая модель: a plain row with the model in use above its route, then the OpenAI key, ChatGPT and the own text API.
 - Advanced / Дополнительно: Google Drive, response timeout and model refresh, with missing-key, loading, retry, and newly available model feedback.
 - Test field, privacy note, and version finish the scroll.
 
@@ -161,3 +161,5 @@ Integrations gains an MCP servers row and screen (`McpServersScreen.kt`) for spo
 ## Sections by what the user does
 
 The settings groups were reorganized around features instead of technologies; `SettingsScreen.kt` is the hierarchy authority, and the notes above that place rows in the former Models, Dictation button and Integrations groups describe those rows, not their current section. The agent's servers, model, triggers and trial field share `AgentScreen.kt`; the phone buttons screen keeps every action's binding, and the agent's screen opens the same binding sheet for its command. Voice editing / Редактирование голосом is the one name of the feature in settings, the phone buttons and the button's menu, whose width grew from 232 to 248 dp to hold the Russian label. `SettingsCaptureTest` draws these screens on the JVM in English and Russian (`OPENDICTATE_VIEW_CAPTURES`).
+
+A Refactoring UI review of these screens then fixed ten findings. Rows whose value is their content lead with it (the speech model, the text model in use); the button above the keyboard is summarized as shown on a side or hidden. Every screen uses 16 dp gutters. On the agent's screen the server icon is 28 dp so that server names, Tools, Add a server and the rows below share the 56 dp text edge, and the assistant's explanation moved into its row. Google Drive and ChatGPT use the toggle row's 72 dp measures and keep their own marks' colours, as MCP servers keep their icons'. The field that tries a command is the settings screen's test field, a card of its own, one line high until the command needs more, with Run 8 dp from its top, bottom and end. `SettingsTypography` removes Material's letter spacing and keeps sizes to 12, 14, 16 and 24 sp. Measures stated earlier in this brief (20 dp gutters, 80 dp provider rows) are superseded.
