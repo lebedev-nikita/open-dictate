@@ -47,6 +47,39 @@ final class TextTests: XCTestCase {
         XCTAssertFalse(HistorySearch.matches("another topic", query: "meeting"))
         XCTAssertTrue(HistorySearch.matches("anything", query: ""))
     }
+    func testDictationContinuesAnUnfinishedSentenceInLowercase() {
+        XCTAssertEqual(SentenceCase.fit(before: "Привет, ", "Как дела?"), "как дела?")
+        XCTAssertEqual(SentenceCase.fit(before: "Bread, milk ", "And more"), "and more")
+        XCTAssertEqual(SentenceCase.fit(before: "Встреча в 5 ", "Часов"), "часов")
+        XCTAssertEqual(SentenceCase.fit(before: "Москва — ", "Столица"), "столица")
+        XCTAssertEqual(SentenceCase.fit(before: "Он сказал «привет» ", "И ушёл"), "и ушёл")
+    }
+    func testDictationAfterASentenceEndStartsWithACapital() {
+        XCTAssertEqual(SentenceCase.fit(before: "Привет. ", "как дела?"), "Как дела?")
+        XCTAssertEqual(SentenceCase.fit(before: "Really?", "why"), "Why")
+        XCTAssertEqual(SentenceCase.fit(before: "He said \"stop.\" ", "then"), "Then")
+        XCTAssertEqual(SentenceCase.fit(before: "First line,\n", "second line"), "Second line")
+        XCTAssertEqual(SentenceCase.fit(before: "Ну…", "далее"), "Далее")
+    }
+    func testUnclearContextKeepsTheModelsCasing() {
+        XCTAssertEqual(SentenceCase.fit(before: "", "Hello"), "Hello")
+        XCTAssertEqual(SentenceCase.fit(before: "Note: ", "Buy milk"), "Buy milk")
+        XCTAssertEqual(SentenceCase.fit(before: "Он сказал: «", "Привет"), "Привет")
+        XCTAssertEqual(SentenceCase.fit(before: "Список:\n- ", "Купить хлеб"), "Купить хлеб")
+        XCTAssertEqual(SentenceCase.fit(before: "🙂 ", "Thanks"), "Thanks")
+        XCTAssertEqual(SentenceCase.fit(before: "Он сказал ", "«Привет»"), "«Привет»")
+        XCTAssertEqual(SentenceCase.fit(before: "Done. ", "straße"), "Straße")
+    }
+    func testDictationKeepsAcronymsAndTheEnglishI() {
+        XCTAssertEqual(SentenceCase.fit(before: "Sadly the ", "API is down"), "API is down")
+        XCTAssertEqual(SentenceCase.fit(before: "Well, ", "I think so"), "I think so")
+        XCTAssertEqual(SentenceCase.fit(before: "Sorry, ", "I'm late"), "I'm late")
+        XCTAssertEqual(SentenceCase.fit(before: "Sorry, ", "It works"), "it works")
+    }
+    func testSnapshotFitsTheTranscriptToTheTextBeforeItsUTF16Selection() {
+        let snapshot = EditableTextSnapshot(original: "🙂 Привет, мир. Пока", selection: NSRange(location: 11, length: 3))
+        XCTAssertEqual(snapshot.continuing("Друг"), "друг")
+    }
     func testFormattingTrimsWhitespaceAndPreservesProviderPunctuation() {
         XCTAssertEqual(TranscriptFormatter.format(" Hello. "), "Hello.")
         XCTAssertEqual(TranscriptFormatter.format("Hello"), "Hello")

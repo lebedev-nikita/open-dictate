@@ -1034,9 +1034,10 @@ class OpenDictateAccessibilityService : AccessibilityService() {
                 return@launch
             }
             val snapshot = focused.captureEditableText()
-            val cursor = snapshot.cursorAfter(latest)
+            val text = snapshot.continuing(latest)
+            val cursor = snapshot.cursorAfter(text)
             val inserted = replaceFocusedText(
-                text = snapshot.compose(latest),
+                text = snapshot.compose(text),
                 selectionStart = cursor,
                 selectionEnd = cursor,
                 expectedPackage = target.packageName,
@@ -1200,15 +1201,19 @@ class OpenDictateAccessibilityService : AccessibilityService() {
                 state.phase == DictationPhase.PROCESSING ||
                 state.phase == DictationPhase.COMPLETED
         }
-        if (shouldInsert) insertTranscript(state.transcript, state.phase)
+        if (shouldInsert) {
+            insertTranscript(state.transcript, state.phase, state.operation != DictationOperation.TRANSFORMATION)
+        }
     }
 
-    private fun insertTranscript(transcript: String, phase: DictationPhase) {
+    private fun insertTranscript(transcript: String, phase: DictationPhase, dictated: Boolean) {
         val snapshot = editableSnapshot ?: return
+        // A voice edit replaces its source as a whole; dictation joins the sentence around the cursor.
+        val text = if (dictated) snapshot.continuing(transcript) else transcript
         val inserted = replaceFocusedText(
-            text = snapshot.compose(transcript),
-            selectionStart = snapshot.cursorAfter(transcript),
-            selectionEnd = snapshot.cursorAfter(transcript),
+            text = snapshot.compose(text),
+            selectionStart = snapshot.cursorAfter(text),
+            selectionEnd = snapshot.cursorAfter(text),
         )
         when (transcriptDelivery.record(transcript, phase, inserted)) {
             TranscriptDeliveryOutcome.COPY_TO_CLIPBOARD -> {

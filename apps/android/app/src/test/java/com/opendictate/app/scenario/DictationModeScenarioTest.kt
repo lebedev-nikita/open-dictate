@@ -91,6 +91,32 @@ internal class DictationModeScenarioTest : PhoneScenario() {
         assertEquals("buy milk", phone.lastTranscript)
     }
 
+    @Test fun `dictation continues an unfinished sentence in lowercase`() {
+        val unfinished = FakeField(text = "Buy bread, ")
+        phone.screen.focus(unfinished)
+
+        dictate("Milk and eggs")
+
+        awaitText(unfinished, "Buy bread, milk and eggs")
+    }
+
+    @Test fun `Live dictation after a finished sentence starts with a capital`() {
+        phone.settings.model = TranscriptionModel.LIVE
+        val finished = FakeField(text = "Done. ")
+        phone.screen.focus(finished)
+        phone.awaitButton(R.string.overlay_start_dictation_with_actions)
+
+        phone.tapButton()
+        phone.say("next ")
+        awaitText(finished, "Done. Next ")
+        phone.say("step")
+        phone.tapButton()
+        phone.awaitIdle()
+
+        assertEquals("Done. Next step", finished.value)
+        assertEquals("next step", phone.lastTranscript)
+    }
+
     @Test fun `cancelling Live dictation takes its words back out of the field`() {
         phone.settings.model = TranscriptionModel.LIVE
         phone.screen.focus(field)
@@ -180,7 +206,7 @@ internal class DictationModeScenarioTest : PhoneScenario() {
         assertFalse("The saved setting stays as it was", phone.settings.postProcessing.enabled)
 
         dictate(" today")
-        awaitText(field, "Note: Buy milk.today")
+        awaitText(field, "Note: Buy milk.Today")
         assertEquals("The next ordinary dictation is not post-processed", 1, phone.openAi.postProcessed.size)
     }
 

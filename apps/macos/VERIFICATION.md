@@ -1,5 +1,19 @@
 # macOS verification
 
+## 0.10.0 — sentence-aware casing of dictation
+
+Verified on macOS 27.2.1, Apple Silicon, on 2026-11-29.
+
+- All Swift tests pass, including the casing rule after sentence ends, line breaks,
+  commas, dashes, closing quotes and colons, acronyms and the English "I", UTF-16
+  selections, paste-time casing in the field delivery is frozen to, and voice edits
+  keeping the model's casing. Universal packaging verified both slices, the
+  signature and the DMG.
+- No dictation was run in a real editor; insertion into live fields is not verified.
+
+Android passed unit tests with new casing and scenario tests, lint and debug and
+release builds locally; the change was not exercised on a device.
+
 ## 0.9.3 — whole-word phrase replacements
 
 Verified on macOS 27.0.1, Apple Silicon, on 2026-11-20.
