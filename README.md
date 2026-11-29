@@ -161,6 +161,11 @@ Android requires JDK 17+ and Android SDK 37. The root wrapper forwards to
 ./gradlew lintRelease assembleRelease
 ```
 
+`testDebugUnitTest` includes scenario tests: they run the app's own services on
+the JVM against a local stand-in for OpenAI and check each way to start
+dictation, voice editing and agent commands, from the trigger to the text in the
+field.
+
 Run the dictation settings and native Accessibility delivery checks on a fresh
 emulator debug installation (without an API key):
 

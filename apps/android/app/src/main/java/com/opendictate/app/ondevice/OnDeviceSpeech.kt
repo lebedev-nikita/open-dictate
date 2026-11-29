@@ -34,6 +34,19 @@ import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
+/** Recognizes one dictation on the phone; [OnDeviceSpeech.transcribe] describes the arguments. */
+internal fun interface OnDeviceTranscriber {
+    suspend fun transcribe(
+        locale: String,
+        scope: CoroutineScope,
+        recorder: PcmAudioRecorder,
+        waitForStop: suspend () -> Unit,
+        onReady: () -> Unit,
+        onPartial: (String) -> Unit,
+        onAudio: (ByteArray) -> Unit,
+    ): Either<DictationError, String>
+}
+
 /**
  * Speech recognition on the phone through ML Kit GenAI. It prefers the Gemini Nano model that
  * Android's AICore runs and otherwise uses the phone's older on-device model; audio stays on the
