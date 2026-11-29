@@ -82,7 +82,7 @@ final class TextTarget {
     private(set) var isUpdating = false
 
     /// All editors receive one final paste, after validating the original target.
-    func paste(_ transcript: String) async -> Bool {
+    func paste(_ result: String) async -> Bool {
         guard !isUpdating, !Task.isCancelled, let current = currentSnapshot else { return false }
         if replacementSnapshot != nil {
             guard delivery.accepts(text: current.original, selection: current.selection) else { return false }
@@ -90,6 +90,8 @@ final class TextTarget {
         // Freeze the latest ordinary dictation destination for this paste. All
         // subsequent checks stay strict, including changes during staging/readback.
         let snapshot = replacementSnapshot ?? current
+        // A voice edit replaces its source as a whole; dictation joins the sentence before the cursor.
+        let transcript = replacementSnapshot == nil ? snapshot.continuing(result) : result
         let delivery = TextDeliveryGuard(snapshot: replacementSnapshot == nil ? current : capturedSnapshot)
         isUpdating = true
         defer { isUpdating = false }

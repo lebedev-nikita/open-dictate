@@ -19,6 +19,10 @@ data class EditableTextSnapshot(
 
     fun cursorAfter(transcript: String): Int = safeStart + transcript.length
 
+    /** Dictated [transcript] with its first letter cased for the sentence before the selection. */
+    fun continuing(transcript: String): String =
+        SentenceCase.fit(original.substring(0, safeStart), transcript)
+
     fun restoration(): EditableTextUpdate = EditableTextUpdate(
         text = original,
         selectionStart = safeStart,

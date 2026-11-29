@@ -21,6 +21,11 @@ public struct EditableTextSnapshot: Equatable, Sendable {
 
     public var selectedText: String { (original as NSString).substring(with: selection) }
 
+    /// Dictated `transcript` with its first letter cased for the sentence before the selection.
+    public func continuing(_ transcript: String) -> String {
+        SentenceCase.fit(before: (original as NSString).substring(to: selection.location), transcript)
+    }
+
     public var transformationTarget: EditableTextSnapshot {
         selection.length == 0
             ? Self(original: original, selection: NSRange(location: 0, length: (original as NSString).length))
@@ -47,6 +52,71 @@ public struct TextDeliveryGuard: Sendable {
     public mutating func didApply(_ transcript: String) {
         expectedText = snapshot.compose(transcript)
         expectedSelection = snapshot.cursor(after: transcript)
+    }
+}
+
+/// Cases the first letter of dictated text by the text before the cursor. A transcript arrives as
+/// a whole sentence, so it is lowercased inside an unfinished sentence and uppercased after a
+/// sentence end or a line break. An empty field, a colon, an opening quote or a symbol leave the
+/// model's casing alone, as do acronyms and the English "I".
+public enum SentenceCase {
+    private static let sentenceEnds: Set<Character> = [".", "!", "?", "…"]
+    private static let closing: Set<Character> = ["\"", "'", "»", "”", "’", ")", "]", "}"]
+    private static let continuing: Set<Character> = [",", ";", "("]
+    private static let dashes: Set<Character> = ["-", "–", "—"]
+
+    private enum Context { case start, continuation }
+
+    public static func fit(before: String, _ transcript: String) -> String {
+        guard let index = transcript.firstIndex(where: { !$0.isWhitespace }),
+              transcript[index].isLetter, let context = context(before) else { return transcript }
+        let first = String(transcript[index])
+        let next = transcript.index(after: index)
+        let cased: String
+        switch context {
+        case .start: cased = first.uppercased()
+        case .continuation: cased = keepsCapital(transcript, index) ? first : first.lowercased()
+        }
+        // Some letters change length when cased (ß → SS); keep those as the model wrote them.
+        guard cased != first, cased.count == 1 else { return transcript }
+        return String(transcript[..<index]) + cased + String(transcript[next...])
+    }
+
+    private static func context(_ before: String) -> Context? {
+        let chars = Array(before)
+        var end = chars.count
+        var lineBreak = false
+        while end > 0, chars[end - 1].isWhitespace {
+            if chars[end - 1].isNewline { lineBreak = true }
+            end -= 1
+        }
+        guard end > 0 else { return nil }
+        if lineBreak { return .start }
+        var last = end - 1
+        while last > 0, closing.contains(chars[last]) { last -= 1 }
+        let char = chars[last]
+        if sentenceEnds.contains(char) { return .start }
+        if char.isLetter || char.isNumber || continuing.contains(char) { return .continuation }
+        // A dash opening a line marks a list item or a dialogue line, not a pause in a sentence.
+        if dashes.contains(char), !opensLine(chars, last) { return .continuation }
+        return nil
+    }
+
+    private static func opensLine(_ chars: [Character], _ index: Int) -> Bool {
+        var i = index - 1
+        while i >= 0, !chars[i].isNewline {
+            if !chars[i].isWhitespace { return false }
+            i -= 1
+        }
+        return true
+    }
+
+    private static func keepsCapital(_ transcript: String, _ index: String.Index) -> Bool {
+        let nextIndex = transcript.index(after: index)
+        let next = nextIndex < transcript.endIndex ? transcript[nextIndex] : nil
+        let acronym = next?.isUppercase == true
+        let pronounI = transcript[index] == "I" && next?.isLetter != true
+        return acronym || pronounI
     }
 }
 

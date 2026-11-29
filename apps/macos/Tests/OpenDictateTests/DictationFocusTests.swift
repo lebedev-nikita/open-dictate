@@ -321,7 +321,9 @@ final class DictationFocusTests: XCTestCase {
         await waitFor(.idle, in: model)
         XCTAssertEqual(first.text, "first ")
         XCTAssertEqual(first.sends, 0)
-        XCTAssertEqual(second.text, "second " + model.lastTranscript)
+        // The transcript continues the unfinished sentence in the field it reaches.
+        XCTAssertEqual(second.text, "second " + SentenceCase.fit(before: "second ", model.lastTranscript))
+        XCTAssertTrue(second.text.hasPrefix("second л"))
         XCTAssertEqual(second.sends, 1)
         XCTAssertEqual(captures, 2)
     }

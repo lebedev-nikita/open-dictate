@@ -74,6 +74,31 @@ final class AccessibilityTests: XCTestCase {
         XCTAssertEqual(paste.restores, 1)
     }
 
+    @MainActor func testDictationContinuesTheSentenceAtTheCursorWhenPasted() async {
+        let captured = EditableTextSnapshot(original: "Done", selection: NSRange(location: 4, length: 0))
+        let editor = Editor(captured), paste = Paste(editor)
+        let target = editor.target(captured, clipboard: paste)
+        // The user finishes the sentence before stopping; delivery follows the field at paste time.
+        editor.text = "Done. "; editor.range = NSRange(location: 6, length: 0)
+        let result = await target.paste("next step")
+        XCTAssertTrue(result)
+        XCTAssertEqual(editor.text, "Done. Next step")
+
+        let unfinished = EditableTextSnapshot(original: "Buy bread, ", selection: NSRange(location: 11, length: 0))
+        let other = Editor(unfinished), otherPaste = Paste(other)
+        let pasted = await other.target(unfinished, clipboard: otherPaste).paste("Milk and eggs")
+        XCTAssertTrue(pasted)
+        XCTAssertEqual(other.text, "Buy bread, milk and eggs")
+    }
+
+    @MainActor func testVoiceEditKeepsTheModelsCasing() async {
+        let snapshot = EditableTextSnapshot(original: "Intro, old", selection: NSRange(location: 7, length: 3))
+        let editor = Editor(snapshot), paste = Paste(editor)
+        let result = await editor.target(snapshot, clipboard: paste, transform: true).paste("New")
+        XCTAssertTrue(result)
+        XCTAssertEqual(editor.text, "Intro, New")
+    }
+
     @MainActor func testDelayedPasteReadbackIsVerifiedWithoutRepeatingPaste() async {
         let snapshot = EditableTextSnapshot(original: "before old after", selection: NSRange(location: 7, length: 3))
         let editor = Editor(snapshot), paste = Paste(editor); paste.delayed = true
