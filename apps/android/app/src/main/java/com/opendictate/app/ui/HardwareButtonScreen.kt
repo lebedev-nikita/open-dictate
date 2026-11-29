@@ -27,8 +27,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Assistant
-import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.EditNote
@@ -105,7 +103,7 @@ internal fun HardwareButtonScreen(
     onUnbind: (ButtonAction) -> Unit,
     onRenameLogButton: (PhoneButton.Log, String) -> Unit,
     onRemoveButton: (PhoneButton) -> Unit,
-    onMcpServers: () -> Unit,
+    onAgent: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var openAction by rememberSaveable { mutableStateOf<ButtonAction?>(null) }
@@ -136,7 +134,6 @@ internal fun HardwareButtonScreen(
                         }) { openAction = action }
                     }
                 }
-                if (commands) AgentTriggers(state)
                 if (hiddenButtons.isNotEmpty()) {
                     SectionTitle(stringResource(R.string.phone_buttons_hidden_title))
                     SettingsGroup {
@@ -176,9 +173,9 @@ internal fun HardwareButtonScreen(
             commandsAvailable = commands,
             onBind = { button, gesture -> onBind(action, button, gesture) },
             onUnbind = { onUnbind(action) },
-            onMcpServers = {
+            onAgent = {
                 openAction = null
-                onMcpServers()
+                onAgent()
             },
             onDismiss = { openAction = null },
         )
@@ -187,14 +184,14 @@ internal fun HardwareButtonScreen(
 
 /** Chooses the button and the gesture that run one action. Each choice is saved at once. */
 @Composable
-private fun ActionBindingSheet(
+internal fun ActionBindingSheet(
     action: ButtonAction,
     title: String,
     state: MainUiState,
     commandsAvailable: Boolean,
     onBind: (PhoneButton, ButtonGesture) -> Unit,
     onUnbind: () -> Unit,
-    onMcpServers: () -> Unit,
+    onAgent: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val resources = LocalContext.current.resources
@@ -236,7 +233,7 @@ private fun ActionBindingSheet(
             if (action == ButtonAction.AGENT_COMMAND && !commandsAvailable) {
                 Spacer(Modifier.height(4.dp))
                 Text(stringResource(R.string.agent_command_needs_server_hint), style = MaterialTheme.typography.bodyMedium, color = SettingsMuted)
-                TextButton(onMcpServers, Modifier.padding(start = 0.dp)) { Text(stringResource(R.string.mcp_servers_title)) }
+                TextButton(onAgent, Modifier.padding(start = 0.dp)) { Text(stringResource(R.string.agent_title)) }
             }
             SheetLabel(stringResource(R.string.phone_button_label))
             val choiceRow: @Composable (PhoneButton) -> Unit = { known ->
@@ -387,26 +384,6 @@ private fun HiddenButtonDialog(
         titleContentColor = SettingsText,
         textContentColor = SettingsMuted,
     )
-}
-
-/**
- * Ways to start an agent command that Android offers besides buttons. Phone settings for back taps,
- * squeezes or a held power button start the digital assistant or an app's shortcut.
- */
-@Composable
-private fun AgentTriggers(state: MainUiState) {
-    val context = LocalContext.current
-    SectionTitle(stringResource(R.string.agent_triggers_title))
-    SettingsGroup {
-        ActionRow(Icons.Outlined.Assistant, stringResource(R.string.assistant_title),
-            stringResource(if (state.isAssistant) R.string.assistant_chosen else R.string.assistant_not_chosen)) {
-            context.startActivity(SystemTriggers.assistantSettingsIntent(context))
-        }
-        SettingsDivider()
-        InfoRow(Icons.Outlined.TouchApp, stringResource(R.string.agent_shortcut_title), stringResource(R.string.agent_shortcut_hint))
-    }
-    Text(stringResource(R.string.assistant_hint), Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        style = MaterialTheme.typography.bodySmall, color = SettingsMuted)
 }
 
 @Composable

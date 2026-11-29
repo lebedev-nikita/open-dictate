@@ -89,7 +89,7 @@ without a bound button, and no unfiltered reader outside binding.
 
 `AssistantCommands` carries out a spoken command with `AssistantAgent`, a Koog
 agent over the enabled tools of the user's MCP servers (`AssistantCommand`), on the
-`AgentModel` chosen under Models (Luna, Terra or Sol; kept on the device). Every tool
+`AgentModel` chosen on the agent's screen (Luna, Terra or Sol; kept on the device). Every tool
 gets the required argument `then`, removed before the call reaches its server: with
 `finish` the answer stays on the phone, and a command whose calls all finish is one
 model request; with `continue` that answer returns to the model, within `MAX_ROUNDS`
@@ -266,6 +266,9 @@ and English: set `OPENDICTATE_VIEW_CAPTURES` to an output directory and run the
 capture tests (such as `SettingsCaptureTests` and `MeetingCaptureViewsTests`),
 adding any state they lack. `TestWindowHiding` keeps test windows transparent.
 Review the screenshots and compare them with the rest of the application's design.
+For Android, `SettingsCaptureTest` draws the settings screens on the JVM the same
+way: run it with `OPENDICTATE_VIEW_CAPTURES` set, adding any screen or state it
+lacks; sheets, dialogs and the overlay still need a device.
 Verify that every label and message is correctly translated and fits the app's
 context, the control's purpose, and its placement. Keep UI copy concise,
 especially helper text, and check that it fits without clipping, truncation,

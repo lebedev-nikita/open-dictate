@@ -14,25 +14,28 @@ class TextModelSettingsTest {
 
     private val viewModel get() = ViewModelProvider(compose.activity)[MainViewModel::class.java]
 
-    @Test fun everyTextTaskNamesLunaAndNeedsAKey() {
+    @Test fun oneRowNamesTheTextModelInUseOrWhatIsMissing() {
         val keys = SecureApiKeyStore(compose.activity)
         val key = keys.get()
         val needsKey = compose.activity.getString(R.string.text_model_needs_key)
+        val missing = compose.activity.getString(R.string.text_model_missing_hint)
         try {
             keys.save("instrumentation-placeholder")
             compose.runOnIdle { viewModel.refreshPermissions() }
-            compose.onAllNodesWithText("GPT-6 Luna").assertCountEquals(3)
-            compose.onNodeWithText(compose.activity.getString(R.string.text_model_commands)).performScrollTo().assertIsDisplayed()
-            // GPT-6 Luna is the only text model, so the rows open no menu.
-            compose.onAllNodesWithText("GPT-6 Luna").onFirst().assertHasNoClickAction()
+            // The row names the model with its route; GPT-6 Luna is the only text model, so it opens no menu.
+            val inUse = compose.onNode(hasText("GPT-6 Luna", substring = true))
+            inUse.performScrollTo().assertIsDisplayed().assertHasNoClickAction()
+            compose.onNodeWithText(compose.activity.getString(R.string.text_model_active)).assertIsDisplayed()
             listOf("GPT-6 Luna Fast", "GPT-6.1 Terra", "GPT-6.2 Sol").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
             compose.onAllNodesWithText(needsKey).assertCountEquals(0)
+            compose.onAllNodesWithText(missing).assertCountEquals(0)
 
             keys.clear()
             compose.runOnIdle { viewModel.refreshPermissions() }
-            compose.onAllNodesWithText("GPT-6 Luna").assertCountEquals(0)
-            compose.onAllNodesWithText(needsKey).assertCountEquals(3)
-            compose.onAllNodesWithText(needsKey).onFirst().assertHasClickAction()
+            compose.onAllNodes(hasText("GPT-6 Luna", substring = true)).assertCountEquals(0)
+            compose.onNodeWithText(missing).performScrollTo().assertIsDisplayed()
+            // Voice editing says what it needs in its own row.
+            compose.onAllNodesWithText(needsKey).assertCountEquals(1)
         } finally {
             if (key.isNullOrBlank()) keys.clear() else keys.save(key)
         }

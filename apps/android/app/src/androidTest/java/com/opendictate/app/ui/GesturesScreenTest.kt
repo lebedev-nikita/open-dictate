@@ -6,6 +6,8 @@ import android.view.KeyEvent
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -19,7 +21,7 @@ import java.io.File
 
 /**
  * The guide to the button above the keyboard. With `gesturesCaptures` set, screenshots of the
- * Dictation button group and of the guide go to that directory under the app's cache, named by the
+ * button's screen and of the guide go to that directory under the app's cache, named by the
  * app's language; run once per language after `adb shell cmd locale set-app-locales <package> --locales ru`.
  */
 class GesturesScreenTest {
@@ -27,7 +29,8 @@ class GesturesScreenTest {
 
     @Test fun settingsSheetShowsOnlyGesturesAndSurvivesRecreation() {
         val context = compose.activity
-        compose.onNodeWithText(context.getString(R.string.app_filter_title)).performScrollTo()
+        // The setup steps name the button too; the row that opens its screen comes after them.
+        compose.onAllNodesWithText(context.getString(R.string.floating_button_title)).onLast().performScrollTo().performClick()
         capture("dictation-button-group")
         compose.onNodeWithText(context.getString(R.string.gestures_title)).performScrollTo().performClick()
         capture("button-guide")
@@ -61,7 +64,7 @@ class GesturesScreenTest {
         compose.waitForIdle()
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
         compose.waitForIdle()
-        compose.onNodeWithText(context.getString(R.string.dictation_button_title)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.floating_button_show)).assertIsDisplayed()
     }
 
     private fun capture(name: String) {

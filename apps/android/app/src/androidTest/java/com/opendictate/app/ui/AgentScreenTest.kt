@@ -33,7 +33,7 @@ import org.junit.Test
  * Pass `mcpLocale` (en or ru), `mcpScreenshot` (a file name prefix) and optionally `mcpTheme` (an
  * [AppTheme] name) as instrumentation arguments. The registry test searches the real MCP Registry.
  */
-class McpServersScreenTest {
+class AgentScreenTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
     private fun label(id: Int) = compose.activity.getString(id)
     private val arguments = InstrumentationRegistry.getArguments()
@@ -45,7 +45,7 @@ class McpServersScreenTest {
             .withTools(listOf(McpTool("t3_thread_launch", "Start a thread", "{}")))
         compose.runOnUiThread { model.saveMcpServer(server, null) }
         try {
-            compose.onNodeWithText(label(R.string.mcp_servers_title)).performScrollTo().performClick()
+            compose.onNodeWithText(label(R.string.agent_commands_title)).performScrollTo().performClick()
             compose.onNode(hasSetTextAction()).performScrollTo().performClick()
             compose.waitUntil(10_000) { imeBottom() > 0 }
             compose.onNode(hasSetTextAction()).performTextInput("create a new thread with the text ping")
@@ -82,7 +82,7 @@ class McpServersScreenTest {
         compose.runOnUiThread { model.saveMcpServer(server, null) }
         fun enabled() = model.state.value.mcpServers.single { it.id == SERVER_ID }.enabledTools
         try {
-            compose.onNodeWithText(label(R.string.mcp_servers_title)).performScrollTo().performClick()
+            compose.onNodeWithText(label(R.string.agent_commands_title)).performScrollTo().performClick()
             shot?.let { settle(); capture("$it-servers") }
             compose.onNodeWithText(label(R.string.mcp_server_tools_title)).performScrollTo().performClick()
             val all = compose.onNode(hasText(label(R.string.mcp_server_all_tools)) and hasClickAction())
@@ -133,7 +133,7 @@ class McpServersScreenTest {
         val model = start()
         fun added() = model.state.value.mcpServers.filter { it.url == MANUAL }
         try {
-            compose.onNodeWithText(label(R.string.mcp_servers_title)).performScrollTo().performClick()
+            compose.onNodeWithText(label(R.string.agent_commands_title)).performScrollTo().performClick()
             val empty = model.state.value.mcpServers.isEmpty()
             if (empty) shot?.let { settle(); capture("$it-empty") }
             compose.onNodeWithText(label(if (empty) R.string.mcp_servers_find else R.string.mcp_server_add)).performScrollTo().performClick()
@@ -165,7 +165,7 @@ class McpServersScreenTest {
     }
 
     private fun findAndPick() {
-        compose.onNodeWithText(label(R.string.mcp_servers_title)).performScrollTo().performClick()
+        compose.onNodeWithText(label(R.string.agent_commands_title)).performScrollTo().performClick()
         val add = if (model().state.value.mcpServers.isEmpty()) R.string.mcp_servers_find else R.string.mcp_server_add
         compose.onNodeWithText(label(add)).performScrollTo().performClick()
         val search = compose.onNode(hasSetTextAction() and hasText(label(R.string.mcp_registry_search)))

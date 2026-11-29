@@ -31,13 +31,16 @@ class DictationSettingsTest {
                 compose.runOnIdle { ViewModelProvider(compose.activity)[MainViewModel::class.java].selectDictation(choice) }
                 compose.onNodeWithText(requireNotNull(choice.title)).performScrollTo().assertIsDisplayed()
                 if (choice.mode == TranscriptionModel.ACCURATE) {
-                    compose.onAllNodesWithText(context.getString(R.string.postprocessing_title)).onLast().performScrollTo().assertIsDisplayed()
+                    // Post-processing has its own screen behind the row that names it.
+                    compose.onNodeWithText(context.getString(R.string.postprocessing_title)).performScrollTo().performClick()
                     compose.onNodeWithContentDescription(context.getString(R.string.postprocessing_default_enabled))
                         .performScrollTo().assertIsDisplayed()
                     compose.onAllNodesWithText(context.getString(R.string.postprocessing_punctuation)).assertCountEquals(1)
                     compose.onNodeWithText(context.getString(R.string.postprocessing_values)).assertExists()
+                    androidx.test.espresso.Espresso.pressBack()
+                    compose.waitForIdle()
                 } else {
-                    compose.onNodeWithContentDescription(context.getString(R.string.postprocessing_default_enabled)).assertDoesNotExist()
+                    compose.onNodeWithText(context.getString(R.string.postprocessing_title)).assertDoesNotExist()
                     compose.onNodeWithText(context.getString(R.string.postprocessing_punctuation)).assertDoesNotExist()
                 }
                 compose.onNodeWithText(context.getString(R.string.dictation_languages_title))

@@ -76,6 +76,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.core.os.LocaleListCompat
 import com.opendictate.app.R
 import com.opendictate.app.model.AppLanguage
+import com.opendictate.app.model.ButtonAction
 import com.opendictate.app.model.TranscriptionResponseTimeout
 import com.opendictate.app.service.DictationStateBus
 
@@ -93,7 +94,9 @@ fun OpenDictateApp(viewModel: MainViewModel = viewModel()) {
     var showErrorHistory by rememberSaveable { mutableStateOf(false) }
     var showAppFilter by rememberSaveable { mutableStateOf(false) }
     var showHardwareButton by rememberSaveable { mutableStateOf(false) }
-    var showMcpServers by rememberSaveable { mutableStateOf(false) }
+    var showAgent by rememberSaveable { mutableStateOf(false) }
+    var showOverlayButton by rememberSaveable { mutableStateOf(false) }
+    var showPostProcessing by rememberSaveable { mutableStateOf(false) }
     val settingsScrollState = rememberScrollState()
     val maximumDisplayRefreshRate = LocalView.current.display
         ?.supportedModes
@@ -113,13 +116,16 @@ fun OpenDictateApp(viewModel: MainViewModel = viewModel()) {
     LaunchedEffect(showAppFilter) {
         if (showAppFilter) viewModel.loadInstalledApps()
     }
-    BackHandler(enabled = showHistory || showAppFilter || showErrorHistory || showHardwareButton || showMcpServers) {
+    BackHandler(enabled = showHistory || showAppFilter || showErrorHistory || showHardwareButton || showAgent ||
+        showOverlayButton || showPostProcessing) {
         when {
-            // MCP servers can be opened from the hardware button, and return there.
-            showMcpServers -> showMcpServers = false
+            // The agent can be opened from the phone buttons, and returns there.
+            showAgent -> showAgent = false
             showHardwareButton -> showHardwareButton = false
             showErrorHistory -> showErrorHistory = false
             showAppFilter -> showAppFilter = false
+            showOverlayButton -> showOverlayButton = false
+            showPostProcessing -> showPostProcessing = false
             else -> showHistory = false
         }
     }
@@ -155,13 +161,10 @@ fun OpenDictateApp(viewModel: MainViewModel = viewModel()) {
                     },
                     modifier = Modifier.padding(padding),
                 )
-            } else if (showMcpServers) {
-                McpServersScreen(
-                    servers = state.mcpServers,
-                    signedIn = state.mcpSignedIn,
-                    busy = state.mcpBusy,
-                    errors = state.mcpErrors,
-                    onBack = { showMcpServers = false },
+            } else if (showAgent) {
+                AgentScreen(
+                    state = state,
+                    onBack = { showAgent = false },
                     onSave = viewModel::saveMcpServer,
                     onDelete = viewModel::deleteMcpServer,
                     onSignIn = viewModel::signInMcpServer,
@@ -169,9 +172,11 @@ fun OpenDictateApp(viewModel: MainViewModel = viewModel()) {
                     onToolEnabled = viewModel::setMcpToolEnabled,
                     onAllToolsEnabled = viewModel::setAllMcpToolsEnabled,
                     onTryCommand = viewModel::runAssistantCommand,
-                    onButtons = { showMcpServers = false; showHardwareButton = true },
+                    onAgentModel = viewModel::selectAgentModel,
+                    onBind = { button, gesture -> viewModel.bindButton(ButtonAction.AGENT_COMMAND, button, gesture) },
+                    onUnbind = { viewModel.unbindButton(ButtonAction.AGENT_COMMAND) },
+                    onApiKey = { showKeyDialog = true },
                     modifier = Modifier.padding(padding),
-                    icons = state.mcpIcons,
                 )
             } else if (showHardwareButton) {
                 HardwareButtonScreen(
@@ -181,7 +186,7 @@ fun OpenDictateApp(viewModel: MainViewModel = viewModel()) {
                     onUnbind = viewModel::unbindButton,
                     onRenameLogButton = viewModel::renameLogButton,
                     onRemoveButton = viewModel::removeButton,
-                    onMcpServers = { showMcpServers = true },
+                    onAgent = { showAgent = true },
                     modifier = Modifier.padding(padding),
                 )
             } else if (showAppFilter) {
@@ -192,6 +197,23 @@ fun OpenDictateApp(viewModel: MainViewModel = viewModel()) {
                     onBack = { showAppFilter = false },
                     onModeChange = viewModel::setAppFilterMode,
                     onSelectedChange = viewModel::setAppSelected,
+                    modifier = Modifier.padding(padding),
+                )
+            } else if (showOverlayButton) {
+                OverlayButtonScreen(
+                    visible = state.floatingButtonVisible,
+                    appearance = state.dictationButtonAppearance,
+                    onBack = { showOverlayButton = false },
+                    onVisibleChange = viewModel::setFloatingButtonVisible,
+                    onAppearanceChange = viewModel::setDictationButtonAppearance,
+                    modifier = Modifier.padding(padding),
+                )
+            } else if (showPostProcessing) {
+                PostProcessingScreen(
+                    settings = state.postProcessing,
+                    selectedLanguages = state.languages.map { it.code }.toSet(),
+                    onChange = viewModel::savePostProcessing,
+                    onBack = { showPostProcessing = false },
                     modifier = Modifier.padding(padding),
                 )
             } else if (showHistory) {
@@ -231,7 +253,9 @@ fun OpenDictateApp(viewModel: MainViewModel = viewModel()) {
                     },
                     onAppFilter = { showAppFilter = true },
                     onHardwareButton = { showHardwareButton = true },
-                    onMcpServers = { showMcpServers = true },
+                    onOverlayButton = { showOverlayButton = true },
+                    onPostProcessing = { showPostProcessing = true },
+                    onAgent = { showAgent = true },
                     viewModel = viewModel,
                     modifier = Modifier.padding(padding),
                 )

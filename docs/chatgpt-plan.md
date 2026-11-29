@@ -1,6 +1,6 @@
 # Use a ChatGPT plan for Luna
 
-Save your OpenAI API key for transcription first. In Settings → Integrations,
+Save your OpenAI API key for transcription first. In Settings → Text model,
 turn on **ChatGPT** and authorize plan usage in your system browser.
 Eligible accounts can use their plan allowance or credits for GPT-6 Luna text
 transformation and Accurate post-processing; their model list remains Luna only.
