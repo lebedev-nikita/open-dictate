@@ -268,7 +268,8 @@ adding any state they lack. `TestWindowHiding` keeps test windows transparent.
 Review the screenshots and compare them with the rest of the application's design.
 For Android, `SettingsCaptureTest` draws the settings screens on the JVM the same
 way: run it with `OPENDICTATE_VIEW_CAPTURES` set, adding any screen or state it
-lacks; sheets, dialogs and the overlay still need a device.
+lacks. A sheet is drawn through its content composable, as `ActionBinding` is;
+dialogs and the overlay still need a device.
 Verify that every label and message is correctly translated and fits the app's
 context, the control's purpose, and its placement. Keep UI copy concise,
 especially helper text, and check that it fits without clipping, truncation,

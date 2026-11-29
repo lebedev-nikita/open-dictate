@@ -439,6 +439,16 @@
     <string name="accessibility_shortcut_setup_hint">Включите «Быстрый запуск OpenDictate» в настройках специальных возможностей и выберите для него кнопку, жест или клавиши громкости.</string>
     <string name="accessibility_shortcut_enabled_hint">Срабатывает от кнопки, жеста или клавиш громкости, выбранных для «Быстрого запуска OpenDictate» в настройках Android.</string>
     <string name="accessibility_shortcut_open_settings">Специальные возможности</string>
+    <string name="accessibility_shortcut_kinds">Кнопка на экране, жест или клавиши громкости</string>
+    <string name="accessibility_shortcut_off">Не включена в настройках Android</string>
+    <string name="accessibility_shortcut_setup_how">Как включить</string>
+    <string name="accessibility_shortcut_setup_intro">Запускает действие кнопкой Android на экране, жестом или клавишами громкости. Включается в настройках Android.</string>
+    <string name="accessibility_shortcut_step_choose">Выберите «Быстрый запуск OpenDictate»</string>
+    <string name="accessibility_shortcut_step_choose_hint">Среди скачанных приложений</string>
+    <string name="accessibility_shortcut_step_enable">Включите быстрый запуск</string>
+    <string name="accessibility_shortcut_step_enable_hint">Разрешите доступ. Он не видит экран и то, что вы вводите.</string>
+    <string name="accessibility_shortcut_step_kind">Выберите, чем запускать</string>
+    <string name="accessibility_shortcut_setup_open">Открыть настройки</string>
     <string name="phone_button_accessibility_shortcut">Кнопка специальных возможностей</string>
     <string name="phone_button_fingerprint">Сканер отпечатка</string>
     <string name="button_gesture_swipe_down">Свайп вниз</string>

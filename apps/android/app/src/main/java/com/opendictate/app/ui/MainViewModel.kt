@@ -93,7 +93,8 @@ data class MainUiState(
     val accessibilityShortcutEnabled: Boolean = false,
     /** OpenDictate is Android's digital assistant, so the assistant gesture starts an agent command. */
     val isAssistant: Boolean = false,
-    val hasFingerprintSensor: Boolean = false,
+    /** The fingerprint sensor reports swipes, so they can be bound. */
+    val fingerprintSwipes: Boolean = false,
     val mcpServers: List<McpServer> = emptyList(),
     /** Servers with a token in storage, or that need none. */
     val mcpSignedIn: Set<String> = emptySet(),
@@ -727,7 +728,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         logButtonPermitted = LogButton.isPermitted(getApplication()),
         accessibilityShortcutEnabled = SystemTriggers.isShortcutServiceEnabled(getApplication()),
         isAssistant = SystemTriggers.isAssistant(getApplication()),
-        hasFingerprintSensor = SystemTriggers.hasFingerprintSensor(getApplication()),
+        fingerprintSwipes = SystemTriggers.reportsFingerprintSwipes(getApplication()),
         mcpServers = settings.mcpServers,
         mcpSignedIn = mcpSignedIn(settings.mcpServers),
         externalDictationEnabled = ExternalDictationComponents.isEnabled(getApplication()),
