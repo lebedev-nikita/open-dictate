@@ -145,7 +145,8 @@ product.
 - `apps/android/app/src/main/java/com/opendictate/app/data/`: encrypted credentials and local
   preferences.
 - `apps/android/app/src/main/java/com/opendictate/app/ui/`: Compose setup screen and state.
-- `apps/android/app/src/test/`: JVM tests for pure text and WAV logic.
+- `apps/android/app/src/test/`: JVM tests for pure logic, and the scenario tests
+  in `scenario/`.
 - `.github/workflows/build.yml`: main/PR verification and debug APK artifact.
 - `.github/workflows/release.yml`: signed APK publication for `v*` tags.
 
@@ -208,6 +209,34 @@ credentials separate; a missing credential must fail rather than use the other.
 These settings apply to development tools, not the apps' stored credentials or
 production endpoints. Keep secret values out of documentation and command output.
 
+## Android scenario tests
+
+`apps/android/app/src/test/java/com/opendictate/app/scenario/` is the regression
+suite for what the user does. A scenario starts a session the way the user or
+another app does, speaks, and checks what the user gets: the text in the field,
+the button, the banner, and what reached OpenAI. The suite runs with
+`testDebugUnitTest`.
+
+`ScenarioPhone` runs the real accessibility service, foreground service, overlay,
+recorder and OpenAI client on the JVM under Robolectric. Fakes stand only for
+what lies outside the app: the screen and its focused field, the microphone, the
+Android Keystore, ML Kit and OpenAI (`FakeOpenAi`, a local server for file
+transcription, the Realtime socket and the text model). The app reaches the last
+two through `OpenDictateApplication.openAiClient()` and `onDeviceTranscriber`;
+send a session's new OpenAI calls through them.
+
+A scenario is a product contract. Add one with every new way to start, finish or
+cancel a session, every mode and every menu action. A scenario that turns red
+means the change is wrong, unless the behavior was meant to change; then change
+the scenario with it and say so. When a scenario needs something the phone or a
+fake lacks, extend them: fakes behave as Android and OpenAI do, and the app's own
+classes stay real.
+
+Scenarios call the service's entry points themselves, so they are blind to what
+Android does around the app: whether keys, log lines, the tile and the shortcut
+reach the service, real editors and keyboards, overlay windows, microphone start
+rules and ML Kit. `DictationDeliveryTest` covers those on an emulator.
+
 ## Change workflow
 
 Before editing, trace the affected path end to end. Changes to transcription or
@@ -244,10 +273,10 @@ or awkward wrapping. Fix translation, visual, and interaction inconsistencies
 before handing the changes to a human.
 
 The work is complete when required commands pass, no generated build output is
-committed, and behavior-specific coverage exists for pure logic. Exercise
-overlay visibility, focus changes, cancellation, and transcript insertion on a
-real device or emulator for Accessibility changes; JVM tests cannot validate
-those system interactions.
+committed, and behavior-specific coverage exists: a scenario for session
+behavior, a unit test for pure logic. Exercise overlay visibility, focus
+changes, cancellation, and transcript insertion on a real device or emulator for
+Accessibility changes; JVM tests cannot validate those system interactions.
 
 Never run `adb`, or Gradle tasks that use it such as `installDebug` and
 `connectedDebugAndroidTest`, unless the developer explicitly allows it in the

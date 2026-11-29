@@ -34,8 +34,6 @@ import com.opendictate.app.model.externalTranscriptionModel
 import com.opendictate.app.model.OnDeviceModels
 import com.opendictate.app.model.PostProcessingResult
 import com.opendictate.app.model.TranscriptionModel
-import com.opendictate.app.network.OpenAiTranscriptionClient
-import com.opendictate.app.ondevice.OnDeviceSpeech
 import com.opendictate.app.ui.userMessage
 import java.io.File
 import java.util.concurrent.atomic.AtomicLong
@@ -54,7 +52,7 @@ import kotlinx.coroutines.withContext
 
 class DictationForegroundService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val apiClient by lazy { OpenAiTranscriptionClient(chatGPT = (application as OpenDictateApplication).chatGPT) }
+    private val apiClient by lazy { (application as OpenDictateApplication).openAiClient() }
     private var activeJob: Job? = null
     private var activeSessionId = 0L
     private var stopSignal = CompletableDeferred<Unit>()
@@ -255,7 +253,7 @@ class DictationForegroundService : Service() {
                                 savedRecording = (application as OpenDictateApplication)
                                     .lastDictationAudioStore.begin(scope)
                             }
-                            OnDeviceSpeech.transcribe(
+                            (application as OpenDictateApplication).onDeviceTranscriber.transcribe(
                                 locale = speechLocale,
                                 scope = scope,
                                 recorder = recorder,

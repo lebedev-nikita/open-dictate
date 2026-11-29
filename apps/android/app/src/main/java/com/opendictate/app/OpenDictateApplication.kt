@@ -39,6 +39,14 @@ class OpenDictateApplication : Application() {
     }
     private var agentShortcutObserver: Closeable? = null
     val chatGPT by lazy { com.opendictate.app.chatgpt.ChatGPTSession(this) }
+
+    /** Carries every dictation and command request to OpenAI; scenario tests answer on it themselves. */
+    internal var openAiTransport: okhttp3.OkHttpClient? = null
+
+    internal fun openAiClient() = com.opendictate.app.network.OpenAiTranscriptionClient(chatGPT, openAiTransport)
+
+    /** Recognizes speech on the phone. ML Kit needs a real phone, so scenario tests recognize in its place. */
+    internal var onDeviceTranscriber = com.opendictate.app.ondevice.OnDeviceTranscriber(com.opendictate.app.ondevice.OnDeviceSpeech::transcribe)
     val transcriptHistoryStore by lazy { TranscriptHistoryStore(this) }
     val errorHistoryStore by lazy { com.opendictate.app.data.ErrorHistoryStore(this) }
     val lastDictationAudioStore by lazy { LastDictationAudioStore(filesDir) }

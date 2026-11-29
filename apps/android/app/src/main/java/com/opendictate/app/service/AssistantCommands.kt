@@ -20,7 +20,6 @@ import com.opendictate.app.network.AssistantAgent
 import com.opendictate.app.network.AssistantRun
 import com.opendictate.app.network.McpClient
 import com.opendictate.app.network.McpError
-import com.opendictate.app.network.OpenAiTranscriptionClient
 import com.opendictate.app.network.TextRoute
 import com.opendictate.app.network.ToolCallOutcome
 import com.opendictate.app.ui.userMessage
@@ -87,7 +86,7 @@ internal object AssistantCommands {
         val application = context as OpenDictateApplication
         val route = application.textRoute()
             ?: return Report(failed, DictationError.MissingApiKey.userMessage(context.resources))
-        val client = OpenAiTranscriptionClient(application.chatGPT)
+        val client = application.openAiClient()
         val secrets = McpSecrets(context)
         val mcp = McpClient()
         val run = AssistantAgent(
