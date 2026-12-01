@@ -187,6 +187,7 @@ fun OpenDictateApp(viewModel: MainViewModel = viewModel()) {
                     onRenameLogButton = viewModel::renameLogButton,
                     onRemoveButton = viewModel::removeButton,
                     onAgent = { showAgent = true },
+                    onDoublePressWindow = viewModel::setDoublePressWindow,
                     modifier = Modifier.padding(padding),
                 )
             } else if (showAppFilter) {

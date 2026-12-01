@@ -60,6 +60,15 @@ class ButtonGestureRecognizerTest {
     }
 
     @Test
+    fun aLongerWindowCatchesASlowerSecondPress() {
+        val slow = ButtonGestureRecognizer(doublePressWindowMs = 1_000)
+        slow.onDown(1_000, setOf(PRESS, DOUBLE_PRESS), keepsShortPress = false, sessionActive = false)
+        slow.onUp(0)
+        assertEquals(ButtonSignal.Start(DOUBLE_PRESS, replacesPress = true),
+            slow.onDown(1_900, setOf(PRESS, DOUBLE_PRESS), keepsShortPress = false, sessionActive = true))
+    }
+
+    @Test
     fun doublePressAloneWaitsForTheSecondPress() {
         assertEquals(ButtonSignal.Consume, down(1_000, DOUBLE_PRESS))
         recognizer.onUp(0)

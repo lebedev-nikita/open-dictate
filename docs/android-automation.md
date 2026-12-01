@@ -45,7 +45,8 @@ holding the button above the keyboard opens. Choose a button and a gesture for e
 - **Hold** runs the action until you let go.
 - **Double press** starts the action; the next press finishes it. When the same
   button also has a press, the press starts at once and a second press soon
-  after replaces it.
+  after replaces it. **Double press interval** on the same screen sets how
+  soon, from 300 to 1500 ms (500 ms by default).
 
 Each gesture of a button runs one action, and several buttons can be bound. A
 button that Android reports as a key is bound by its first press under

@@ -401,6 +401,9 @@
     <string name="phone_buttons_intro">Выберите кнопку телефона и жест для каждого действия.</string>
     <string name="phone_buttons_intro_any">Выберите кнопку телефона и жест для каждого действия, включая кнопки, которые Android скрывает от приложений.</string>
     <string name="phone_buttons_hidden_title">Кнопки из системного журнала</string>
+    <string name="double_press_window_title">Интервал двойного нажатия</string>
+    <string name="double_press_window_hint">Наибольшая пауза между двумя нажатиями. Длинный интервал проще успеть, но быстрое второе нажатие, чтобы завершить действие, тоже станет двойным.</string>
+    <string name="double_press_window_value">%1$d мс</string>
     <string name="phone_button_hidden">[неизвестная кнопка]</string>
     <string name="phone_button_hidden_numbered">[неизвестная кнопка %1$d]</string>
     <string name="phone_button_name_label">Название</string>

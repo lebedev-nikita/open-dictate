@@ -33,7 +33,7 @@ sealed interface ButtonSignal {
  * down, and a press beside a hold starts when the button comes up. A press beside a double press
  * still starts at once, and a second press soon after replaces it.
  */
-class ButtonGestureRecognizer(private val doublePressWindowMs: Long = DOUBLE_PRESS_WINDOW_MS) {
+class ButtonGestureRecognizer(private val doublePressWindowMs: Long = DoublePressWindow.DEFAULT_MS) {
     private enum class State { IDLE, PASSING, WAITING_FOR_HOLD, HOLDING, CONSUMING }
 
     private var state = State.IDLE
@@ -121,6 +121,5 @@ class ButtonGestureRecognizer(private val doublePressWindowMs: Long = DOUBLE_PRE
 
     companion object {
         const val HOLD_THRESHOLD_MS = 400L
-        const val DOUBLE_PRESS_WINDOW_MS = 500L
     }
 }

@@ -40,6 +40,7 @@ import com.opendictate.app.model.ButtonAction
 import com.opendictate.app.model.ButtonBindings
 import com.opendictate.app.model.ButtonGesture
 import com.opendictate.app.model.ButtonGestureRecognizer
+import com.opendictate.app.model.DoublePressWindow
 import com.opendictate.app.model.ButtonSignal
 import com.opendictate.app.model.DictationCommand
 import com.opendictate.app.model.DictationCommandEffect
@@ -77,6 +78,8 @@ class OpenDictateAccessibilityService : AccessibilityService() {
     private var appFilter = AppFilter()
     private var appFilterObserver: Closeable? = null
     private var buttonBindingsObserver: Closeable? = null
+    private var doublePressWindowObserver: Closeable? = null
+    private var doublePressWindowMs = DoublePressWindow.DEFAULT_MS
     private var buttonBindings = ButtonBindings()
     private val buttonChannels = HashMap<PhoneButton, ButtonChannel>()
     /** A double press waits for the session its first press started to end before its own begins. */
@@ -145,6 +148,13 @@ class OpenDictateAccessibilityService : AccessibilityService() {
             buttonBindings = bindings
             resetButtons()
             updateServiceFlags()
+        }
+        doublePressWindowMs = settings.doublePressWindowMs
+        doublePressWindowObserver = settings.observeDoublePressWindow { windowMs ->
+            if (windowMs != doublePressWindowMs) {
+                doublePressWindowMs = windowMs
+                resetButtons()
+            }
         }
         fingerprintGestureController.registerFingerprintGestureCallback(fingerprintCallback, handler)
         running = this
@@ -298,7 +308,7 @@ class OpenDictateAccessibilityService : AccessibilityService() {
 
     /** One bound button: its gestures in progress and the action its hold runs. */
     private inner class ButtonChannel(val button: PhoneButton) {
-        val recognizer = ButtonGestureRecognizer()
+        val recognizer = ButtonGestureRecognizer(doublePressWindowMs)
         var heldAction: ButtonAction? = null
         /** Whether the menu was open when the last press started its action, which may close it. */
         var menuOpenAtPress = false
@@ -345,7 +355,7 @@ class OpenDictateAccessibilityService : AccessibilityService() {
                 if (!signal.replacesPress) {
                     // A press that a double press can still replace keeps quiet about a missing field meanwhile.
                     val hintDelay = if (signal.gesture == ButtonGesture.PRESS && ButtonGesture.DOUBLE_PRESS in availableGestures(channel.button)) {
-                        ButtonGestureRecognizer.DOUBLE_PRESS_WINDOW_MS
+                        doublePressWindowMs
                     } else {
                         0L
                     }
@@ -484,6 +494,7 @@ class OpenDictateAccessibilityService : AccessibilityService() {
         if (running === this) running = null
         appFilterObserver?.close()
         buttonBindingsObserver?.close()
+        doublePressWindowObserver?.close()
         buttonAppearanceObserver?.close()
         fingerprintGestureController.unregisterFingerprintGestureCallback(fingerprintCallback)
         SystemTriggers.fingerprintAvailable.value = null
