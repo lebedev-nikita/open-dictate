@@ -276,6 +276,12 @@ internal class ScenarioPhone : AutoCloseable {
         settle()
     }
 
+    /** Sets the double press interval on the phone buttons screen. */
+    fun setDoublePressWindow(windowMs: Long) {
+        settings.doublePressWindowMs = windowMs
+        settle()
+    }
+
     /** A key goes down; false when the app leaves the key to Android. */
     fun keyDown(keyCode: Int): Boolean = key(KeyEvent.ACTION_DOWN, keyCode)
 

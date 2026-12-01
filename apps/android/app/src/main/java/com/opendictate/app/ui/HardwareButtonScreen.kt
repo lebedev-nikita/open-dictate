@@ -38,6 +38,7 @@ import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.RecordVoiceOver
 import androidx.compose.material.icons.outlined.SmartButton
 import androidx.compose.material.icons.outlined.SmartToy
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -53,6 +54,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -71,14 +73,17 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.opendictate.app.R
 import com.opendictate.app.model.ButtonAction
 import com.opendictate.app.model.ButtonBindings
 import com.opendictate.app.model.ButtonGesture
+import com.opendictate.app.model.DoublePressWindow
 import com.opendictate.app.model.PhoneButton
 import com.opendictate.app.service.LogButton
 import com.opendictate.app.service.SystemTriggers
@@ -112,6 +117,7 @@ internal fun HardwareButtonScreen(
     onRenameLogButton: (PhoneButton.Log, String) -> Unit,
     onRemoveButton: (PhoneButton) -> Unit,
     onAgent: () -> Unit,
+    onDoublePressWindow: (Long) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var openAction by rememberSaveable { mutableStateOf<ButtonAction?>(null) }
@@ -141,6 +147,10 @@ internal fun HardwareButtonScreen(
                                 stringResource(binding.gesture.labelRes()))
                         }) { openAction = action }
                     }
+                }
+                if (bindings.bindings.any { it.gesture == ButtonGesture.DOUBLE_PRESS }) {
+                    Spacer(Modifier.height(16.dp))
+                    SettingsGroup { DoublePressWindowSetting(state.doublePressWindowMs, onDoublePressWindow) }
                 }
                 if (hiddenButtons.isNotEmpty()) {
                     SectionTitle(stringResource(R.string.phone_buttons_hidden_title))
@@ -187,6 +197,34 @@ internal fun HardwareButtonScreen(
             },
             onDismiss = { openAction = null },
         )
+    }
+}
+
+/** The longest pause between the presses of a double press, saved as the slider moves. */
+@Composable
+private fun DoublePressWindowSetting(windowMs: Long, onChange: (Long) -> Unit) {
+    val title = stringResource(R.string.double_press_window_title)
+    val value = stringResource(R.string.double_press_window_value, windowMs.toInt())
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.Timer, null, Modifier.size(24.dp), tint = SettingsMuted)
+            Spacer(Modifier.width(16.dp))
+            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+            Spacer(Modifier.width(12.dp))
+            Text(value, style = MaterialTheme.typography.bodyMedium, color = SettingsMuted)
+        }
+        Slider(
+            value = windowMs.toFloat(),
+            onValueChange = { onChange(DoublePressWindow.snap(it)) },
+            valueRange = DoublePressWindow.MIN_MS.toFloat()..DoublePressWindow.MAX_MS.toFloat(),
+            steps = DoublePressWindow.STEPS,
+            modifier = Modifier.fillMaxWidth().padding(start = SettingsRowTextStart - 16.dp).semantics {
+                contentDescription = title
+                stateDescription = value
+            },
+        )
+        Text(stringResource(R.string.double_press_window_hint), Modifier.padding(start = SettingsRowTextStart - 16.dp),
+            style = MaterialTheme.typography.bodySmall, color = SettingsMuted)
     }
 }
 
@@ -376,6 +414,7 @@ internal fun ActionBinding(
             logPermitted = state.logButtonPermitted,
             bindings = bindings,
             actionNames = actionNames,
+            doublePressWindowMs = state.doublePressWindowMs,
             onBound = choose,
         ) { bindOpen = false }
     }

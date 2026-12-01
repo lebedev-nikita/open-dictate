@@ -79,6 +79,13 @@ class SettingsCaptureTest {
                 HardwareButtonScreen(configured, onBack = {}, onBind = { _, _, _ -> }, onUnbind = {},
                     onRenameLogButton = { _, _ -> }, onRemoveButton = {}, onAgent = {})
             }
+            capture(language, "phone-buttons-double-press", 760) {
+                val doublePress = configured.copy(doublePressWindowMs = 800, buttonBindings = configured.buttonBindings
+                    .bind(ButtonAction.DICTATION, PhoneButton.AccessibilityShortcut, ButtonGesture.PRESS)
+                    .bind(ButtonAction.ALTERNATE_DICTATION, PhoneButton.AccessibilityShortcut, ButtonGesture.DOUBLE_PRESS))
+                HardwareButtonScreen(doublePress, onBack = {}, onBind = { _, _, _ -> }, onUnbind = {},
+                    onRenameLogButton = { _, _ -> }, onRemoveButton = {}, onAgent = {})
+            }
             // The sheet's content without its window, which the JVM cannot draw.
             val shortcut = configured.buttonBindings.bind(ButtonAction.AGENT_COMMAND, PhoneButton.AccessibilityShortcut, ButtonGesture.PRESS)
             capture(language, "binding-shortcut-off", 640) { Binding(configured) }

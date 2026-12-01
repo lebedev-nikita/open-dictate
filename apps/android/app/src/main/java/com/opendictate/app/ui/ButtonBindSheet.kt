@@ -96,6 +96,7 @@ internal fun ButtonBindSheet(
     logPermitted: Boolean,
     bindings: ButtonBindings,
     actionNames: Map<ButtonAction, String>,
+    doublePressWindowMs: Long,
     onBound: (PhoneButton) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -166,7 +167,7 @@ internal fun ButtonBindSheet(
     // Every gesture the button offers is told apart, so the user sees which one each press makes.
     LaunchedEffect(attempt, learnedButton) {
         val button = learnedButton ?: return@LaunchedEffect
-        val recognizer = ButtonGestureRecognizer()
+        val recognizer = ButtonGestureRecognizer(doublePressWindowMs)
         var holdTimeout: Job? = null
         fun show(signal: ButtonSignal) {
             if (signal !is ButtonSignal.Start) return

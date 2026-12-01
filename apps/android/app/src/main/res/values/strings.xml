@@ -405,6 +405,9 @@
     <string name="phone_buttons_intro">Choose a phone button and a gesture for each action.</string>
     <string name="phone_buttons_intro_any">Choose a phone button and a gesture for each action, including buttons Android hides from apps.</string>
     <string name="phone_buttons_hidden_title">Buttons from the system log</string>
+    <string name="double_press_window_title">Double press interval</string>
+    <string name="double_press_window_hint">The longest pause between the two presses. A longer one is easier to make, but a quick second press to finish an action counts as a double press.</string>
+    <string name="double_press_window_value">%1$d ms</string>
     <string name="phone_button_hidden">[unknown button]</string>
     <string name="phone_button_hidden_numbered">[unknown button %1$d]</string>
     <string name="phone_button_name_label">Name</string>

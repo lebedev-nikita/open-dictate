@@ -113,6 +113,34 @@ internal class DictationTriggerScenarioTest : PhoneScenario() {
         assertEquals("The replaced dictation sends nothing", 1, phone.openAi.uploads.size)
     }
 
+    @Test fun `a longer double press interval catches a slower second press`() {
+        phone.bind(ButtonAction.DICTATION, LOG_BUTTON, ButtonGesture.PRESS)
+        phone.bind(ButtonAction.ALTERNATE_DICTATION, LOG_BUTTON, ButtonGesture.DOUBLE_PRESS)
+        phone.openAi.postProcess = { "$it." }
+        phone.screen.focus(field)
+
+        phone.press(LOG_BUTTON)
+        phone.awaitListening()
+        phone.say("buy milk")
+        phone.advance(700)
+        phone.press(LOG_BUTTON)
+        awaitText(field, "Note: buy milk")
+        phone.awaitIdle()
+        assertEquals("With the default interval the slow second press finishes dictation", 1, phone.openAi.uploads.size)
+
+        phone.setDoublePressWindow(1_000)
+        phone.press(LOG_BUTTON)
+        phone.advance(700)
+        phone.press(LOG_BUTTON)
+        phone.await("the alternate dictation to record") { phone.state.postProcessingEnabled && phone.microphone.isRecording }
+        phone.say("eggs")
+        phone.advance(1_100)
+        phone.press(LOG_BUTTON)
+        phone.awaitIdle()
+        assertTrue("The alternate dictation writes its words: ${field.value}", field.value.endsWith("eggs."))
+        assertEquals("The replaced dictation sends nothing", 2, phone.openAi.uploads.size)
+    }
+
     @Test fun `a volume key dictates only while held and keeps its short press`() {
         val volumeDown = PhoneButton.Key(KeyEvent.KEYCODE_VOLUME_DOWN)
         phone.bind(ButtonAction.DICTATION, volumeDown, ButtonGesture.HOLD)

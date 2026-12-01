@@ -10,6 +10,7 @@ import com.opendictate.app.model.DictationButtonAppearance
 import com.opendictate.app.model.AppTheme
 import com.opendictate.app.model.ButtonBindings
 import com.opendictate.app.model.DictationLanguage
+import com.opendictate.app.model.DoublePressWindow
 import com.opendictate.app.model.LogButtonSignature
 import com.opendictate.app.model.McpServer
 import com.opendictate.app.model.ModelCatalog
@@ -92,6 +93,22 @@ class SettingsStore(context: Context) {
     fun observeButtonBindings(onChange: (ButtonBindings) -> Unit): Closeable {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key == null || key == KEY_BUTTON_BINDINGS) onChange(buttonBindings)
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        return Closeable { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+
+    /** The longest pause between the presses of a double press. Device-local, like [buttonBindings]. */
+    var doublePressWindowMs: Long
+        get() = DoublePressWindow.fromStored(prefs.getLong(KEY_DOUBLE_PRESS_WINDOW, DoublePressWindow.DEFAULT_MS))
+        set(value) {
+            require(DoublePressWindow.isValid(value))
+            prefs.edit { putLong(KEY_DOUBLE_PRESS_WINDOW, value) }
+        }
+
+    fun observeDoublePressWindow(onChange: (Long) -> Unit): Closeable {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key == KEY_DOUBLE_PRESS_WINDOW) onChange(doublePressWindowMs)
         }
         prefs.registerOnSharedPreferenceChangeListener(listener)
         return Closeable { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
@@ -411,6 +428,7 @@ class SettingsStore(context: Context) {
         private const val KEY_LOG_BUTTON_MESSAGE = "log_button_message"
         private const val KEY_LOG_BUTTON_RELEASE = "log_button_release"
         private const val KEY_BUTTON_BINDINGS = "button_bindings"
+        private const val KEY_DOUBLE_PRESS_WINDOW = "double_press_window_ms"
         private const val KEY_AGENT_MODEL = "agent_model"
         private const val KEY_MCP_SERVERS = "mcp_servers"
         private const val KEY_MCP_LONG_LISTS_ENABLED = "mcp_long_lists_enabled"

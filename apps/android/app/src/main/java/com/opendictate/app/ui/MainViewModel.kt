@@ -87,6 +87,7 @@ data class MainUiState(
     val selectionDictionaryActionEnabled: Boolean = true,
     val floatingButtonVisible: Boolean = true,
     val buttonBindings: ButtonBindings = ButtonBindings(),
+    val doublePressWindowMs: Long = com.opendictate.app.model.DoublePressWindow.DEFAULT_MS,
     /** READ_LOGS was granted through adb; until then the log button is not offered at all. */
     val logButtonPermitted: Boolean = false,
     /** The service that receives Android's accessibility shortcut is on. */
@@ -509,6 +510,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         mutableState.update { it.copy(buttonBindings = bindings) }
     }
 
+    fun setDoublePressWindow(windowMs: Long) {
+        if (windowMs == settings.doublePressWindowMs) return
+        settings.doublePressWindowMs = windowMs
+        mutableState.update { it.copy(doublePressWindowMs = windowMs) }
+    }
+
     fun unbindButton(action: ButtonAction) {
         val bindings = settings.buttonBindings.unbind(action)
         settings.buttonBindings = bindings
@@ -725,6 +732,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         selectionDictionaryActionEnabled = isSelectionDictionaryActionEnabled(),
         floatingButtonVisible = settings.floatingButtonVisible,
         buttonBindings = settings.buttonBindings,
+        doublePressWindowMs = settings.doublePressWindowMs,
         logButtonPermitted = LogButton.isPermitted(getApplication()),
         accessibilityShortcutEnabled = SystemTriggers.isShortcutServiceEnabled(getApplication()),
         isAssistant = SystemTriggers.isAssistant(getApplication()),
