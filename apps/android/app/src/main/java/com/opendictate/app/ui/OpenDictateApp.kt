@@ -99,6 +99,8 @@ fun OpenDictateApp(viewModel: MainViewModel = viewModel()) {
     var showOverlayMenu by rememberSaveable { mutableStateOf(false) }
     var showPostProcessing by rememberSaveable { mutableStateOf(false) }
     val settingsScrollState = rememberScrollState()
+    // Kept here so a setting opened from the search returns to its results.
+    var settingsQuery by rememberSaveable { mutableStateOf("") }
     val maximumDisplayRefreshRate = LocalView.current.display
         ?.supportedModes
         ?.maxOfOrNull { it.refreshRate }
@@ -271,10 +273,13 @@ fun OpenDictateApp(viewModel: MainViewModel = viewModel()) {
                     onAppFilter = { showAppFilter = true },
                     onHardwareButton = { showHardwareButton = true },
                     onOverlayButton = { showOverlayButton = true },
+                    onOverlayMenu = { showOverlayMenu = true },
                     onPostProcessing = { showPostProcessing = true },
                     onAgent = { showAgent = true },
                     viewModel = viewModel,
                     modifier = Modifier.padding(padding),
+                    searchQuery = settingsQuery,
+                    onSearchQueryChange = { settingsQuery = it },
                 )
             }
         }
@@ -297,14 +302,13 @@ fun OpenDictateApp(viewModel: MainViewModel = viewModel()) {
 }
 
 @Composable
-internal fun AppLanguageSwitcher() {
-    var expanded by remember { mutableStateOf(false) }
+internal fun AppLanguageSwitcher(expanded: Boolean, onExpandedChange: (Boolean) -> Unit) {
     val selected = AppLanguage.fromLanguageTags(
         AppCompatDelegate.getApplicationLocales().toLanguageTags(),
     )
     Box {
         TextButton(
-            onClick = { expanded = true },
+            onClick = { onExpandedChange(true) },
             shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.textButtonColors(
                 contentColor = SettingsMuted,
@@ -324,13 +328,13 @@ internal fun AppLanguageSwitcher() {
         }
         DropdownMenu(
             expanded = expanded,
-            onDismissRequest = { expanded = false },
+            onDismissRequest = { onExpandedChange(false) },
         ) {
             AppLanguage.entries.forEach { language ->
                 DropdownMenuItem(
                     text = { Text(language.title()) },
                     onClick = {
-                        expanded = false
+                        onExpandedChange(false)
                         AppCompatDelegate.setApplicationLocales(
                             LocaleListCompat.forLanguageTags(language.languageTag),
                         )

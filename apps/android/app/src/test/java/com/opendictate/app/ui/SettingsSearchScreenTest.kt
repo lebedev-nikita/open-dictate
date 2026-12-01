@@ -1,0 +1,142 @@
+package com.opendictate.app.ui
+
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.ScrollState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.lifecycle.ViewModelProvider
+import com.opendictate.app.R
+import com.opendictate.app.model.AppTheme
+import com.opendictate.app.model.ButtonAction
+import com.opendictate.app.model.ButtonBindings
+import com.opendictate.app.model.ButtonGesture
+import com.opendictate.app.model.PhoneButton
+import com.opendictate.app.model.TranscriptionModel
+import com.opendictate.app.scenario.FakeAndroidKeyStore
+import com.opendictate.app.service.DictationState
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** What the search above the settings finds and where a found setting takes the user. */
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "en-w412dp-h900dp-xhdpi")
+class SettingsSearchScreenTest {
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    private var query by mutableStateOf("")
+    private val scroll = ScrollState(0)
+    private val opened = mutableListOf<String>()
+
+    @Before fun installKeyStore() = FakeAndroidKeyStore.install()
+
+    private fun show(state: MainUiState = MainUiState(hasApiKey = true, microphoneGranted = true, accessibilityEnabled = true)) {
+        val model = ViewModelProvider(compose.activity)[MainViewModel::class.java]
+        compose.setContent {
+            OpenDictateTheme(AppTheme.LIGHT) {
+                SettingsScreen(state = state, dictation = DictationState(), scrollState = scroll, maximumDisplayRefreshRate = 0f,
+                    onHistory = { opened += "history" }, onApiKey = { opened += "key" }, onMicrophone = {}, onAccessibility = {},
+                    onAppFilter = { opened += "apps" }, onHardwareButton = { opened += "buttons" },
+                    onOverlayButton = { opened += "overlay" }, onOverlayMenu = { opened += "menu" }, onPostProcessing = { opened += "post-processing" },
+                    onAgent = { opened += "agent" }, viewModel = model, searchQuery = query, onSearchQueryChange = { query = it })
+            }
+        }
+    }
+
+    private fun text(id: Int) = compose.onNodeWithText(compose.activity.getString(id))
+    private fun type(words: String) = compose.onNode(hasSetTextAction() and
+        hasContentDescription(compose.activity.getString(R.string.settings_search_placeholder))).performTextInput(words)
+
+    @Test fun `a setting on another screen is found by its name and opens that screen`() {
+        show(MainUiState(hasApiKey = true, model = TranscriptionModel.ACCURATE))
+        type("punctuation")
+
+        text(R.string.postprocessing_punctuation).assertIsDisplayed()
+        compose.onNodeWithText("Dictation › Post-processing").assertIsDisplayed()
+        text(R.string.settings_dictation).assertDoesNotExist()
+
+        text(R.string.postprocessing_punctuation).performClick()
+        assertEquals(listOf("post-processing"), opened)
+        // The results stay for the user's return from that screen.
+        assertEquals("punctuation", query)
+    }
+
+    @Test fun `a setting is found by a word its row does not show`() {
+        show()
+        type("volume")
+
+        text(R.string.dictation_key_title).performClick()
+        assertEquals(listOf("buttons"), opened)
+    }
+
+    @Test fun `a setting on this screen closes the search and scrolls to it`() {
+        show()
+        type("plan")
+        compose.onNodeWithText("ChatGPT").performClick()
+        compose.waitForIdle()
+
+        assertEquals("", query)
+        assertTrue("the list scrolled to ChatGPT", scroll.value > 0)
+        text(R.string.settings_dictation).assertExists()
+    }
+
+    @Test fun `voice editing is found in the button menu and opens it`() {
+        show()
+        type("voice editing")
+
+        compose.onNodeWithText("Button above the keyboard › Button menu").assertIsDisplayed()
+        text(R.string.overlay_edit_text).performClick()
+        assertEquals(listOf("menu"), opened)
+    }
+
+    @Test fun `the double press interval is found once a double press is bound`() {
+        show(MainUiState(buttonBindings = ButtonBindings()
+            .bind(ButtonAction.DICTATION, PhoneButton.AccessibilityShortcut, ButtonGesture.DOUBLE_PRESS)))
+        type("interval")
+
+        text(R.string.double_press_window_title).performClick()
+        assertEquals(listOf("buttons"), opened)
+    }
+
+    @Test fun `the double press interval stays hidden without a double press`() {
+        show()
+        type("interval")
+
+        text(R.string.settings_search_empty).assertIsDisplayed()
+    }
+
+    @Test fun `a query that matches nothing says so`() {
+        show()
+        type("zzzz")
+
+        text(R.string.settings_search_empty).assertIsDisplayed()
+    }
+
+    @Test fun `post-processing is found only where the screen offers it`() {
+        show(MainUiState(hasApiKey = true, model = TranscriptionModel.LIVE))
+        type("punctuation")
+
+        text(R.string.settings_search_empty).assertIsDisplayed()
+    }
+
+    @Test fun `clearing the search brings the settings back`() {
+        show()
+        type("key")
+        compose.onNode(hasContentDescription(compose.activity.getString(R.string.settings_search_clear))).performClick()
+
+        assertEquals("", query)
+        text(R.string.settings_dictation).assertExists()
+    }
+}
