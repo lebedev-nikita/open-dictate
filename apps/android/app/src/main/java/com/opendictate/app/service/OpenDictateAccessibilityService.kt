@@ -114,7 +114,9 @@ class OpenDictateAccessibilityService : AccessibilityService() {
         scheduleOverlayUpdate()
     }
     private var cancelStartingSession = false
-    private val showNoFieldHint = Runnable { Toast.makeText(this, R.string.command_no_field, Toast.LENGTH_SHORT).show() }
+    /** What [showNoFieldHint] says: a button's action needs a focused field. */
+    private var noFieldHint = R.string.command_no_field
+    private val showNoFieldHint = Runnable { Toast.makeText(this, noFieldHint, Toast.LENGTH_SHORT).show() }
     /** The field of a session started by an activity command, which continues without a keyboard. */
     private var keyboardFreeTarget: AccessibilityNodeInfo? = null
     private val keyboardFreeFocus = FieldFocusGrace()
@@ -298,6 +300,8 @@ class OpenDictateAccessibilityService : AccessibilityService() {
     private inner class ButtonChannel(val button: PhoneButton) {
         val recognizer = ButtonGestureRecognizer()
         var heldAction: ButtonAction? = null
+        /** Whether the menu was open when the last press started its action, which may close it. */
+        var menuOpenAtPress = false
         val holdTimeout = Runnable { performButtonSignal(this, recognizer.onHoldTimeout()) }
     }
 
@@ -345,20 +349,25 @@ class OpenDictateAccessibilityService : AccessibilityService() {
                     } else {
                         0L
                     }
+                    if (signal.gesture == ButtonGesture.PRESS) channel.menuOpenAtPress = overlayMenuExpanded
                     startButtonAction(action, held, hintDelay, channel.button.isSystemTrigger)
                     return
                 }
                 handler.removeCallbacks(showNoFieldHint)
-                if (buttonBindings.actionFor(channel.button, ButtonGesture.PRESS) == ButtonAction.AGENT_COMMAND) {
-                    commandSession?.cancel()
-                } else if (!cancelFromCommand()) {
+                when (buttonBindings.actionFor(channel.button, ButtonGesture.PRESS)) {
+                    ButtonAction.AGENT_COMMAND -> commandSession?.cancel()
+                    ButtonAction.MENU -> setOverlayMenuExpanded(false)
                     // A start still on its way to the service is cancelled once its session appears.
-                    cancelStartingSession = commandStartPending
+                    else -> if (!cancelFromCommand()) cancelStartingSession = commandStartPending
                 }
                 // The command itself waits for the replaced session to end.
                 val systemTrigger = channel.button.isSystemTrigger
-                if (action == ButtonAction.AGENT_COMMAND) startButtonAction(action, held, 0, systemTrigger)
-                else startAfterSessionEnds { startButtonAction(action, held, 0, systemTrigger) }
+                when {
+                    action == ButtonAction.AGENT_COMMAND -> startButtonAction(action, held, 0, systemTrigger)
+                    // The menu toggles from how it was before the replaced press, which closed it.
+                    action == ButtonAction.MENU && channel.menuOpenAtPress -> setOverlayMenuExpanded(false)
+                    else -> startAfterSessionEnds { startButtonAction(action, held, 0, systemTrigger) }
+                }
             }
             ButtonSignal.Stop -> stopButtonSession()
             ButtonSignal.Release -> {
@@ -396,7 +405,24 @@ class OpenDictateAccessibilityService : AccessibilityService() {
                 postProcessingOverride = !settings.postProcessing.forMode(settings.model).enabled)
             ButtonAction.VOICE_EDIT -> startFromCommand(keyboardOptional = true, noFieldHintDelayMs = noFieldHintDelayMs, transformation = true)
             ButtonAction.AGENT_COMMAND -> commandSession?.start(held)
+            ButtonAction.MENU -> toggleMenuFromButton(noFieldHintDelayMs)
         }
+    }
+
+    /**
+     * Opens the menu of the button above the keyboard, as holding that button does, or closes it.
+     * The button shows with its menu even where the user hid it, and goes again when the menu closes.
+     */
+    private fun toggleMenuFromButton(noFieldHintDelayMs: Long) {
+        if (DictationStateBus.state.value.isActive) return
+        if (!overlayMenuExpanded && !hasReadyField()) return postNoFieldHint(R.string.menu_no_field, noFieldHintDelayMs)
+        setOverlayMenuExpanded(!overlayMenuExpanded)
+    }
+
+    private fun postNoFieldHint(message: Int, delayMs: Long) {
+        handler.removeCallbacks(showNoFieldHint)
+        noFieldHint = message
+        handler.postDelayed(showNoFieldHint, delayMs)
     }
 
     private fun startAfterSessionEnds(start: () -> Unit) {
@@ -490,7 +516,7 @@ class OpenDictateAccessibilityService : AccessibilityService() {
             keyboardFreeFocus.check(held, SystemClock.elapsedRealtime())
         }
         val hasTarget = hasEligibleTarget || keyboardFreeState == FieldFocus.Held
-        if (overlayVisibilitySession.shouldShow(hasTarget, settings.floatingButtonVisible, fieldSessionActive)) {
+        if (overlayVisibilitySession.shouldShow(hasTarget, settings.floatingButtonVisible, fieldSessionActive || overlayMenuExpanded)) {
             showSessionIndicator(ime, requireNotNull(focused))
         } else if (keyboardFreeState is FieldFocus.Waiting) {
             // Keep the indicator while the command's task switch briefly moves focus.
@@ -516,7 +542,8 @@ class OpenDictateAccessibilityService : AccessibilityService() {
 
     /** The button above the keyboard, or the banner when that button is off and only a session shows. */
     private fun showSessionIndicator(ime: AccessibilityWindowInfo?, focused: AccessibilityNodeInfo) {
-        if (settings.floatingButtonVisible) {
+        // A phone button can open the menu of a hidden button, which shows with it.
+        if (settings.floatingButtonVisible || overlayMenuExpanded) {
             hideFieldBanner()
             showOrMoveOverlay(ime, focused)
             return
@@ -818,7 +845,7 @@ class OpenDictateAccessibilityService : AccessibilityService() {
             else -> null
         }
         if (focused?.isTextInput() != true || !appFilter.allows(focused.packageName)) {
-            handler.postDelayed(showNoFieldHint, noFieldHintDelayMs)
+            postNoFieldHint(R.string.command_no_field, noFieldHintDelayMs)
             return
         }
         // Show the indicator before the microphone starts; Android requires a visible window.

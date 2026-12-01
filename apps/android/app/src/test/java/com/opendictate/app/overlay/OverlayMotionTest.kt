@@ -283,8 +283,8 @@ class OverlayMotionTest {
         val session = OverlayVisibilitySession()
 
         assertFalse(session.shouldShow(hasEligibleTarget = true, alwaysVisible = false))
-        assertTrue(session.shouldShow(hasEligibleTarget = true, alwaysVisible = false, fieldSessionActive = true))
-        assertFalse(session.shouldShow(hasEligibleTarget = false, alwaysVisible = false, fieldSessionActive = true))
+        assertTrue(session.shouldShow(hasEligibleTarget = true, alwaysVisible = false, needed = true))
+        assertFalse(session.shouldShow(hasEligibleTarget = false, alwaysVisible = false, needed = true))
     }
 
     @Test
@@ -293,7 +293,7 @@ class OverlayMotionTest {
         session.dismiss()
 
         assertFalse(session.shouldShow(hasEligibleTarget = true))
-        assertTrue(session.shouldShow(hasEligibleTarget = true, fieldSessionActive = true))
+        assertTrue(session.shouldShow(hasEligibleTarget = true, needed = true))
     }
 
     @Test

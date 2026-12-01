@@ -34,6 +34,7 @@ import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.RecordVoiceOver
 import androidx.compose.material.icons.outlined.SmartButton
 import androidx.compose.material.icons.outlined.SmartToy
@@ -94,6 +95,7 @@ private fun ButtonAction.icon(): ImageVector = when (this) {
     ButtonAction.ALTERNATE_DICTATION -> Icons.Outlined.RecordVoiceOver
     ButtonAction.VOICE_EDIT -> Icons.Outlined.EditNote
     ButtonAction.AGENT_COMMAND -> Icons.Outlined.SmartToy
+    ButtonAction.MENU -> Icons.Outlined.MoreHoriz
 }
 
 /**
@@ -318,12 +320,14 @@ internal fun ActionBinding(
                 }
             }
             val notes = buildList {
-                when (selected) {
-                    ButtonGesture.HOLD -> add(stringResource(R.string.button_gesture_hold_hint))
-                    ButtonGesture.PRESS, ButtonGesture.DOUBLE_PRESS -> add(stringResource(R.string.button_gesture_toggle_hint))
-                    ButtonGesture.SWIPE_DOWN, ButtonGesture.SWIPE_UP, ButtonGesture.SWIPE_LEFT, ButtonGesture.SWIPE_RIGHT ->
-                        add(stringResource(R.string.button_gesture_swipe_hint))
-                    null -> if (taken.keys.containsAll(button.gestures)) add(stringResource(R.string.button_gesture_all_taken))
+                when {
+                    // The menu stays open until it is used, so no gesture finishes it.
+                    selected != null && action == ButtonAction.MENU -> add(stringResource(R.string.button_gesture_menu_hint))
+                    selected == ButtonGesture.HOLD -> add(stringResource(R.string.button_gesture_hold_hint))
+                    selected == ButtonGesture.PRESS || selected == ButtonGesture.DOUBLE_PRESS ->
+                        add(stringResource(R.string.button_gesture_toggle_hint))
+                    selected in ButtonGesture.SWIPES -> add(stringResource(R.string.button_gesture_swipe_hint))
+                    selected == null && taken.keys.containsAll(button.gestures) -> add(stringResource(R.string.button_gesture_all_taken))
                 }
                 taken.forEach { (gesture, other) ->
                     add(stringResource(R.string.button_gesture_taken, stringResource(gesture.labelRes()), actionNames.getValue(other)))

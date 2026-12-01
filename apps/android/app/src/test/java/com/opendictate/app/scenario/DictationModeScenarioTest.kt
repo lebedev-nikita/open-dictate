@@ -2,11 +2,16 @@ package com.opendictate.app.scenario
 
 import com.opendictate.app.R
 import com.opendictate.app.data.SecureApiKeyStore
+import com.opendictate.app.model.ButtonAction
+import com.opendictate.app.model.ButtonGesture
 import com.opendictate.app.model.DictationLanguage
 import com.opendictate.app.model.PostProcessingSettings
 import com.opendictate.app.model.TranscriptionModel
+import com.opendictate.app.scenario.ScenarioPhone.Companion.LOG_BUTTON
+import com.opendictate.app.scenario.ScenarioPhone.Companion.SIDE_KEY
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -244,5 +249,59 @@ internal class DictationModeScenarioTest : PhoneScenario() {
 
         awaitText(other, "buy milk")
         assertEquals("Pasting transcribes nothing", 1, phone.openAi.requestCount)
+    }
+
+    // A phone button opens the same menu
+
+    private val menuOpen get() = phone.text(R.string.overlay_paste_last_description) in phone.menu
+
+    @Test fun `a double press of the Plus Key opens the menu instead of dictating and the next one closes it`() {
+        phone.bind(ButtonAction.DICTATION, LOG_BUTTON, ButtonGesture.PRESS)
+        phone.bind(ButtonAction.MENU, LOG_BUTTON, ButtonGesture.DOUBLE_PRESS)
+        phone.screen.focus(field)
+        phone.awaitButton(R.string.overlay_start_dictation_with_actions)
+
+        phone.press(LOG_BUTTON)
+        phone.advance(100)
+        phone.press(LOG_BUTTON)
+        phone.await("the menu to open") { menuOpen }
+        phone.awaitIdle()
+        assertEquals("Note: ", field.value)
+        assertEquals("The replaced press sends nothing", 0, phone.openAi.requestCount)
+
+        phone.press(LOG_BUTTON)
+        phone.advance(100)
+        phone.press(LOG_BUTTON)
+        phone.await("the menu to close") { phone.menu.isEmpty() }
+        phone.awaitIdle()
+        phone.awaitButton(R.string.overlay_start_dictation_with_actions)
+        phone.advance(600)
+        assertTrue("The menu stays closed", phone.menu.isEmpty())
+        assertEquals(0, phone.openAi.requestCount)
+    }
+
+    @Test fun `a press opens the menu with its button even where the button is turned off`() {
+        phone.settings.floatingButtonVisible = false
+        phone.bind(ButtonAction.MENU, SIDE_KEY, ButtonGesture.PRESS)
+        val selected = FakeField(text = "ask Koog today", cursor = 4, selectionEnd = 8)
+        phone.screen.focus(selected)
+        phone.advance(200)
+        assertNull(phone.buttonLabel)
+
+        phone.press(SIDE_KEY)
+        phone.await("the menu to open") { menuOpen }
+        phone.tapMenu(R.string.dictionary_add_action)
+
+        assertTrue("Koog" in phone.settings.prompt.lines())
+        phone.await("the button to leave with its menu") { phone.buttonLabel == null && phone.menu.isEmpty() }
+    }
+
+    @Test fun `a button bound to the menu asks for a field when none is focused`() {
+        phone.bind(ButtonAction.MENU, LOG_BUTTON, ButtonGesture.PRESS)
+
+        phone.press(LOG_BUTTON)
+
+        assertEquals(phone.text(R.string.menu_no_field), phone.toast)
+        assertTrue(phone.menu.isEmpty())
     }
 }

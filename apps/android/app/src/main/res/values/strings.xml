@@ -391,6 +391,7 @@
     <string name="floating_button_shown_left">Shown on the left</string>
     <string name="floating_button_shown_right">Shown on the right</string>
     <string name="command_no_field">Focus a text field to dictate</string>
+    <string name="menu_no_field">Focus a text field to open the menu</string>
     <string name="command_microphone_unavailable">Android did not allow the microphone to start</string>
     <string name="dictation_key_title">Phone buttons and gestures</string>
     <string name="dictation_key_none">No button</string>
@@ -428,6 +429,7 @@
     <string name="button_action_dictation_processed">Dictation with post-processing</string>
     <string name="button_action_voice_edit">Voice editing</string>
     <string name="button_action_agent_command">AI agent command</string>
+    <string name="button_action_menu">Menu of actions</string>
     <string name="agent_title">AI agent</string>
     <string name="agent_commands_title">Spoken commands</string>
     <string name="agent_commands_empty">Carries out commands through your MCP servers</string>
@@ -460,6 +462,7 @@
     <string name="button_gesture_swipe_left">Swipe left</string>
     <string name="button_gesture_swipe_right">Swipe right</string>
     <string name="button_gesture_swipe_hint">The next bound swipe finishes it.</string>
+    <string name="button_gesture_menu_hint">Opens the menu of the button above the keyboard; the same gesture closes it.</string>
     <string name="fingerprint_gestures_system">While a swipe is assigned, Android skips its own sensor gestures, such as opening notifications.</string>
     <string name="fingerprint_gestures_unavailable">This phone’s sensor does not report swipes.</string>
     <string name="agent_command_locked">Unlock the phone to give the agent a command</string>

@@ -19,6 +19,7 @@ import androidx.lifecycle.ViewModelProvider
 import com.opendictate.app.R
 import com.opendictate.app.model.AppTheme
 import com.opendictate.app.model.ButtonAction
+import com.opendictate.app.model.LogButtonSignature
 import com.opendictate.app.model.ButtonBindings
 import com.opendictate.app.model.ButtonGesture
 import com.opendictate.app.model.DictationKeys
@@ -74,7 +75,7 @@ class SettingsCaptureTest {
             capture(language, "post-processing", 460) {
                 PostProcessingScreen(configured.postProcessing, emptySet(), onChange = {}, onBack = {})
             }
-            capture(language, "phone-buttons", 520) {
+            capture(language, "phone-buttons", 600) {
                 HardwareButtonScreen(configured, onBack = {}, onBind = { _, _, _ -> }, onUnbind = {},
                     onRenameLogButton = { _, _ -> }, onRemoveButton = {}, onAgent = {})
             }
@@ -89,12 +90,21 @@ class SettingsCaptureTest {
             capture(language, "binding-fingerprint", 700) {
                 Binding(configured.copy(fingerprintSwipes = true, accessibilityShortcutEnabled = true))
             }
+            val plusKey = PhoneButton.Log(LogButtonSignature("PlusKey", "pressed", releaseLogged = true))
+            val menu = configured.copy(logButtonPermitted = true, buttonBindings = configured.buttonBindings
+                .bind(ButtonAction.DICTATION, plusKey, ButtonGesture.PRESS)
+                .bind(ButtonAction.MENU, plusKey, ButtonGesture.DOUBLE_PRESS))
+            capture(language, "phone-buttons-menu", 680) {
+                HardwareButtonScreen(menu, onBack = {}, onBind = { _, _, _ -> }, onUnbind = {},
+                    onRenameLogButton = { _, _ -> }, onRemoveButton = {}, onAgent = {})
+            }
+            capture(language, "binding-menu", 760) { Binding(menu, ButtonAction.MENU) }
             capture(language, "shortcut-setup", 520) { Sheet { AccessibilityShortcutSetup(onDismiss = {}) } }
         }
     }
 
-    @Composable private fun Binding(state: MainUiState) = Sheet {
-        ActionBinding(ButtonAction.AGENT_COMMAND, stringResource(R.string.button_action_agent_command), state,
+    @Composable private fun Binding(state: MainUiState, action: ButtonAction = ButtonAction.AGENT_COMMAND) = Sheet {
+        ActionBinding(action, stringResource(action.labelRes(postProcessingEnabled = false)), state,
             commandsAvailable = true, onBind = { _, _ -> }, onUnbind = {}, onAgent = {}, onDismiss = {})
     }
 

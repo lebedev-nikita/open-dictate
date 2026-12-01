@@ -387,6 +387,7 @@
     <string name="floating_button_shown_left">Показана слева</string>
     <string name="floating_button_shown_right">Показана справа</string>
     <string name="command_no_field">Откройте поле ввода, чтобы диктовать</string>
+    <string name="menu_no_field">Откройте поле ввода, чтобы открыть меню</string>
     <string name="command_microphone_unavailable">Android не разрешил включить микрофон</string>
     <string name="dictation_key_title">Кнопки и жесты телефона</string>
     <string name="dictation_key_none">Кнопка не назначена</string>
@@ -424,6 +425,7 @@
     <string name="button_action_dictation_processed">Диктовка с постобработкой</string>
     <string name="button_action_voice_edit">Редактирование голосом</string>
     <string name="button_action_agent_command">Команда ИИ-агенту</string>
+    <string name="button_action_menu">Меню действий</string>
     <string name="agent_title">ИИ-агент</string>
     <string name="agent_commands_title">Голосовые команды</string>
     <string name="agent_commands_empty">Выполняет команды через ваши MCP-серверы</string>
@@ -456,6 +458,7 @@
     <string name="button_gesture_swipe_left">Свайп влево</string>
     <string name="button_gesture_swipe_right">Свайп вправо</string>
     <string name="button_gesture_swipe_hint">Следующий назначенный свайп завершает действие.</string>
+    <string name="button_gesture_menu_hint">Открывает меню кнопки над клавиатурой; тот же жест закрывает его.</string>
     <string name="fingerprint_gestures_system">Пока свайп назначен, Android не выполняет свои жесты по сканеру, например открытие уведомлений.</string>
     <string name="fingerprint_gestures_unavailable">Сканер этого телефона не сообщает о свайпах.</string>
     <string name="agent_command_locked">Разблокируйте телефон, чтобы дать команду агенту</string>
