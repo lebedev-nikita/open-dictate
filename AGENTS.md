@@ -271,7 +271,10 @@ OpenAI model access.
 For UI changes, render the affected screens and states offscreen in both Russian
 and English: set `OPENDICTATE_VIEW_CAPTURES` to an output directory and run the
 capture tests (such as `SettingsCaptureTests` and `MeetingCaptureViewsTests`),
-adding any state they lack. `TestWindowHiding` keeps test windows transparent.
+adding any state they lack. Give each branch its own directory, named after the
+branch: parallel sessions overwrite a shared one, such as `/tmp/od-captures`,
+and screenshots linked in a report then vanish. `TestWindowHiding` keeps test
+windows transparent.
 Review the screenshots and compare them with the rest of the application's design.
 For Android, `SettingsCaptureTest` draws the settings screens on the JVM the same
 way: run it with `OPENDICTATE_VIEW_CAPTURES` set, adding any screen or state it

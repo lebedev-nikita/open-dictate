@@ -85,6 +85,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalDensity
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.withFrameNanos
+import kotlinx.coroutines.delay
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -113,6 +121,8 @@ import com.opendictate.app.model.offered
 import com.opendictate.app.model.DictationButtonPosition
 import com.opendictate.app.model.DictationChoice
 import com.opendictate.app.model.OnDeviceStatus
+import com.opendictate.app.model.SettingsPlace
+import com.opendictate.app.model.SettingsSearch
 import com.opendictate.app.model.TranscriptionModel
 import com.opendictate.app.network.TextRoute
 import com.opendictate.app.service.DictationPhase
@@ -132,10 +142,13 @@ internal fun SettingsScreen(
     onAppFilter: () -> Unit,
     onHardwareButton: () -> Unit,
     onOverlayButton: () -> Unit,
+    onOverlayMenu: () -> Unit = {},
     onPostProcessing: () -> Unit,
     onAgent: () -> Unit,
     viewModel: MainViewModel,
     modifier: Modifier = Modifier,
+    searchQuery: String = "",
+    onSearchQueryChange: (String) -> Unit = {},
 ) {
     var setupToggled by rememberSaveable { mutableStateOf<Boolean?>(null) }
     var replacementsOpen by rememberSaveable { mutableStateOf(false) }
@@ -143,6 +156,13 @@ internal fun SettingsScreen(
     var languagesOpen by rememberSaveable { mutableStateOf(false) }
     var timeoutOpen by rememberSaveable { mutableStateOf(false) }
     var textApiOpen by rememberSaveable { mutableStateOf(false) }
+    var themeMenuOpen by remember { mutableStateOf(false) }
+    var languageMenuOpen by remember { mutableStateOf(false) }
+    // A setting found on this screen is scrolled to and lit for a moment once the search closes.
+    var revealed by remember { mutableStateOf<SettingsPlace?>(null) }
+    val targets = remember { mutableMapOf<SettingsPlace, LayoutCoordinates>() }
+    var listCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val searching = searchQuery.isNotBlank()
     val replacements by viewModel.replacements.state.collectAsStateWithLifecycle()
     val syncState by viewModel.driveSync.state.collectAsStateWithLifecycle()
     val chatGPT by viewModel.chatGPT.state.collectAsStateWithLifecycle()
@@ -152,6 +172,8 @@ internal fun SettingsScreen(
     val ready = keyReady && state.microphoneGranted && state.accessibilityEnabled
     val missingSteps = listOf(keyReady, state.microphoneGranted, state.accessibilityEnabled).count { !it }
     val colors = MaterialTheme.colorScheme
+    val highlight = colors.primary.copy(alpha = 0.12f)
+    val density = LocalDensity.current
     val setupExpanded = setupToggled ?: !ready
     // The key shows the same status in the setup steps and beside the other ways to reach a text model.
     val keyStatus = when {
@@ -159,6 +181,48 @@ internal fun SettingsScreen(
         keyReady -> R.string.api_key_optional_on_device
         onDeviceOffered -> R.string.api_key_needed_or_on_device
         else -> R.string.api_key_needed
+    }
+    fun open(place: SettingsPlace) { when (place) {
+        SettingsPlace.MICROPHONE -> onMicrophone()
+        SettingsPlace.ACCESSIBILITY -> onAccessibility()
+        SettingsPlace.API_KEY -> onApiKey()
+        SettingsPlace.LANGUAGES -> languagesOpen = true
+        SettingsPlace.DICTIONARY -> { viewModel.sortPrompt(); dictionaryOpen = true }
+        SettingsPlace.REPLACEMENTS -> replacementsOpen = true
+        SettingsPlace.POST_PROCESSING -> onPostProcessing()
+        SettingsPlace.AGENT -> onAgent()
+        SettingsPlace.OVERLAY_BUTTON -> onOverlayButton()
+        SettingsPlace.OVERLAY_MENU -> onOverlayMenu()
+        SettingsPlace.PHONE_BUTTONS -> onHardwareButton()
+        SettingsPlace.APP_FILTER -> onAppFilter()
+        SettingsPlace.TEXT_API -> textApiOpen = true
+        SettingsPlace.TRANSCRIPTION_TIMEOUT -> timeoutOpen = true
+        SettingsPlace.HISTORY -> onHistory()
+        SettingsPlace.ERROR_HISTORY -> onErrorHistory()
+        SettingsPlace.THEME -> themeMenuOpen = true
+        SettingsPlace.APP_LANGUAGE -> languageMenuOpen = true
+        SettingsPlace.DICTATION_MODEL, SettingsPlace.EXTERNAL_DICTATION, SettingsPlace.TEXT_MODEL,
+        SettingsPlace.CHATGPT, SettingsPlace.DRIVE_SYNC, SettingsPlace.REFRESH_MODELS, SettingsPlace.TEST_FIELD -> {
+            onSearchQueryChange("")
+            revealed = place
+        }
+    } }
+    fun Modifier.target(place: SettingsPlace) = onPlaced { targets[place] = it }
+        .drawWithContent {
+            drawContent()
+            if (revealed == place) drawRect(highlight)
+        }
+    BackHandler(enabled = searching) { onSearchQueryChange("") }
+    LaunchedEffect(revealed) {
+        val place = revealed ?: return@LaunchedEffect
+        withFrameNanos {}
+        val list = listCoordinates
+        val row = targets[place]
+        if (list != null && row != null && list.isAttached && row.isAttached) {
+            scrollState.animateScrollTo((list.localPositionOf(row, Offset.Zero).y - with(density) { RevealMargin.toPx() }).toInt().coerceAtLeast(0))
+        }
+        delay(1500)
+        revealed = null
     }
 
     Box(modifier.fillMaxSize().statusBarsPadding(), contentAlignment = Alignment.TopCenter) {
@@ -179,198 +243,215 @@ internal fun SettingsScreen(
                 ), contentAlignment = Alignment.Center) {
                     Icon(Icons.Outlined.Article, stringResource(R.string.history_open), tint = SettingsMuted)
                 }
-                AppThemeSwitcher(state.theme, viewModel::selectTheme)
-                AppLanguageSwitcher()
+                AppThemeSwitcher(state.theme, viewModel::selectTheme, themeMenuOpen) { themeMenuOpen = it }
+                AppLanguageSwitcher(languageMenuOpen) { languageMenuOpen = it }
             }
             SettingsSyncRefresh(syncState, viewModel.driveSync::requestSync,
                 Modifier.weight(1f).fillMaxWidth().navigationBarsPadding().imePadding()) {
                 Column(
                     Modifier.fillMaxSize().verticalScroll(scrollState)
                         .preferredFrameRate(if (scrollState.isScrollInProgress) maximumDisplayRefreshRate else 0f)
-                        .padding(horizontal = 16.dp),
+                        .padding(horizontal = 16.dp)
+                        .onPlaced { listCoordinates = it },
                 ) {
                     Spacer(Modifier.height(8.dp))
-                    SettingsGroup {
-                        Surface(onClick = { setupToggled = !setupExpanded }, color = SettingsSurface) {
-                            Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 16.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically) {
-                                Icon(if (ready) Icons.Outlined.CheckCircle else Icons.Outlined.Tune, null, Modifier.size(24.dp), tint = colors.primary)
-                                Spacer(Modifier.width(16.dp))
-                                Column(Modifier.weight(1f)) {
-                                    val status = when (dictation.phase) {
-                                        DictationPhase.CONNECTING -> R.string.settings_connecting
-                                        DictationPhase.LISTENING -> R.string.settings_listening
-                                        DictationPhase.PROCESSING -> R.string.settings_processing
-                                        else -> if (ready) R.string.settings_ready else R.string.settings_setup
+                    SettingsSearchField(searchQuery, onSearchQueryChange)
+                    if (searching) {
+                        SettingsSearchResults(SettingsSearch.find(settingsEntries(state), searchQuery), ::open)
+                    } else {
+                        Spacer(Modifier.height(16.dp))
+                        SettingsGroup {
+                            Surface(onClick = { setupToggled = !setupExpanded }, color = SettingsSurface) {
+                                Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 16.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(if (ready) Icons.Outlined.CheckCircle else Icons.Outlined.Tune, null, Modifier.size(24.dp), tint = colors.primary)
+                                    Spacer(Modifier.width(16.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        val status = when (dictation.phase) {
+                                            DictationPhase.CONNECTING -> R.string.settings_connecting
+                                            DictationPhase.LISTENING -> R.string.settings_listening
+                                            DictationPhase.PROCESSING -> R.string.settings_processing
+                                            else -> if (ready) R.string.settings_ready else R.string.settings_setup
+                                        }
+                                        Text(stringResource(status), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            when (dictation.phase) {
+                                                DictationPhase.CONNECTING, DictationPhase.LISTENING -> stringResource(R.string.settings_active_hint)
+                                                DictationPhase.PROCESSING -> stringResource(R.string.settings_processing_hint)
+                                                else -> if (ready) stringResource(R.string.settings_ready_hint)
+                                                    else stringResource(R.string.settings_setup_steps, missingSteps)
+                                            },
+                                            style = MaterialTheme.typography.bodyMedium, color = SettingsMuted,
+                                        )
                                     }
-                                    Text(stringResource(status), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                    Text(
-                                        when (dictation.phase) {
-                                            DictationPhase.CONNECTING, DictationPhase.LISTENING -> stringResource(R.string.settings_active_hint)
-                                            DictationPhase.PROCESSING -> stringResource(R.string.settings_processing_hint)
-                                            else -> if (ready) stringResource(R.string.settings_ready_hint)
-                                                else stringResource(R.string.settings_setup_steps, missingSteps)
-                                        },
-                                        style = MaterialTheme.typography.bodyMedium, color = SettingsMuted,
-                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Icon(if (setupExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null, tint = SettingsMuted)
                                 }
-                                Spacer(Modifier.width(8.dp))
-                                Icon(if (setupExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null, tint = SettingsMuted)
+                            }
+                            AnimatedVisibility(setupExpanded) {
+                                Column {
+                                    SettingsDivider()
+                                    SetupStepRow(Icons.Outlined.Key, state.hasApiKey, stringResource(R.string.api_key_title),
+                                        stringResource(keyStatus), onApiKey)
+                                    SettingsDivider()
+                                    SetupStepRow(Icons.Outlined.MicNone, state.microphoneGranted, stringResource(R.string.microphone_title),
+                                        stringResource(if (state.microphoneGranted) R.string.microphone_granted else R.string.microphone_usage), onMicrophone)
+                                    SettingsDivider()
+                                    SetupStepRow(Icons.Outlined.SettingsAccessibility, state.accessibilityEnabled, stringResource(R.string.keyboard_button_title),
+                                        stringResource(if (state.accessibilityEnabled) R.string.accessibility_enabled else R.string.accessibility_enable_hint), onAccessibility)
+                                }
                             }
                         }
-                        AnimatedVisibility(setupExpanded) {
-                            Column {
-                                SettingsDivider()
-                                SetupStepRow(Icons.Outlined.Key, state.hasApiKey, stringResource(R.string.api_key_title),
-                                    stringResource(keyStatus), onApiKey)
-                                SettingsDivider()
-                                SetupStepRow(Icons.Outlined.MicNone, state.microphoneGranted, stringResource(R.string.microphone_title),
-                                    stringResource(if (state.microphoneGranted) R.string.microphone_granted else R.string.microphone_usage), onMicrophone)
-                                SettingsDivider()
-                                SetupStepRow(Icons.Outlined.SettingsAccessibility, state.accessibilityEnabled, stringResource(R.string.keyboard_button_title),
-                                    stringResource(if (state.accessibilityEnabled) R.string.accessibility_enabled else R.string.accessibility_enable_hint), onAccessibility)
-                            }
-                        }
-                    }
 
-                    SectionTitle(stringResource(R.string.settings_dictation))
-                    SettingsGroup {
-                        val dictationChoice = DictationChoice.selected(state.model, state.liveModelId, state.accurateModelId)
-                        val onDeviceTitle = stringResource(R.string.dictation_model_on_device)
-                        val choiceDescriptions = mapOf(
-                            TranscriptionModel.ACCURATE to stringResource(R.string.model_accurate_description),
-                            TranscriptionModel.LIVE to stringResource(R.string.model_live_description),
-                            TranscriptionModel.ON_DEVICE to stringResource(R.string.model_on_device_description),
-                        )
-                        // The section names the setting, so the row leads with the chosen model and what it does.
-                        OptionPicker(Icons.Outlined.GraphicEq, dictationChoice.title ?: onDeviceTitle, dictationChoice,
-                            DictationChoice.options(state.modelCatalog, onDeviceOffered, dictationChoice), viewModel::selectDictation,
-                            title = { it.title ?: onDeviceTitle }, description = { choiceDescriptions[it.mode] },
-                            summary = choiceDescriptions[dictationChoice.mode].orEmpty())
-                        onDeviceProblem(state.model, state.onDeviceSpeech)?.let { problem ->
-                            Text(stringResource(problem), Modifier.padding(start = SettingsRowTextStart, end = 16.dp, bottom = 16.dp),
-                                style = MaterialTheme.typography.bodySmall, color = SettingsMuted)
-                        }
-                        SettingsDivider()
-                        ActionRow(Icons.Outlined.Language, stringResource(R.string.dictation_languages_title),
-                            state.languages.summary(), { languagesOpen = true })
-                        SettingsDivider()
-                        ActionRow(Icons.AutoMirrored.Outlined.MenuBook, stringResource(R.string.settings_dictionary),
-                            if (state.prompt.isBlank()) stringResource(R.string.settings_dictionary_empty)
-                            else stringResource(R.string.settings_dictionary_count, state.prompt.lineSequence().count { it.isNotBlank() }),
-                            { viewModel.sortPrompt(); dictionaryOpen = true })
-                        SettingsDivider()
-                        ActionRow(Icons.Outlined.FindReplace, stringResource(R.string.replacements_title),
-                            stringResource(R.string.replacements_summary, replacements.document.rules.size), { replacementsOpen = true })
-                        if (state.model == TranscriptionModel.ACCURATE) {
+                        SectionTitle(stringResource(R.string.settings_dictation))
+                        SettingsGroup {
+                            val dictationChoice = DictationChoice.selected(state.model, state.liveModelId, state.accurateModelId)
+                            val onDeviceTitle = stringResource(R.string.dictation_model_on_device)
+                            val choiceDescriptions = mapOf(
+                                TranscriptionModel.ACCURATE to stringResource(R.string.model_accurate_description),
+                                TranscriptionModel.LIVE to stringResource(R.string.model_live_description),
+                                TranscriptionModel.ON_DEVICE to stringResource(R.string.model_on_device_description),
+                            )
+                            // The section names the setting, so the row leads with the chosen model and what it does.
+                            Box(Modifier.target(SettingsPlace.DICTATION_MODEL)) {
+                                OptionPicker(Icons.Outlined.GraphicEq, dictationChoice.title ?: onDeviceTitle, dictationChoice,
+                                    DictationChoice.options(state.modelCatalog, onDeviceOffered, dictationChoice), viewModel::selectDictation,
+                                    title = { it.title ?: onDeviceTitle }, description = { choiceDescriptions[it.mode] },
+                                    summary = choiceDescriptions[dictationChoice.mode].orEmpty())
+                            }
+                            onDeviceProblem(state.model, state.onDeviceSpeech)?.let { problem ->
+                                Text(stringResource(problem), Modifier.padding(start = SettingsRowTextStart, end = 16.dp, bottom = 16.dp),
+                                    style = MaterialTheme.typography.bodySmall, color = SettingsMuted)
+                            }
                             SettingsDivider()
-                            ActionRow(Icons.Outlined.Spellcheck, stringResource(R.string.postprocessing_title),
-                                stringResource(if (state.postProcessing.enabled) R.string.postprocessing_summary_on
-                                    else R.string.postprocessing_summary_off), onPostProcessing)
+                            ActionRow(Icons.Outlined.Language, stringResource(R.string.dictation_languages_title),
+                                state.languages.summary(), { languagesOpen = true })
+                            SettingsDivider()
+                            ActionRow(Icons.AutoMirrored.Outlined.MenuBook, stringResource(R.string.settings_dictionary),
+                                if (state.prompt.isBlank()) stringResource(R.string.settings_dictionary_empty)
+                                else stringResource(R.string.settings_dictionary_count, state.prompt.lineSequence().count { it.isNotBlank() }),
+                                { viewModel.sortPrompt(); dictionaryOpen = true })
+                            SettingsDivider()
+                            ActionRow(Icons.Outlined.FindReplace, stringResource(R.string.replacements_title),
+                                stringResource(R.string.replacements_summary, replacements.document.rules.size), { replacementsOpen = true })
+                            if (state.model == TranscriptionModel.ACCURATE) {
+                                SettingsDivider()
+                                ActionRow(Icons.Outlined.Spellcheck, stringResource(R.string.postprocessing_title),
+                                    stringResource(if (state.postProcessing.enabled) R.string.postprocessing_summary_on
+                                        else R.string.postprocessing_summary_off), onPostProcessing)
+                            }
                         }
-                    }
 
-                    // The agent's servers, model and triggers live on its own screen; this row is the way there.
-                    SectionTitle(stringResource(R.string.agent_title))
-                    SettingsGroup {
-                        ActionRow(Icons.Outlined.SmartToy, stringResource(R.string.agent_commands_title), agentSummary(state), onAgent)
-                    }
+                        // The agent's servers, model and triggers live on its own screen; this row is the way there.
+                        SectionTitle(stringResource(R.string.agent_title))
+                        SettingsGroup {
+                            ActionRow(Icons.Outlined.SmartToy, stringResource(R.string.agent_commands_title), agentSummary(state), onAgent)
+                        }
 
-                    SectionTitle(stringResource(R.string.settings_start))
-                    SettingsGroup {
-                        ActionRow(Icons.Outlined.Keyboard, stringResource(R.string.floating_button_title),
-                            stringResource(when {
-                                !state.floatingButtonVisible -> R.string.floating_button_hidden
-                                state.dictationButtonAppearance.position == DictationButtonPosition.LEFT -> R.string.floating_button_shown_left
-                                else -> R.string.floating_button_shown_right
-                            }), onOverlayButton)
-                        SettingsDivider()
-                        ActionRow(Icons.Outlined.SmartButton, stringResource(R.string.dictation_key_title),
-                            hardwareButtonSummary(LocalContext.current.resources, state.buttonBindings), onHardwareButton)
-                        SettingsDivider()
-                        ActionRow(Icons.Outlined.VisibilityOff, stringResource(R.string.app_filter_title),
-                            stringResource(
-                                if (state.appFilter.mode == AppFilterMode.ONLY_SELECTED) R.string.app_filter_allowed_summary
-                                else R.string.app_filter_excluded_summary,
-                                state.appFilter.selectedPackages.size,
-                            ), onAppFilter)
-                        SettingsDivider()
-                        ExternalDictationSettings(state.externalDictationEnabled, state.externalDictationApps,
-                            viewModel::setExternalDictationEnabled, viewModel::revokeExternalDictation)
-                    }
+                        SectionTitle(stringResource(R.string.settings_start))
+                        SettingsGroup {
+                            ActionRow(Icons.Outlined.Keyboard, stringResource(R.string.floating_button_title),
+                                stringResource(when {
+                                    !state.floatingButtonVisible -> R.string.floating_button_hidden
+                                    state.dictationButtonAppearance.position == DictationButtonPosition.LEFT -> R.string.floating_button_shown_left
+                                    else -> R.string.floating_button_shown_right
+                                }), onOverlayButton)
+                            SettingsDivider()
+                            ActionRow(Icons.Outlined.SmartButton, stringResource(R.string.dictation_key_title),
+                                hardwareButtonSummary(LocalContext.current.resources, state.buttonBindings), onHardwareButton)
+                            SettingsDivider()
+                            ActionRow(Icons.Outlined.VisibilityOff, stringResource(R.string.app_filter_title),
+                                stringResource(
+                                    if (state.appFilter.mode == AppFilterMode.ONLY_SELECTED) R.string.app_filter_allowed_summary
+                                    else R.string.app_filter_excluded_summary,
+                                    state.appFilter.selectedPackages.size,
+                                ), onAppFilter)
+                            SettingsDivider()
+                            Column(Modifier.target(SettingsPlace.EXTERNAL_DICTATION)) {
+                                ExternalDictationSettings(state.externalDictationEnabled, state.externalDictationApps,
+                                    viewModel::setExternalDictationEnabled, viewModel::revokeExternalDictation)
+                            }
+                        }
 
-                    // Everything that decides which text model answers sits together, under the route in use now.
-                    SectionTitle(stringResource(R.string.settings_text_model))
-                    SettingsGroup {
-                        val textModel = com.opendictate.app.model.TextProcessingModel.title(state.activeTextModel)
-                        val route = state.textRoute(chatGPT.connected)
-                        // The model is the row's content; how its requests travel is the detail under it.
-                        InfoRow(Icons.Outlined.AutoAwesome, if (route == null) stringResource(R.string.text_model_missing) else textModel,
-                            stringResource(when (route) {
-                                is TextRoute.Own -> R.string.text_model_route_own
-                                is TextRoute.ChatGPT -> R.string.text_model_route_chatgpt
-                                is TextRoute.OpenAiKey -> R.string.text_model_route_key
-                                null -> R.string.text_model_missing_hint
-                            }))
-                        SettingsDivider()
-                        ActionRow(Icons.Outlined.Key, stringResource(R.string.api_key_title), stringResource(keyStatus), onApiKey)
-                        SettingsDivider()
-                        ChatGPTSettings(viewModel, state.hasApiKey, dictation.isActive, ownApiActive = state.textApi.usable)
-                        SettingsDivider()
-                        ActionRow(Icons.Outlined.Dns, stringResource(R.string.text_api_title), textApiSummary(state.textApi), { textApiOpen = true })
-                    }
+                        // Everything that decides which text model answers sits together, under the route in use now.
+                        SectionTitle(stringResource(R.string.settings_text_model))
+                        SettingsGroup {
+                            val textModel = com.opendictate.app.model.TextProcessingModel.title(state.activeTextModel)
+                            val route = state.textRoute(chatGPT.connected)
+                            // The model is the row's content; how its requests travel is the detail under it.
+                            Box(Modifier.target(SettingsPlace.TEXT_MODEL)) {
+                                InfoRow(Icons.Outlined.AutoAwesome, if (route == null) stringResource(R.string.text_model_missing) else textModel,
+                                    stringResource(when (route) {
+                                        is TextRoute.Own -> R.string.text_model_route_own
+                                        is TextRoute.ChatGPT -> R.string.text_model_route_chatgpt
+                                        is TextRoute.OpenAiKey -> R.string.text_model_route_key
+                                        null -> R.string.text_model_missing_hint
+                                    }))
+                            }
+                            SettingsDivider()
+                            ActionRow(Icons.Outlined.Key, stringResource(R.string.api_key_title), stringResource(keyStatus), onApiKey)
+                            SettingsDivider()
+                            Box(Modifier.target(SettingsPlace.CHATGPT)) {
+                                ChatGPTSettings(viewModel, state.hasApiKey, dictation.isActive, ownApiActive = state.textApi.usable)
+                            }
+                            SettingsDivider()
+                            ActionRow(Icons.Outlined.Dns, stringResource(R.string.text_api_title), textApiSummary(state.textApi), { textApiOpen = true })
+                        }
 
-                    SectionTitle(stringResource(R.string.advanced_settings_title))
-                    SettingsGroup {
-                        GoogleDriveSyncSettings()
-                        SettingsDivider()
-                        ActionRow(Icons.Outlined.Timer, stringResource(R.string.transcription_timeout_title),
-                            state.transcriptionResponseTimeoutSeconds?.let { stringResource(R.string.transcription_timeout_value, it) }
-                                ?: stringResource(R.string.transcription_timeout_unlimited), { timeoutOpen = true })
-                        SettingsDivider()
-                        Surface(
-                            onClick = { viewModel.refreshModelCatalog(force = true) },
-                            enabled = state.hasApiKey && !state.modelsLoading,
-                            color = SettingsSurface,
-                        ) {
-                            Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                if (state.modelsLoading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                                else Icon(Icons.Outlined.Refresh, null, Modifier.size(24.dp), tint = SettingsMuted)
-                                Spacer(Modifier.width(16.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(stringResource(R.string.settings_refresh_models), style = MaterialTheme.typography.bodyLarge)
-                                    Text(stringResource(when {
-                                        state.modelsLoading -> R.string.models_loading
-                                        state.modelsError -> R.string.settings_models_retry
-                                        !state.hasApiKey -> R.string.api_key_needed
-                                        else -> R.string.settings_models_hint
-                                    }), style = MaterialTheme.typography.bodySmall, color = if (state.modelsError) colors.error else SettingsMuted)
-                                    if (state.newModelCount > 0 && !state.modelsLoading && !state.modelsError) {
-                                        Text(stringResource(R.string.models_new, state.newModelCount), style = MaterialTheme.typography.bodySmall)
+                        SectionTitle(stringResource(R.string.advanced_settings_title))
+                        SettingsGroup {
+                            Box(Modifier.target(SettingsPlace.DRIVE_SYNC)) { GoogleDriveSyncSettings() }
+                            SettingsDivider()
+                            ActionRow(Icons.Outlined.Timer, stringResource(R.string.transcription_timeout_title),
+                                state.transcriptionResponseTimeoutSeconds?.let { stringResource(R.string.transcription_timeout_value, it) }
+                                    ?: stringResource(R.string.transcription_timeout_unlimited), { timeoutOpen = true })
+                            SettingsDivider()
+                            Surface(
+                                onClick = { viewModel.refreshModelCatalog(force = true) },
+                                modifier = Modifier.target(SettingsPlace.REFRESH_MODELS),
+                                enabled = state.hasApiKey && !state.modelsLoading,
+                                color = SettingsSurface,
+                            ) {
+                                Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    if (state.modelsLoading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                                    else Icon(Icons.Outlined.Refresh, null, Modifier.size(24.dp), tint = SettingsMuted)
+                                    Spacer(Modifier.width(16.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(stringResource(R.string.settings_refresh_models), style = MaterialTheme.typography.bodyLarge)
+                                        Text(stringResource(when {
+                                            state.modelsLoading -> R.string.models_loading
+                                            state.modelsError -> R.string.settings_models_retry
+                                            !state.hasApiKey -> R.string.api_key_needed
+                                            else -> R.string.settings_models_hint
+                                        }), style = MaterialTheme.typography.bodySmall, color = if (state.modelsError) colors.error else SettingsMuted)
+                                        if (state.newModelCount > 0 && !state.modelsLoading && !state.modelsError) {
+                                            Text(stringResource(R.string.models_new, state.newModelCount), style = MaterialTheme.typography.bodySmall)
+                                        }
                                     }
                                 }
                             }
                         }
-                    }
 
-                    val testFieldLabel = stringResource(R.string.test_field_label)
-                    SectionTitle(testFieldLabel)
-                    var testText by remember { mutableStateOf("") }
-                    OutlinedTextField(
-                        value = testText, onValueChange = { testText = it },
-                        modifier = Modifier.fillMaxWidth().keepFullBoundsInView().semantics { contentDescription = testFieldLabel },
-                        placeholder = { Text(stringResource(R.string.test_field_placeholder)) },
-                        minLines = 3, maxLines = 5, shape = RoundedCornerShape(16.dp),
-                        colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = SettingsSurface, focusedContainerColor = SettingsSurface,
-                            unfocusedBorderColor = colors.outlineVariant),
-                    )
-                    Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 32.dp, bottom = 8.dp), verticalAlignment = Alignment.Top) {
-                        Icon(Icons.Outlined.Lock, null, Modifier.padding(top = 2.dp).size(16.dp), tint = SettingsMuted)
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.privacy_note), style = MaterialTheme.typography.bodySmall, color = SettingsMuted)
+                        val testFieldLabel = stringResource(R.string.test_field_label)
+                        SectionTitle(testFieldLabel)
+                        var testText by remember { mutableStateOf("") }
+                        OutlinedTextField(
+                            value = testText, onValueChange = { testText = it },
+                            modifier = Modifier.fillMaxWidth().keepFullBoundsInView().target(SettingsPlace.TEST_FIELD)
+                                .semantics { contentDescription = testFieldLabel },
+                            placeholder = { Text(stringResource(R.string.test_field_placeholder)) },
+                            minLines = 3, maxLines = 5, shape = RoundedCornerShape(16.dp),
+                            colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = SettingsSurface, focusedContainerColor = SettingsSurface,
+                                unfocusedBorderColor = colors.outlineVariant),
+                        )
+                        Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 32.dp, bottom = 8.dp), verticalAlignment = Alignment.Top) {
+                            Icon(Icons.Outlined.Lock, null, Modifier.padding(top = 2.dp).size(16.dp), tint = SettingsMuted)
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.privacy_note), style = MaterialTheme.typography.bodySmall, color = SettingsMuted)
+                        }
+                        Text("OpenDictate · ${BuildConfig.VERSION_NAME}",
+                            Modifier.fillMaxWidth().padding(start = 40.dp, bottom = 32.dp), style = MaterialTheme.typography.labelSmall, color = SettingsMuted)
                     }
-                    Text("OpenDictate · ${BuildConfig.VERSION_NAME}",
-                        Modifier.fillMaxWidth().padding(start = 40.dp, bottom = 32.dp), style = MaterialTheme.typography.labelSmall, color = SettingsMuted)
                 }
             }
         }
@@ -388,19 +469,21 @@ internal fun SettingsScreen(
         onDismiss = { timeoutOpen = false }, onSave = { viewModel.setTranscriptionResponseTimeout(it); timeoutOpen = false })
 }
 
+/** Room above a revealed setting, so its section title stays in view. */
+private val RevealMargin = 48.dp
+
 @Composable
-internal fun AppThemeSwitcher(theme: AppTheme, onSelect: (AppTheme) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
+internal fun AppThemeSwitcher(theme: AppTheme, onSelect: (AppTheme) -> Unit, expanded: Boolean, onExpandedChange: (Boolean) -> Unit) {
     val themeLabel = stringResource(theme.titleResource())
     Box {
-        IconButton(onClick = { expanded = true }, modifier = Modifier.semantics { stateDescription = themeLabel }) {
+        IconButton(onClick = { onExpandedChange(true) }, modifier = Modifier.semantics { stateDescription = themeLabel }) {
             Icon(theme.icon(), stringResource(R.string.theme_switcher_description), tint = SettingsMuted)
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        DropdownMenu(expanded = expanded, onDismissRequest = { onExpandedChange(false) }) {
             AppTheme.entries.forEach { option ->
                 DropdownMenuItem(
                     text = { Text(stringResource(option.titleResource())) },
-                    onClick = { expanded = false; onSelect(option) },
+                    onClick = { onExpandedChange(false); onSelect(option) },
                     leadingIcon = { Icon(option.icon(), null) },
                     trailingIcon = { if (option == theme) Icon(Icons.Outlined.Check, null) },
                     modifier = Modifier.semantics { selected = option == theme },

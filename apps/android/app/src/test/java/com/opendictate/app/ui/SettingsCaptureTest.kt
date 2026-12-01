@@ -69,6 +69,9 @@ class SettingsCaptureTest {
         for (language in listOf("en", "ru")) {
             capture(language, "settings-new", 2050) { model -> Settings(MainUiState(), model) }
             capture(language, "settings-configured", 1950) { model -> Settings(configured, model) }
+            val query = if (language == "ru") "кнопки" else "button"
+            capture(language, "settings-search", 900) { model -> Settings(configured, model, query) }
+            capture(language, "settings-search-empty", 400) { model -> Settings(configured, model, "zzzz") }
             capture(language, "agent-empty", 560) { Agent(MainUiState(hasApiKey = true)) }
             capture(language, "agent-configured", 1380) { Agent(configured) }
             capture(language, "overlay-button", 420) {
@@ -133,10 +136,10 @@ class SettingsCaptureTest {
     @Composable private fun Sheet(content: @Composable () -> Unit) =
         Box(Modifier.fillMaxSize().background(SettingsSurface).padding(top = 24.dp)) { content() }
 
-    @Composable private fun Settings(state: MainUiState, model: MainViewModel) = SettingsScreen(
+    @Composable private fun Settings(state: MainUiState, model: MainViewModel, query: String = "") = SettingsScreen(
         state = state, dictation = DictationState(), scrollState = rememberScrollState(), maximumDisplayRefreshRate = 0f,
         onHistory = {}, onApiKey = {}, onMicrophone = {}, onAccessibility = {}, onAppFilter = {}, onHardwareButton = {},
-        onOverlayButton = {}, onPostProcessing = {}, onAgent = {}, viewModel = model)
+        onOverlayButton = {}, onPostProcessing = {}, onAgent = {}, viewModel = model, searchQuery = query)
 
     @Composable private fun Agent(state: MainUiState) = AgentScreen(state, onBack = {}, onSave = { _, _, _ -> }, onDelete = {},
         onSignIn = {}, onRefresh = {}, onToolEnabled = { _, _, _ -> }, onAllToolsEnabled = { _, _ -> }, onTryCommand = {},
