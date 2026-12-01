@@ -32,7 +32,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.outlined.AutoFixHigh
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Contrast
 import androidx.compose.material.icons.outlined.GraphicEq
@@ -269,11 +268,6 @@ internal fun SettingsScreen(
                                 stringResource(if (state.postProcessing.enabled) R.string.postprocessing_summary_on
                                     else R.string.postprocessing_summary_off), onPostProcessing)
                         }
-                        SettingsDivider()
-                        // Voice editing needs the text model; without one the row says what is missing.
-                        ToggleRow(Icons.Outlined.AutoFixHigh, stringResource(R.string.button_action_voice_edit),
-                            stringResource(if (state.hasTextModel) R.string.settings_transformation_hint else R.string.text_model_needs_key),
-                            state.transformationButtonEnabled, viewModel::setTransformationButtonEnabled, enabled = !dictation.isActive)
                     }
 
                     // The agent's servers, model and triggers live on its own screen; this row is the way there.

@@ -261,9 +261,12 @@ internal class ScenarioPhone : AutoCloseable {
     val menu: List<String>
         get() = menuActions().map { it.contentDescription.toString() }
 
-    fun tapMenu(label: Int) {
-        val action = menuActions().firstOrNull { it.contentDescription == text(label) }
-        requireNotNull(action) { "The menu has no \"${text(label)}\": $menu" }.performClick()
+    fun tapMenu(label: Int) = tapMenu(text(label))
+
+    /** Taps the line named [label], such as a request the user wrote. */
+    fun tapMenu(label: String) {
+        val action = menuActions().firstOrNull { it.contentDescription == label }
+        requireNotNull(action) { "The menu has no \"$label\": $menu" }.performClick()
         settle()
     }
 

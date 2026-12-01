@@ -28,6 +28,8 @@ import android.widget.ScrollView
 import androidx.core.content.ContextCompat
 import com.opendictate.app.R
 import com.opendictate.app.model.DictationButtonAppearance
+import com.opendictate.app.model.MenuAction
+import com.opendictate.app.model.MenuItem
 import com.opendictate.app.service.DictationOperation
 import com.opendictate.app.service.DictationPhase
 import com.opendictate.app.service.DictationProcessingStage
@@ -67,7 +69,7 @@ class DictationOverlayView(
             dictationButton,
             LayoutParams(OverlayMotion.widthPx(density), OverlayMotion.actionHeightPx(density)),
         )
-        setMenuState(expanded = false)
+        setMenuState(available = true, expanded = false)
     }
 
     fun setAppearance(appearance: DictationButtonAppearance) {
@@ -81,20 +83,18 @@ class DictationOverlayView(
 
     fun render(state: DictationState) = dictationButton.render(state)
 
-    fun setMenuState(expanded: Boolean) {
-        dictationButton.setMenuState(available = true, expanded = expanded)
+    /** Without a line for the focused field, a long press opens nothing. */
+    fun setMenuState(available: Boolean, expanded: Boolean) {
+        dictationButton.setMenuState(available = available, expanded = expanded)
     }
 }
 
+/** The long-press menu: the lines the user chose, in their order, that the focused field allows. */
 @SuppressLint("ViewConstructor")
 class DictationOverlayMenuView(
     context: Context,
-    onTransformationClick: () -> Unit,
-    onAddToDictionaryClick: () -> Unit,
-    onPasteLastClick: () -> Unit,
-    onLastDictationClick: () -> Unit,
-    onAlternateDictationClick: (Boolean) -> Unit,
-    onAgentCommandClick: () -> Unit,
+    private val onAction: (MenuAction, alternatePostProcessing: Boolean) -> Unit,
+    private val onPrompt: (MenuItem.Prompt) -> Unit,
 ) : ScrollView(context) {
     private val density = resources.displayMetrics.density
     private val actions = LinearLayout(context).apply {
@@ -102,52 +102,11 @@ class DictationOverlayMenuView(
         clipChildren = false
         clipToPadding = false
     }
-    private var transformationAvailable: Boolean? = null
-    private var dictionaryAvailable: Boolean? = null
-    private var agentCommandAvailable: Boolean? = null
+    private var shownItems: List<MenuItem> = emptyList()
+    private val views = mutableMapOf<String, OverlayMenuActionView>()
     private var alternatePostProcessingEnabled = true
-    private val alternateDictationButton = OverlayMenuActionView(
-        context = context,
-        onClick = { onAlternateDictationClick(alternatePostProcessingEnabled) },
-        iconResource = R.drawable.ic_speech_to_text_rounded_24,
-        labelResource = R.string.overlay_with_postprocessing,
-        descriptionResource = R.string.overlay_with_postprocessing,
-    )
-    private val transformationButton = OverlayMenuActionView(
-        context = context,
-        onClick = onTransformationClick,
-        iconResource = R.drawable.ic_auto_fix_high_rounded_24,
-        labelResource = R.string.overlay_edit_text,
-        descriptionResource = R.string.overlay_start_transformation,
-    )
-    private val pasteLastButton = OverlayMenuActionView(
-        context = context,
-        onClick = onPasteLastClick,
-        iconResource = R.drawable.ic_content_paste_rounded_24,
-        labelResource = R.string.overlay_paste_last,
-        descriptionResource = R.string.overlay_paste_last_description,
-    )
-    private val dictionaryButton = OverlayMenuActionView(
-        context = context,
-        onClick = onAddToDictionaryClick,
-        iconResource = R.drawable.ic_menu_book_24,
-        labelResource = R.string.overlay_add_to_dictionary,
-        descriptionResource = R.string.dictionary_add_action,
-    )
-    private val lastDictationButton = OverlayMenuActionView(
-        context = context,
-        onClick = onLastDictationClick,
-        iconResource = R.drawable.ic_mic_chatgpt_24,
-        labelResource = R.string.overlay_last_dictation,
-        descriptionResource = R.string.overlay_last_dictation_description,
-    )
-    private val agentCommandButton = OverlayMenuActionView(
-        context = context,
-        onClick = onAgentCommandClick,
-        iconResource = R.drawable.ic_agent_command_24,
-        labelResource = R.string.button_action_agent_command,
-        descriptionResource = R.string.overlay_agent_command_description,
-    )
+    private var lastState = DictationState()
+
     init {
         isHorizontalScrollBarEnabled = false
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_AUTO
@@ -162,95 +121,57 @@ class DictationOverlayMenuView(
         clipChildren = false
         clipToPadding = false
         addView(actions, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
-        actions.addView(
-            lastDictationButton,
-            LinearLayout.LayoutParams(
+    }
+
+    /** Shows [items] top to bottom; views of lines that stay are reused. */
+    fun setItems(items: List<MenuItem>) {
+        if (items == shownItems) return
+        shownItems = items
+        actions.removeAllViews()
+        views.keys.retainAll(items.map { it.key }.toSet())
+        items.forEachIndexed { index, item ->
+            val view = views[item.key]?.takeIf { it.item == item } ?: createView(item).also { views[item.key] = it }
+            view.render(lastState)
+            actions.addView(view, LinearLayout.LayoutParams(
                 OverlayMotion.widthPx(density, showMenu = true),
                 OverlayMotion.actionHeightPx(density),
-            ).apply { bottomMargin = OverlayMotion.gapPx(density) },
-        )
-        actions.addView(
-            pasteLastButton,
-            LinearLayout.LayoutParams(
-                OverlayMotion.widthPx(density, showMenu = true),
-                OverlayMotion.actionHeightPx(density),
-            ),
-        )
-        actions.addView(
-            transformationButton,
-            LinearLayout.LayoutParams(
-                OverlayMotion.widthPx(density, showMenu = true),
-                OverlayMotion.actionHeightPx(density),
-            ),
-        )
-        actions.addView(
-            dictionaryButton,
-            LinearLayout.LayoutParams(
-                OverlayMotion.widthPx(density, showMenu = true),
-                OverlayMotion.actionHeightPx(density),
-            ),
-        )
-        actions.addView(alternateDictationButton,
-            LinearLayout.LayoutParams(OverlayMotion.widthPx(density, showMenu = true), OverlayMotion.actionHeightPx(density)))
-        actions.addView(agentCommandButton,
-            LinearLayout.LayoutParams(OverlayMotion.widthPx(density, showMenu = true), OverlayMotion.actionHeightPx(density)))
-        setTransformationAvailable(false)
-        setDictionaryAvailable(false)
-        setAgentCommandAvailable(false)
+            ).apply { if (index < items.lastIndex) bottomMargin = OverlayMotion.gapPx(density) })
+        }
     }
 
     fun render(state: DictationState) {
-        alternateDictationButton.render(state)
-        lastDictationButton.render(state)
-        transformationButton.render(state)
-        pasteLastButton.render(state)
-        dictionaryButton.render(state)
-        agentCommandButton.render(state)
+        lastState = state
+        views.values.forEach { it.render(state) }
     }
 
     fun setPrimaryPostProcessingEnabled(enabled: Boolean) {
         alternatePostProcessingEnabled = !enabled
-        val label = if (enabled) R.string.overlay_without_postprocessing else R.string.overlay_with_postprocessing
-        alternateDictationButton.setLabel(label)
+        views[MenuAction.ALTERNATE_DICTATION.id]?.setLabel(context.getString(alternateLabel()))
     }
 
-    fun setTransformationAvailable(available: Boolean) {
-        if (transformationAvailable == available) return
-        transformationAvailable = available
-        transformationButton.visibility = if (available) VISIBLE else GONE
-        updateTrailingButtons()
-    }
+    private fun alternateLabel(): Int =
+        if (alternatePostProcessingEnabled) R.string.overlay_with_postprocessing else R.string.overlay_without_postprocessing
 
-    fun setDictionaryAvailable(available: Boolean) {
-        if (dictionaryAvailable == available) return
-        dictionaryAvailable = available
-        dictionaryButton.visibility = if (available) VISIBLE else GONE
-        updateTrailingButtons()
-    }
-
-    /** The AI agent command needs a tool of an MCP server to call. */
-    fun setAgentCommandAvailable(available: Boolean) {
-        if (agentCommandAvailable == available) return
-        agentCommandAvailable = available
-        agentCommandButton.visibility = if (available) VISIBLE else GONE
-        (alternateDictationButton.layoutParams as LinearLayout.LayoutParams).apply {
-            bottomMargin = if (available) OverlayMotion.gapPx(density) else 0
-            alternateDictationButton.layoutParams = this
-        }
-    }
-
-    private fun updateTrailingButtons() {
-        (pasteLastButton.layoutParams as LinearLayout.LayoutParams).apply {
-            bottomMargin = OverlayMotion.gapPx(density)
-            pasteLastButton.layoutParams = this
-        }
-        (transformationButton.layoutParams as LinearLayout.LayoutParams).apply {
-            bottomMargin = OverlayMotion.gapPx(density)
-            transformationButton.layoutParams = this
-        }
-        (dictionaryButton.layoutParams as LinearLayout.LayoutParams).apply {
-            bottomMargin = OverlayMotion.gapPx(density)
-            dictionaryButton.layoutParams = this
+    private fun createView(item: MenuItem): OverlayMenuActionView = when (item) {
+        is MenuItem.Prompt -> OverlayMenuActionView(context, item, { onPrompt(item) },
+            R.drawable.ic_edit_note_24, item.title, item.title)
+        is MenuItem.Action -> {
+            val action = item.action
+            val (icon, label, description) = when (action) {
+                MenuAction.LAST_DICTATION -> Triple(R.drawable.ic_mic_chatgpt_24, R.string.overlay_last_dictation,
+                    R.string.overlay_last_dictation_description)
+                MenuAction.PASTE_LAST -> Triple(R.drawable.ic_content_paste_rounded_24, R.string.overlay_paste_last,
+                    R.string.overlay_paste_last_description)
+                MenuAction.VOICE_EDIT -> Triple(R.drawable.ic_auto_fix_high_rounded_24, R.string.overlay_edit_text,
+                    R.string.overlay_start_transformation)
+                MenuAction.ADD_TO_DICTIONARY -> Triple(R.drawable.ic_menu_book_24, R.string.overlay_add_to_dictionary,
+                    R.string.dictionary_add_action)
+                MenuAction.ALTERNATE_DICTATION -> Triple(R.drawable.ic_speech_to_text_rounded_24, alternateLabel(), alternateLabel())
+                MenuAction.AGENT_COMMAND -> Triple(R.drawable.ic_agent_command_24, R.string.button_action_agent_command,
+                    R.string.overlay_agent_command_description)
+            }
+            OverlayMenuActionView(context, item, { onAction(action, alternatePostProcessingEnabled) }, icon,
+                context.getString(label), context.getString(description))
         }
     }
 }
@@ -709,10 +630,11 @@ private class OverlayPrimaryActionView(
 @SuppressLint("ViewConstructor")
 private class OverlayMenuActionView(
     context: Context,
+    val item: MenuItem,
     onClick: () -> Unit,
     iconResource: Int,
-    labelResource: Int,
-    descriptionResource: Int,
+    label: String,
+    description: String,
 ) : View(context) {
     private val density = resources.displayMetrics.density
     private val icon = requireNotNull(
@@ -729,7 +651,7 @@ private class OverlayMenuActionView(
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
     }
     private val bounds = RectF()
-    private var label = context.getString(labelResource)
+    private var label = label
     private var renderedLabel: CharSequence = label
 
     init {
@@ -741,7 +663,7 @@ private class OverlayMenuActionView(
         }
         isClickable = true
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
-        contentDescription = context.getString(descriptionResource)
+        contentDescription = description
         setOnClickListener { onClick() }
     }
 
@@ -751,8 +673,7 @@ private class OverlayMenuActionView(
         invalidate()
     }
 
-    fun setLabel(resource: Int) {
-        val next = context.getString(resource)
+    fun setLabel(next: String) {
         if (label == next) return
         label = next
         contentDescription = label

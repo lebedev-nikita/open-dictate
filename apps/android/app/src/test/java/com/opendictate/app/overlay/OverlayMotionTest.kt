@@ -10,9 +10,9 @@ import org.junit.Test
 class OverlayMotionTest {
     @Test fun `five-action menu scrolls within the larger available side on short screens`() {
         for (offset in listOf(0, 90, 260, 330)) {
-            val layout = OverlayMotion.menuWindowLayout(offset, 500, 2f, true, true)
+            val layout = OverlayMotion.menuWindowLayout(offset, 500, 2f, 5)
             assertTrue(layout.height > 0)
-            assertTrue(layout.height < OverlayMotion.menuWindowHeightPx(2f, true, true))
+            assertTrue(layout.height < OverlayMotion.menuWindowHeightPx(2f, 5))
             assertTrue(layout.offsetY >= 0)
             assertTrue(500 - layout.offsetY - layout.height >= 64)
         }
@@ -24,12 +24,12 @@ class OverlayMotionTest {
             primaryOffsetY = 1_944,
             displayHeightPx = 2_340,
             density = 2.75f,
-            showTransformation = false,
+            actions = 3,
             appearance = appearance,
             topInsetPx = 136,
         )
         // Actual native bounds from the reproduction: circle y=158..422, 8dp gap is 22px.
-        val menuContentTop = 2_340 - menuOffset - OverlayMotion.menuWindowHeightPx(2.75f, false) +
+        val menuContentTop = 2_340 - menuOffset - OverlayMotion.menuWindowHeightPx(2.75f, 3) +
             OverlayMotion.verticalShadowInsetPx(2.75f)
         assertEquals(444, menuContentTop)
     }
@@ -45,24 +45,24 @@ class OverlayMotionTest {
                 val primaryWindowTop = displayHeight - primaryOffset -
                     OverlayMotion.primaryWindowHeightPx(density, appearance)
                 assertEquals(topInset, primaryWindowTop)
-                for (transformation in listOf(false, true)) for (dictionary in listOf(false, true)) {
+                for (actions in 3..5) {
                     val menuOffset = OverlayMotion.menuWindowOffsetY(primaryOffset, displayHeight,
-                        density, transformation, dictionary, appearance, topInsetPx = topInset)
+                        density, actions, appearance, topInsetPx = topInset)
                     val primaryBottom = displayHeight - primaryOffset - OverlayMotion.verticalShadowInsetPx(density)
                     val menuTop = displayHeight - menuOffset -
-                        OverlayMotion.menuWindowHeightPx(density, transformation, dictionary) +
+                        OverlayMotion.menuWindowHeightPx(density, actions) +
                         OverlayMotion.verticalShadowInsetPx(density)
                     assertEquals(OverlayMotion.gapPx(density), menuTop - primaryBottom)
                 }
             }
             // A menu which clears the old 32dp margin but enters system decorations goes below.
             val appearance = DictationButtonAppearance(96)
-            val menuHeight = OverlayMotion.menuWindowHeightPx(density, false)
+            val menuHeight = OverlayMotion.menuWindowHeightPx(density, 3)
             val primaryOffset = displayHeight - (40 * density).toInt() - menuHeight -
                 appearance.touchDiameterPx(density) - OverlayMotion.gapPx(density)
             val menuOffset = OverlayMotion.menuWindowOffsetY(primaryOffset, displayHeight, density,
-                false, appearance = appearance, topInsetPx = topInset)
-            assertEquals(primaryOffset - OverlayMotion.menuHeightPx(density, false) -
+                3, appearance = appearance, topInsetPx = topInset)
+            assertEquals(primaryOffset - OverlayMotion.menuHeightPx(density, 3) -
                 OverlayMotion.gapPx(density), menuOffset)
         }
     }
@@ -77,7 +77,7 @@ class OverlayMotionTest {
                 OverlayMotion.primaryWindowHeightPx(density, appearance))
             val primaryOffset = 500
             val menuOffset = OverlayMotion.menuWindowOffsetY(primaryOffset, height, density,
-                showTransformation = true, showDictionary = true, appearance = appearance)
+                actions = 5, appearance = appearance)
             assertEquals(appearance.touchDiameterPx(density) + OverlayMotion.gapPx(density),
                 menuOffset - primaryOffset)
             for (position in DictationButtonPosition.entries) {
@@ -160,17 +160,17 @@ class OverlayMotionTest {
             primaryOffsetY = primaryOffset,
             displayHeightPx = displayHeight,
             density = density,
-            showTransformation = false,
+            actions = 3,
         )
         val primaryBottom = displayHeight - primaryOffset -
             OverlayMotion.verticalShadowInsetPx(density)
         val menuTop = displayHeight - menuOffset -
-            OverlayMotion.menuWindowHeightPx(density, false) +
+            OverlayMotion.menuWindowHeightPx(density, 3) +
             OverlayMotion.verticalShadowInsetPx(density)
 
         assertEquals(OverlayMotion.gapPx(density), menuTop - primaryBottom)
         assertEquals(OverlayMotion.widthPx(density), OverlayMotion.actionHeightPx(density))
-        assertEquals(344, OverlayMotion.menuHeightPx(density, false))
+        assertEquals(344, OverlayMotion.menuHeightPx(density, 3))
     }
 
     @Test
@@ -185,12 +185,12 @@ class OverlayMotionTest {
             showMenu = false,
         )
 
-        listOf(false, true).forEach { showTransformation ->
+        listOf(3, 4).forEach { actions ->
             val menuOffset = OverlayMotion.menuWindowOffsetY(
                 primaryOffsetY = primaryOffset,
                 displayHeightPx = displayHeight,
                 density = density,
-                showTransformation = showTransformation,
+                actions = actions,
             )
             val primaryTop = displayHeight - primaryOffset -
                 OverlayMotion.verticalShadowInsetPx(density) -
@@ -201,33 +201,22 @@ class OverlayMotionTest {
             assertEquals(OverlayMotion.gapPx(density), primaryTop - menuBottom)
             assertTrue(
                 displayHeight - menuOffset -
-                    OverlayMotion.menuWindowHeightPx(density, showTransformation) >= 0,
+                    OverlayMotion.menuWindowHeightPx(density, actions) >= 0,
             )
         }
     }
 
     @Test
-    fun `dictionary action increases menu height by one action and gap`() {
+    fun `each menu line adds its height and a gap`() {
         val density = 3f
-        listOf(false, true).forEach { showTransformation ->
-            assertEquals(
-                OverlayMotion.menuHeightPx(density, showTransformation) +
-                    OverlayMotion.actionHeightPx(density) + OverlayMotion.gapPx(density),
-                OverlayMotion.menuHeightPx(density, showTransformation, showDictionary = true),
-            )
-        }
-    }
-
-    @Test
-    fun `agent command action increases menu height by one action and gap`() {
-        val density = 3f
-        assertEquals(
-            OverlayMotion.menuHeightPx(density, true, showDictionary = true) +
-                OverlayMotion.actionHeightPx(density) + OverlayMotion.gapPx(density),
-            OverlayMotion.menuHeightPx(density, true, showDictionary = true, showAgentCommand = true),
+        assertEquals(0, OverlayMotion.menuHeightPx(density, 0))
+        assertEquals(OverlayMotion.actionHeightPx(density), OverlayMotion.menuHeightPx(density, 1))
+        for (actions in 1..12) assertEquals(
+            OverlayMotion.menuHeightPx(density, actions) + OverlayMotion.actionHeightPx(density) + OverlayMotion.gapPx(density),
+            OverlayMotion.menuHeightPx(density, actions + 1),
         )
-        val withCommand = OverlayMotion.menuWindowLayout(0, 4_000, density, false, showAgentCommand = true)
-        assertEquals(OverlayMotion.menuWindowHeightPx(density, false, showAgentCommand = true), withCommand.height)
+        val tall = OverlayMotion.menuWindowLayout(0, 4_000, density, 6)
+        assertEquals(OverlayMotion.menuWindowHeightPx(density, 6), tall.height)
     }
 
     @Test

@@ -80,7 +80,8 @@ data class MainUiState(
     val modelsLoading: Boolean = false,
     val modelsError: Boolean = false,
     val newModelCount: Int = 0,
-    val transformationButtonEnabled: Boolean = true,
+    /** The button's long-press menu as the user arranged it. */
+    val overlayMenu: com.opendictate.app.model.OverlayMenu = com.opendictate.app.model.OverlayMenu(),
     val languages: Set<DictationLanguage> = emptySet(),
     val prompt: String = "",
     val postProcessing: com.opendictate.app.model.PostProcessingSettings = com.opendictate.app.model.PostProcessingSettings(),
@@ -412,9 +413,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun setTransformationButtonEnabled(enabled: Boolean) {
-        settings.transformationButtonEnabled = enabled
-        mutableState.update { it.copy(transformationButtonEnabled = enabled) }
+    fun addMenuAction(action: com.opendictate.app.model.MenuAction) = updateOverlayMenu { it.add(action) }
+
+    fun removeMenuItem(key: String) = updateOverlayMenu { it.remove(key) }
+
+    fun moveMenuItem(from: Int, to: Int) = updateOverlayMenu { it.move(from, to) }
+
+    /** Saves a request in place, or adds it to the end of the menu when [id] is null. */
+    fun saveMenuPrompt(id: String?, title: String, instruction: String) =
+        updateOverlayMenu { it.savePrompt(id, title, instruction) }
+
+    private fun updateOverlayMenu(change: (com.opendictate.app.model.OverlayMenu) -> com.opendictate.app.model.OverlayMenu) {
+        val menu = change(mutableState.value.overlayMenu)
+        if (menu == mutableState.value.overlayMenu) return
+        settings.overlayMenu = menu
+        mutableState.update { it.copy(overlayMenu = menu) }
     }
 
     fun loadInstalledApps() {
@@ -721,7 +734,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         liveModelId = settings.liveModelId,
         accurateModelId = settings.accurateModelId,
         modelCatalog = settings.modelCatalog,
-        transformationButtonEnabled = settings.transformationButtonEnabled,
+        overlayMenu = settings.overlayMenu,
         languages = settings.languages,
         prompt = settings.prompt,
         postProcessing = settings.postProcessing,

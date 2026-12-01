@@ -48,6 +48,10 @@ import com.opendictate.app.model.DictationKeys
 import com.opendictate.app.model.FieldFocus
 import com.opendictate.app.model.FieldFocusGrace
 import com.opendictate.app.model.LogButtonEdge
+import com.opendictate.app.model.MenuAction
+import com.opendictate.app.model.MenuContext
+import com.opendictate.app.model.MenuItem
+import com.opendictate.app.model.OverlayMenu
 import com.opendictate.app.model.PhoneButton
 import com.opendictate.app.model.StatusBanner
 import com.opendictate.app.overlay.DictationOverlayMenuView
@@ -100,8 +104,11 @@ class OpenDictateAccessibilityService : AccessibilityService() {
     private var overlayUpdateScheduled = false
     private val overlayVisibilitySession = OverlayVisibilitySession()
     private var overlayMenuExpanded = false
-    private var transformationAvailable = false
-    private var dictionaryAvailable = false
+    /** The menu as the user arranged it, and the lines of it the focused field allows now. */
+    private var menuSettings = OverlayMenu()
+    private var menuSettingsObserver: Closeable? = null
+    private var menuItems: List<MenuItem> = emptyList()
+    private var menuPrompt: MenuPromptSession? = null
     private var overlayTargetPackage: CharSequence? = null
     private var editableSnapshot: EditableTextSnapshot? = null
     private var targetPackage: CharSequence? = null
@@ -143,6 +150,11 @@ class OpenDictateAccessibilityService : AccessibilityService() {
             overlay?.setAppearance(it)
             scheduleOverlayUpdate()
         }
+        menuSettings = settings.overlayMenu
+        menuSettingsObserver = settings.observeOverlayMenu {
+            menuSettings = it
+            scheduleOverlayUpdate()
+        }
         buttonBindings = settings.buttonBindings
         buttonBindingsObserver = settings.observeButtonBindings { bindings ->
             buttonBindings = bindings
@@ -168,13 +180,10 @@ class OpenDictateAccessibilityService : AccessibilityService() {
         )
         overlayMenu = DictationOverlayMenuView(
             context = this,
-            onTransformationClick = ::onTransformationTapped,
-            onAddToDictionaryClick = ::onAddToDictionaryTapped,
-            onPasteLastClick = ::onPasteLastTapped,
-            onLastDictationClick = ::onLastDictationTapped,
-            onAlternateDictationClick = ::onAlternateDictationTapped,
-            onAgentCommandClick = ::onAgentCommandTapped,
+            onAction = ::onMenuActionTapped,
+            onPrompt = ::onMenuPromptTapped,
         )
+        menuPrompt = MenuPromptSession(application as OpenDictateApplication, scope)
         scope.launch {
             var wasFieldSession = false
             DictationStateBus.state.collectLatest { state ->
@@ -496,6 +505,7 @@ class OpenDictateAccessibilityService : AccessibilityService() {
         buttonBindingsObserver?.close()
         doublePressWindowObserver?.close()
         buttonAppearanceObserver?.close()
+        menuSettingsObserver?.close()
         fingerprintGestureController.unregisterFingerprintGestureCallback(fingerprintCallback)
         SystemTriggers.fingerprintAvailable.value = null
         handler.removeCallbacksAndMessages(null)
@@ -536,10 +546,9 @@ class OpenDictateAccessibilityService : AccessibilityService() {
         } else {
             if (!hasEligibleTarget) {
                 overlayMenuExpanded = false
-                transformationAvailable = false
-                dictionaryAvailable = false
+                menuItems = emptyList()
                 overlayTargetPackage = null
-                overlay?.setMenuState(expanded = false)
+                overlay?.setMenuState(available = true, expanded = false)
             }
             removeOverlay()
             hideFieldBanner()
@@ -597,11 +606,13 @@ class OpenDictateAccessibilityService : AccessibilityService() {
             overlayTopInsetPx = overlayVisibleDisplayFrame.top.coerceAtLeast(0)
         }
         val captured = focused.captureEditableText()
-        transformationAvailable = settings.transformationButtonEnabled && captured.hasText
-        dictionaryAvailable = !focused.isPassword && captured.selectedText() != null
+        menuItems = menuSettings.visible(MenuContext(hasText = captured.hasText,
+            hasSelection = !focused.isPassword && captured.selectedText() != null,
+            agentAvailable = settings.assistantCommandsAvailable))
+        if (menuItems.isEmpty()) overlayMenuExpanded = false
         overlayTargetPackage = focused.packageName
         val showMenu = overlayMenuExpanded
-        view.setMenuState(expanded = showMenu)
+        view.setMenuState(available = menuItems.isNotEmpty(), expanded = showMenu)
         val params = overlayParams(ime, focused)
         if (overlayAttached) {
             val currentParams = overlayLayoutParams ?: return
@@ -639,37 +650,23 @@ class OpenDictateAccessibilityService : AccessibilityService() {
             }.onFailure { Log.w(TAG, "Could not add accessibility overlay", it) }
         }
         if (showMenu && overlayAttached) {
-            showOrMoveMenuOverlay(
-                primaryOffsetY = requireNotNull(overlayLayoutParams).y,
-                showTransformation = transformationAvailable,
-                showDictionary = dictionaryAvailable,
-                showAgentCommand = settings.assistantCommandsAvailable,
-            )
+            showOrMoveMenuOverlay(primaryOffsetY = requireNotNull(overlayLayoutParams).y)
         } else {
             removeMenuOverlay()
         }
     }
 
-    private fun showOrMoveMenuOverlay(
-        primaryOffsetY: Int,
-        showTransformation: Boolean,
-        showDictionary: Boolean,
-        showAgentCommand: Boolean,
-    ) {
+    private fun showOrMoveMenuOverlay(primaryOffsetY: Int) {
         val view = overlayMenu ?: return
         view.setPrimaryPostProcessingEnabled(settings.postProcessing.forMode(settings.model).enabled)
-        view.setTransformationAvailable(showTransformation)
-        view.setDictionaryAvailable(showDictionary)
-        view.setAgentCommandAvailable(showAgentCommand)
+        view.setItems(menuItems)
         val density = resources.displayMetrics.density
         val width = OverlayMotion.windowWidthPx(density, showMenu = true)
         val menuLayout = OverlayMotion.menuWindowLayout(
             primaryOffsetY = primaryOffsetY,
             displayHeightPx = resources.displayMetrics.heightPixels,
             density = density,
-            showTransformation = showTransformation,
-            showDictionary = showDictionary,
-            showAgentCommand = showAgentCommand,
+            actions = menuItems.size,
             appearance = settings.dictationButtonAppearance,
             topInsetPx = overlayTopInsetPx,
         )
@@ -765,7 +762,7 @@ class OpenDictateAccessibilityService : AccessibilityService() {
         }
 
         if (overlayMenuExpanded) {
-            showOrMoveMenuOverlay(nextOffsetY, transformationAvailable, dictionaryAvailable, settings.assistantCommandsAvailable)
+            showOrMoveMenuOverlay(nextOffsetY)
         }
 
         if (motion.isAtRest) {
@@ -970,20 +967,7 @@ class OpenDictateAccessibilityService : AccessibilityService() {
         val focused = findFocusedEditable()
         if (focused?.isTextInput() != true) return false
         if (!appFilter.allows(focused.packageName)) return false
-        if (focused.isPassword) {
-            showError(R.string.error_password_field_transformation)
-            return false
-        }
-        val captured = focused.captureEditableText()
-        val target = captured.transformationTarget()
-        if (target == null) {
-            showError(R.string.error_nothing_to_transform)
-            return false
-        }
-        if (target.sourceText.length > MAX_TRANSFORMATION_CHARS) {
-            showError(R.string.error_text_too_long)
-            return false
-        }
+        val target = editTarget(focused, showError) ?: return false
         editableSnapshot = target.replacementSnapshot
         clearPendingTextRestoration()
         targetPackage = focused.packageName
@@ -1001,6 +985,56 @@ class OpenDictateAccessibilityService : AccessibilityService() {
             Toast.makeText(this, R.string.command_microphone_unavailable, Toast.LENGTH_SHORT).show()
             false
         }
+    }
+
+    private fun onMenuActionTapped(action: MenuAction, alternatePostProcessing: Boolean) = when (action) {
+        MenuAction.LAST_DICTATION -> onLastDictationTapped()
+        MenuAction.PASTE_LAST -> onPasteLastTapped()
+        MenuAction.VOICE_EDIT -> onTransformationTapped()
+        MenuAction.ADD_TO_DICTIONARY -> onAddToDictionaryTapped()
+        MenuAction.ALTERNATE_DICTATION -> onAlternateDictationTapped(alternatePostProcessing)
+        MenuAction.AGENT_COMMAND -> onAgentCommandTapped()
+    }
+
+    /** Rewrites the selection, or the whole text, by the user's own request; nothing is recorded. */
+    private fun onMenuPromptTapped(prompt: MenuItem.Prompt) {
+        if (DictationStateBus.state.value.isActive) return
+        setOverlayMenuExpanded(false)
+        val route = (application as OpenDictateApplication).textRoute()
+        if (route == null) {
+            startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return
+        }
+        val focused = findFocusedEditable()
+        if (focused?.isTextInput() != true || !focused.isFocused || !appFilter.allows(focused.packageName)) return
+        val target = editTarget(focused, ::showOverlayError) ?: return
+        editableSnapshot = target.replacementSnapshot
+        clearPendingTextRestoration()
+        targetPackage = focused.packageName
+        activeSessionId = 0L
+        ignoredSessionId = 0L
+        transcriptDelivery.reset()
+        menuPrompt?.start(route, target.sourceText, prompt.instruction) { message ->
+            Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /** The text an edit replaces: the selection, or the whole field. [showError] explains a field that has none. */
+    private fun editTarget(focused: AccessibilityNodeInfo, showError: (Int) -> Unit): TextTransformationTarget? {
+        if (focused.isPassword) {
+            showError(R.string.error_password_field_transformation)
+            return null
+        }
+        val target = focused.captureEditableText().transformationTarget()
+        if (target == null) {
+            showError(R.string.error_nothing_to_transform)
+            return null
+        }
+        if (target.sourceText.length > MAX_TRANSFORMATION_CHARS) {
+            showError(R.string.error_text_too_long)
+            return null
+        }
+        return target
     }
 
     private fun onAddToDictionaryTapped() {
@@ -1144,7 +1178,7 @@ class OpenDictateAccessibilityService : AccessibilityService() {
         if (DictationStateBus.state.value.isActive) return
         overlayVisibilitySession.dismiss()
         overlayMenuExpanded = false
-        overlay?.setMenuState(expanded = false)
+        overlay?.setMenuState(available = menuItems.isNotEmpty(), expanded = false)
         removeOverlay()
     }
 
@@ -1157,7 +1191,7 @@ class OpenDictateAccessibilityService : AccessibilityService() {
         if (overlayMenuExpanded == expanded) return
         overlayMenuExpanded = expanded
         if (expanded) overlayMenu?.scrollTo(0, 0)
-        overlay?.setMenuState(expanded = overlayMenuExpanded)
+        overlay?.setMenuState(available = menuItems.isNotEmpty(), expanded = overlayMenuExpanded)
         if (!expanded) removeMenuOverlay()
         scheduleOverlayUpdate()
     }
@@ -1205,6 +1239,8 @@ class OpenDictateAccessibilityService : AccessibilityService() {
     }
 
     private fun stopDictation() {
+        // A request from the menu has nothing to stop; it finishes or is cancelled.
+        if (menuPrompt?.owns(DictationStateBus.state.value) == true) return
         startService(
             Intent(this, DictationForegroundService::class.java)
                 .setAction(DictationForegroundService.ACTION_STOP),
@@ -1215,6 +1251,10 @@ class OpenDictateAccessibilityService : AccessibilityService() {
         val state = DictationStateBus.state.value
         if (!state.isActive) return
         ignoredSessionId = state.sessionId
+        if (menuPrompt?.owns(state) == true) {
+            menuPrompt?.cancel()
+            return
+        }
         if (state.shouldRestoreTextOnCancellation()) {
             editableSnapshot?.let(pendingTextRestoration::begin)
             restoreEditableSnapshot()

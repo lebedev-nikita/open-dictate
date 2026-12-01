@@ -110,6 +110,13 @@ in the root `.env`.
 Servers and tool lists live in `SettingsStore`, tokens in `McpSecrets`; never log
 commands, tool arguments, tool answers or tokens.
 
+The long-press menu is the user's `OverlayMenu` (device-local, outside Drive sync):
+the app's actions in the user's order, any of them removable, and requests the user
+wrote. A request rewrites the selection or the whole field through the text model, as
+voice editing does, but records nothing, so `MenuPromptSession` runs it in the
+accessibility service, without the microphone's foreground service, under the same
+session states, cancellation and insertion guards.
+
 Partial live text is cumulative. `EditableTextSnapshot.compose()` always
 replaces the selection captured at session start, so every delta replaces the
 previous partial result instead of appending it. Keep the target-package check

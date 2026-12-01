@@ -94,30 +94,18 @@ internal object OverlayMotion {
     ): Int = heightPx(density, showMenu, showTransformation) +
         2 * verticalShadowInsetPx(density)
 
-    fun menuHeightPx(
-        density: Float,
-        showTransformation: Boolean,
-        showDictionary: Boolean = false,
-        showAgentCommand: Boolean = false,
-    ): Int {
-        val actions = 3 + listOf(showTransformation, showDictionary, showAgentCommand).count { it }
-        return actions * actionHeightPx(density) + (actions - 1) * gapPx(density)
-    }
+    /** The height of [actions] menu lines and the gaps between them. */
+    fun menuHeightPx(density: Float, actions: Int): Int =
+        actions * actionHeightPx(density) + (actions - 1).coerceAtLeast(0) * gapPx(density)
 
-    fun menuWindowHeightPx(
-        density: Float,
-        showTransformation: Boolean,
-        showDictionary: Boolean = false,
-        showAgentCommand: Boolean = false,
-    ): Int = menuHeightPx(density, showTransformation, showDictionary, showAgentCommand) +
-        2 * verticalShadowInsetPx(density)
+    fun menuWindowHeightPx(density: Float, actions: Int): Int =
+        menuHeightPx(density, actions) + 2 * verticalShadowInsetPx(density)
 
     data class MenuWindowLayout(val height: Int, val offsetY: Int)
 
     /** Keep the button fixed; scroll menu contents when neither side fits the full list. */
     fun menuWindowLayout(
-        primaryOffsetY: Int, displayHeightPx: Int, density: Float,
-        showTransformation: Boolean, showDictionary: Boolean = false, showAgentCommand: Boolean = false,
+        primaryOffsetY: Int, displayHeightPx: Int, density: Float, actions: Int,
         appearance: DictationButtonAppearance = DictationButtonAppearance(), topInsetPx: Int = 0,
     ): MenuWindowLayout {
         val minimumTop = maxOf(dpToPx(TOP_MARGIN_DP, density), topInsetPx)
@@ -126,7 +114,7 @@ internal object OverlayMotion {
         val aboveOffset = primaryOffset + appearance.touchDiameterPx(density) + gapPx(density)
         val aboveSpace = (displayHeightPx - aboveOffset - minimumTop).coerceAtLeast(1)
         val belowSpace = (primaryOffset - gapPx(density) + 2 * verticalShadowInsetPx(density)).coerceAtLeast(1)
-        val fullHeight = menuWindowHeightPx(density, showTransformation, showDictionary, showAgentCommand)
+        val fullHeight = menuWindowHeightPx(density, actions)
         val above = fullHeight <= aboveSpace || (fullHeight > belowSpace && aboveSpace >= belowSpace)
         val height = min(fullHeight, if (above) aboveSpace else belowSpace)
         return MenuWindowLayout(height, if (above) aboveOffset else
@@ -138,14 +126,11 @@ internal object OverlayMotion {
         primaryOffsetY: Int,
         displayHeightPx: Int,
         density: Float,
-        showTransformation: Boolean,
-        showDictionary: Boolean = false,
+        actions: Int,
         appearance: DictationButtonAppearance = DictationButtonAppearance(),
         topInsetPx: Int = 0,
-    ): Int {
-        return menuWindowLayout(primaryOffsetY, displayHeightPx, density, showTransformation,
-            showDictionary, appearance = appearance, topInsetPx = topInsetPx).offsetY
-    }
+    ): Int = menuWindowLayout(primaryOffsetY, displayHeightPx, density, actions,
+        appearance = appearance, topInsetPx = topInsetPx).offsetY
 
     fun actionHeightPx(density: Float): Int = dpToPx(ACTION_HEIGHT_DP, density)
 
