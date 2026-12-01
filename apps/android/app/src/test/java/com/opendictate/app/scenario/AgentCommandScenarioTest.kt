@@ -8,6 +8,7 @@ import com.opendictate.app.model.DictationCommand
 import com.opendictate.app.model.PhoneButton
 import com.opendictate.app.model.TranscriptionModel
 import com.opendictate.app.scenario.ScenarioPhone.Companion.LOG_BUTTON
+import com.opendictate.app.scenario.ScenarioPhone.Companion.SIDE_KEY
 import com.opendictate.app.service.DictationPhase
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -127,7 +128,7 @@ internal class AgentCommandScenarioTest : PhoneScenario() {
         awaitOutcome()
     }
 
-    @Test fun `the long-press menu starts a command and a tap on its banner finishes it`() {
+    @Test fun `the actions menu starts a command and a tap on its banner finishes it`() {
         phone.screen.focus(field)
         phone.awaitButton(R.string.overlay_start_dictation_with_actions)
 
@@ -139,6 +140,59 @@ internal class AgentCommandScenarioTest : PhoneScenario() {
 
         awaitOutcome()
         assertEquals("Note: ", field.value)
+    }
+
+    @Test fun `without a field a phone button opens the actions menu with only the agent's command`() {
+        phone.bind(ButtonAction.MENU, LOG_BUTTON, ButtonGesture.PRESS)
+        phone.screen.open("com.example.launcher")
+
+        phone.press(LOG_BUTTON)
+        phone.await("the menu to open") { phone.menu.isNotEmpty() }
+        assertEquals("Nothing that types is offered without a field",
+            listOf(phone.text(R.string.overlay_agent_command_description)), phone.menu)
+        assertNull("The menu stands alone, without the button above the keyboard", phone.buttonLabel)
+
+        phone.tapMenu(R.string.overlay_agent_command_description)
+        awaitCommandRecording()
+        assertTrue("The menu closes when the command starts", phone.menu.isEmpty())
+        phone.say("add milk to the list")
+        phone.tapBanner()
+
+        awaitOutcome()
+    }
+
+    @Test fun `the actions menu without a field closes on the same gesture, a touch elsewhere or a focused field`() {
+        phone.bind(ButtonAction.MENU, SIDE_KEY, ButtonGesture.PRESS)
+        phone.screen.open("com.example.launcher")
+
+        phone.press(SIDE_KEY)
+        phone.await("the menu to open") { phone.menu.isNotEmpty() }
+        phone.press(SIDE_KEY)
+        phone.await("the same gesture to close the menu") { phone.menu.isEmpty() }
+
+        phone.press(SIDE_KEY)
+        phone.await("the menu to open again") { phone.menu.isNotEmpty() }
+        phone.touchOutsideMenu()
+        assertTrue("A touch elsewhere closes the menu", phone.menu.isEmpty())
+
+        phone.press(SIDE_KEY)
+        phone.await("the menu to open again") { phone.menu.isNotEmpty() }
+        phone.screen.focus(field)
+        phone.await("a focused field to close the menu without a field") { phone.menu.isEmpty() }
+        phone.awaitButton(R.string.overlay_start_dictation_with_actions)
+        assertEquals(0, phone.openAi.requestCount)
+    }
+
+    @Test fun `a locked phone opens no actions menu without a field`() {
+        phone.bind(ButtonAction.MENU, LOG_BUTTON, ButtonGesture.PRESS)
+        phone.screen.open("com.example.launcher")
+        phone.lock()
+
+        phone.press(LOG_BUTTON)
+        phone.advance(200)
+
+        assertTrue(phone.menu.isEmpty())
+        assertEquals(phone.text(R.string.agent_command_locked), phone.toast)
     }
 
     @Test fun `swiping the banner away cancels the command before anything is sent`() {

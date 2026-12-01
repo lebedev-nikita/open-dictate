@@ -104,6 +104,8 @@ class OpenDictateAccessibilityService : AccessibilityService() {
     private var overlayUpdateScheduled = false
     private val overlayVisibilitySession = OverlayVisibilitySession()
     private var overlayMenuExpanded = false
+    /** Whether the open menu has no field: it stands alone above the bottom of the screen with the agent's lines. */
+    private var menuWithoutField = false
     /** The menu as the user arranged it, and the lines of it the focused field allows now. */
     private var menuSettings = OverlayMenu()
     private var menuSettingsObserver: Closeable? = null
@@ -182,6 +184,7 @@ class OpenDictateAccessibilityService : AccessibilityService() {
             context = this,
             onAction = ::onMenuActionTapped,
             onPrompt = ::onMenuPromptTapped,
+            onOutsideTouch = ::onMenuOutsideTouched,
         )
         menuPrompt = MenuPromptSession(application as OpenDictateApplication, scope)
         scope.launch {
@@ -344,7 +347,8 @@ class OpenDictateAccessibilityService : AccessibilityService() {
         // A key keeps its usual behavior when none of its actions can start; only a fresh press with
         // no session queries the focused field, keeping repeats cheap.
         val startable = button !is PhoneButton.Key || sessionActive ||
-            gestures.any { buttonBindings.actionFor(button, it)?.needsField == false } || hasReadyField()
+            gestures.any { gesture -> buttonBindings.actionFor(button, gesture)?.let(::worksWithoutField) == true } ||
+            hasReadyField()
         return channel.recognizer.onDown(timeMs, gestures, button.keepsShortPress, sessionActive, startable)
     }
 
@@ -428,15 +432,39 @@ class OpenDictateAccessibilityService : AccessibilityService() {
         }
     }
 
+    /** Whether [action] does something with no field focused: the agent's command, and the menu while it holds that command. */
+    private fun worksWithoutField(action: ButtonAction): Boolean = when (action) {
+        ButtonAction.AGENT_COMMAND -> true
+        ButtonAction.MENU -> overlayMenuExpanded || !SystemTriggers.isLocked(this) && menuItemsWithoutField().isNotEmpty()
+        ButtonAction.DICTATION, ButtonAction.ALTERNATE_DICTATION, ButtonAction.VOICE_EDIT -> false
+    }
+
     /**
-     * Opens the menu of the button above the keyboard, as holding that button does, or closes it.
-     * The button shows with its menu even where the user hid it, and goes again when the menu closes.
+     * Opens the actions menu, as holding the button above the keyboard does, or closes it. The button
+     * shows with its menu even where the user hid it, and goes again when the menu closes.
      */
     private fun toggleMenuFromButton(noFieldHintDelayMs: Long) {
         if (DictationStateBus.state.value.isActive) return
-        if (!overlayMenuExpanded && !hasReadyField()) return postNoFieldHint(R.string.menu_no_field, noFieldHintDelayMs)
-        setOverlayMenuExpanded(!overlayMenuExpanded)
+        when {
+            overlayMenuExpanded -> setOverlayMenuExpanded(false)
+            hasReadyField() -> setOverlayMenuExpanded(true)
+            else -> openMenuWithoutField(noFieldHintDelayMs)
+        }
     }
+
+    /**
+     * Without a field the menu offers only what works anywhere, the agent's command, and stands
+     * alone at the bottom of the screen. A locked phone gets no menu, as it gets no command.
+     */
+    private fun openMenuWithoutField(noFieldHintDelayMs: Long) {
+        if (menuItemsWithoutField().isEmpty()) return postNoFieldHint(R.string.menu_no_field, noFieldHintDelayMs)
+        if (SystemTriggers.isLocked(this)) return postNoFieldHint(R.string.agent_command_locked, noFieldHintDelayMs)
+        menuWithoutField = true
+        setOverlayMenuExpanded(true)
+    }
+
+    private fun menuItemsWithoutField(): List<MenuItem> =
+        menuSettings.visible(MenuContext.withoutField(agentAvailable = settings.assistantCommandsAvailable))
 
     private fun postNoFieldHint(message: Int, delayMs: Long) {
         handler.removeCallbacks(showNoFieldHint)
@@ -537,6 +565,11 @@ class OpenDictateAccessibilityService : AccessibilityService() {
             keyboardFreeFocus.check(held, SystemClock.elapsedRealtime())
         }
         val hasTarget = hasEligibleTarget || keyboardFreeState == FieldFocus.Held
+        if (overlayMenuExpanded && menuWithoutField) {
+            // A field, a session or a locked screen closes the menu opened without a field.
+            if (!hasTarget && !fieldSessionActive && showMenuWithoutField()) return@Runnable
+            setOverlayMenuExpanded(false)
+        }
         if (overlayVisibilitySession.shouldShow(hasTarget, settings.floatingButtonVisible, fieldSessionActive || overlayMenuExpanded)) {
             showSessionIndicator(ime, requireNotNull(focused))
         } else if (keyboardFreeState is FieldFocus.Waiting) {
@@ -656,20 +689,37 @@ class OpenDictateAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun showOrMoveMenuOverlay(primaryOffsetY: Int) {
+    /** Shows the menu opened without a field, with what it offers now; false when it offers nothing. */
+    private fun showMenuWithoutField(): Boolean {
+        if (SystemTriggers.isLocked(this)) return false
+        menuItems = menuItemsWithoutField()
+        if (menuItems.isEmpty()) return false
+        // The button of a field that has just gone leaves; the menu stands alone.
+        if (overlayAttached) removeOverlay()
+        showOrMoveMenuOverlay(primaryOffsetY = null)
+        return true
+    }
+
+    /** Places the menu beside the button at [primaryOffsetY], or alone at the bottom of the screen without one. */
+    private fun showOrMoveMenuOverlay(primaryOffsetY: Int?) {
         val view = overlayMenu ?: return
         view.setPrimaryPostProcessingEnabled(settings.postProcessing.forMode(settings.model).enabled)
         view.setItems(menuItems)
         val density = resources.displayMetrics.density
         val width = OverlayMotion.windowWidthPx(density, showMenu = true)
-        val menuLayout = OverlayMotion.menuWindowLayout(
-            primaryOffsetY = primaryOffsetY,
-            displayHeightPx = resources.displayMetrics.heightPixels,
-            density = density,
-            actions = menuItems.size,
-            appearance = settings.dictationButtonAppearance,
-            topInsetPx = overlayTopInsetPx,
-        )
+        val displayHeight = resources.displayMetrics.heightPixels
+        val menuLayout = if (primaryOffsetY == null) {
+            OverlayMotion.standaloneMenuWindowLayout(displayHeight, density, menuItems.size, overlayTopInsetPx)
+        } else {
+            OverlayMotion.menuWindowLayout(
+                primaryOffsetY = primaryOffsetY,
+                displayHeightPx = displayHeight,
+                density = density,
+                actions = menuItems.size,
+                appearance = settings.dictationButtonAppearance,
+                topInsetPx = overlayTopInsetPx,
+            )
+        }
         val height = menuLayout.height
         val y = menuLayout.offsetY
         val x = OverlayMotion.windowLeftPx(resources.displayMetrics.widthPixels, width,
@@ -692,7 +742,9 @@ class OpenDictateAccessibilityService : AccessibilityService() {
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                     WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                    // The menu without a field has no button to close it; a touch elsewhere does.
+                    (if (primaryOffsetY == null) WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH else 0),
                 PixelFormat.TRANSLUCENT,
             ).apply {
                 gravity = Gravity.LEFT or Gravity.BOTTOM
@@ -761,7 +813,7 @@ class OpenDictateAccessibilityService : AccessibilityService() {
             }
         }
 
-        if (overlayMenuExpanded) {
+        if (overlayMenuExpanded && !menuWithoutField) {
             showOrMoveMenuOverlay(nextOffsetY)
         }
 
@@ -1187,9 +1239,15 @@ class OpenDictateAccessibilityService : AccessibilityService() {
         setOverlayMenuExpanded(!overlayMenuExpanded)
     }
 
+    /** A touch elsewhere closes the menu opened without a field; beside the keyboard the menu stays. */
+    private fun onMenuOutsideTouched() {
+        if (menuWithoutField) setOverlayMenuExpanded(false)
+    }
+
     private fun setOverlayMenuExpanded(expanded: Boolean) {
         if (overlayMenuExpanded == expanded) return
         overlayMenuExpanded = expanded
+        if (!expanded) menuWithoutField = false
         if (expanded) overlayMenu?.scrollTo(0, 0)
         overlay?.setMenuState(available = menuItems.isNotEmpty(), expanded = overlayMenuExpanded)
         if (!expanded) removeMenuOverlay()

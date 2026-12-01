@@ -15,7 +15,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Each way to turn speech into text, and the long-press menu's actions on a transcript. */
+/** Each way to turn speech into text, and the actions menu's actions on a transcript. */
 internal class DictationModeScenarioTest : PhoneScenario() {
     private val field = FakeField(text = "Note: ")
 
@@ -296,7 +296,7 @@ internal class DictationModeScenarioTest : PhoneScenario() {
         phone.await("the button to leave with its menu") { phone.buttonLabel == null && phone.menu.isEmpty() }
     }
 
-    @Test fun `a button bound to the menu asks for a field when none is focused`() {
+    @Test fun `without a field or an agent tool a button bound to the menu opens nothing`() {
         phone.bind(ButtonAction.MENU, LOG_BUTTON, ButtonGesture.PRESS)
 
         phone.press(LOG_BUTTON)

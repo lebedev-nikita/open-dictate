@@ -64,7 +64,7 @@ Meeting audio never touches disk; transcripts stay local, outside Drive.
    adds the container only for the accurate path.
 
 Phone buttons are bound per action: `ButtonBindings` gives dictation, the
-alternate dictation, voice editing, the AI agent command and the overlay's menu
+alternate dictation, voice editing, the AI agent command and the actions menu
 each at most one button and gesture (press, hold or double press), and a button's gesture runs one
 action. Buttons are keys Android reports or buttons that Android withholds from
 apps, such as the OnePlus Plus Key: with adb-granted `READ_LOGS`, `LogButton`
@@ -81,7 +81,7 @@ button; the accessibility service runs the actions, and the agent command runs i
 `CommandSession` and ends on release after a hold. One banner at the top shows
 the command from its recording to its outcome; Android starts a background
 microphone only behind a visible window, so the banner comes first. The
-long-press menu and `AgentCommandTileService` (Quick Settings, which closes the
+actions menu and `AgentCommandTileService` (Quick Settings, which closes the
 shade first) start the same command; a second tap of the tile or the banner's
 stop finishes it. The button above the keyboard never shows a command. An outcome swiped up, or left alone,
 moves to the agent's notification; swiped aside it closes. Keep the log out of the app otherwise: no reader
@@ -110,9 +110,12 @@ in the root `.env`.
 Servers and tool lists live in `SettingsStore`, tokens in `McpSecrets`; never log
 commands, tool arguments, tool answers or tokens.
 
-The long-press menu is the user's `OverlayMenu` (device-local, outside Drive sync):
+The actions menu is the user's `OverlayMenu` (device-local, outside Drive sync):
 the app's actions in the user's order, any of them removable, and requests the user
-wrote. A request rewrites the selection or the whole field through the text model, as
+wrote. Holding the button above the keyboard opens it beside that button; a phone
+button opens it there too, or, without a text field, alone at the bottom of the
+screen with only the lines that need no field (the agent command), closed by a touch
+elsewhere and refused on a locked phone. A request rewrites the selection or the whole field through the text model, as
 voice editing does, but records nothing, so `MenuPromptSession` runs it in the
 accessibility service, without the microphone's foreground service, under the same
 session states, cancellation and insertion guards.

@@ -72,9 +72,9 @@ import com.opendictate.app.model.MenuItem
 import com.opendictate.app.model.OverlayMenu
 
 /**
- * The long-press menu of the button above the keyboard: the lines it holds, in order, and what can
- * be added. Actions removed here return in the add list; the user's own requests are edited and
- * deleted in their sheet.
+ * The actions menu, which holding the button above the keyboard or a phone button opens: the lines
+ * it holds, in order, and what can be added. Actions removed here return in the add list; the
+ * user's own requests are edited and deleted in their sheet.
  */
 @Composable
 internal fun OverlayMenuScreen(
@@ -94,6 +94,8 @@ internal fun OverlayMenuScreen(
         Column(Modifier.widthIn(max = 680.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 20.dp)) {
             ScreenHeader(stringResource(R.string.overlay_menu_title), onBack)
             Column(Modifier.padding(horizontal = 16.dp)) {
+                Text(stringResource(R.string.overlay_menu_intro), Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
+                    style = MaterialTheme.typography.bodyMedium, color = SettingsMuted)
                 if (menu.items.isEmpty()) {
                     Text(stringResource(R.string.overlay_menu_empty), Modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp),
                         style = MaterialTheme.typography.bodyMedium, color = SettingsMuted)

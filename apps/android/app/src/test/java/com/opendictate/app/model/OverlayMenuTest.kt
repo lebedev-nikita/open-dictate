@@ -27,6 +27,13 @@ class OverlayMenuTest {
             menu.visible(MenuContext(hasText = true, hasSelection = false, agentAvailable = false)).map { it.key })
     }
 
+    @Test fun `without a field only the agent's command stays`() {
+        val menu = OverlayMenu(OverlayMenu.DEFAULT_ITEMS + polite)
+        assertEquals(listOf(MenuAction.AGENT_COMMAND.id), menu.visible(MenuContext.withoutField(agentAvailable = true)).map { it.key })
+        assertTrue(menu.visible(MenuContext.withoutField(agentAvailable = false)).isEmpty())
+        assertTrue(OverlayMenu().remove(MenuAction.AGENT_COMMAND.id).visible(MenuContext.withoutField(agentAvailable = true)).isEmpty())
+    }
+
     @Test fun `a removed action can be added back once, at the end`() {
         val removed = OverlayMenu().remove(MenuAction.PASTE_LAST.id)
         assertEquals(listOf(MenuAction.PASTE_LAST), removed.removedActions)

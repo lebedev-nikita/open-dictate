@@ -127,11 +127,6 @@ internal fun settingsEntries(state: MainUiState): List<SettingsEntry> {
         add(SettingsEntry(OVERLAY_BUTTON, s(R.string.dictation_button_appearance), listOf(start, overlay),
             "${s(R.string.dictation_button_size)} ${s(R.string.dictation_button_position)}"))
         add(SettingsEntry(OVERLAY_BUTTON, s(R.string.gestures_title), listOf(start, overlay), s(R.string.gestures_summary)))
-        add(SettingsEntry(OVERLAY_MENU, menu, listOf(start, overlay), s(R.string.settings_search_terms_overlay_menu)))
-        val inMenu = listOf(start, overlay, menu)
-        add(SettingsEntry(OVERLAY_MENU, s(R.string.overlay_edit_text), inMenu, s(R.string.overlay_menu_with_text)))
-        add(SettingsEntry(OVERLAY_MENU, s(R.string.overlay_menu_new_prompt), inMenu,
-            "${s(R.string.overlay_menu_new_prompt_hint)} ${s(R.string.overlay_menu_prompt_instruction)}"))
         add(SettingsEntry(PHONE_BUTTONS, phoneButtons, listOf(start),
             "${s(R.string.settings_search_terms_phone_buttons)} ${s(R.string.phone_buttons_intro)}"))
         add(SettingsEntry(PHONE_BUTTONS, s(R.string.button_action_menu), listOf(start, phoneButtons),
@@ -140,6 +135,12 @@ internal fun settingsEntries(state: MainUiState): List<SettingsEntry> {
             add(SettingsEntry(PHONE_BUTTONS, s(R.string.double_press_window_title), listOf(start, phoneButtons),
                 s(R.string.double_press_window_hint)))
         }
+        add(SettingsEntry(OVERLAY_MENU, menu, listOf(start),
+            "${s(R.string.settings_search_terms_overlay_menu)} ${s(R.string.overlay_menu_intro)}"))
+        val inMenu = listOf(start, menu)
+        add(SettingsEntry(OVERLAY_MENU, s(R.string.overlay_edit_text), inMenu, s(R.string.overlay_menu_with_text)))
+        add(SettingsEntry(OVERLAY_MENU, s(R.string.overlay_menu_new_prompt), inMenu,
+            "${s(R.string.overlay_menu_new_prompt_hint)} ${s(R.string.overlay_menu_prompt_instruction)}"))
         add(SettingsEntry(APP_FILTER, s(R.string.app_filter_title), listOf(start), s(R.string.settings_search_terms_app_filter)))
         add(SettingsEntry(EXTERNAL_DICTATION, s(R.string.external_dictation_title), listOf(start),
             s(R.string.external_dictation_subtitle)))

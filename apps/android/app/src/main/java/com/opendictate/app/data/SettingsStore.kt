@@ -259,7 +259,7 @@ class SettingsStore(context: Context) {
         set(value) = saveSynced { putString("postprocessingOptions", value.toJson()) }
 
     /**
-     * The lines of the button's long-press menu, with the user's own requests. Device-local. The
+     * The lines of the actions menu, with the user's own requests. Device-local. The
      * earlier switch that only hid voice editing becomes this menu on first read.
      */
     var overlayMenu: OverlayMenu

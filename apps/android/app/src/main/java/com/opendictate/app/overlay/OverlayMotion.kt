@@ -121,6 +121,17 @@ internal object OverlayMotion {
             primaryOffset - height + 2 * verticalShadowInsetPx(density) - gapPx(density))
     }
 
+    /**
+     * The menu opened without a field: it stands alone above the bottom of the screen, where the
+     * button stands above the keyboard, and scrolls when the list does not fit.
+     */
+    fun standaloneMenuWindowLayout(displayHeightPx: Int, density: Float, actions: Int, topInsetPx: Int = 0): MenuWindowLayout {
+        val offsetY = dpToPx(KEYBOARD_CLEARANCE_DP, density) - verticalShadowInsetPx(density)
+        val minimumTop = maxOf(dpToPx(TOP_MARGIN_DP, density), topInsetPx)
+        val space = (displayHeightPx - offsetY - minimumTop).coerceAtLeast(1)
+        return MenuWindowLayout(min(menuWindowHeightPx(density, actions), space), offsetY)
+    }
+
     /** Places the menu beside the fixed button, above it when there is room. */
     fun menuWindowOffsetY(
         primaryOffsetY: Int,

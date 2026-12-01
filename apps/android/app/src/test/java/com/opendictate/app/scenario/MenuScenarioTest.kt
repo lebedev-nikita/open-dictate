@@ -8,7 +8,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
 
-/** The long-press menu as the user arranged it, and the requests they wrote for it. */
+/** The actions menu as the user arranged it, and the requests they wrote for it. */
 internal class MenuScenarioTest : PhoneScenario() {
     private val polite = MenuItem.Prompt("polite", "Polite", "make it polite")
 

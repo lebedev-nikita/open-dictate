@@ -14,6 +14,7 @@ import android.os.Process
 import android.os.SystemClock
 import android.speech.RecognizerIntent
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -257,11 +258,20 @@ internal class ScenarioPhone : AutoCloseable {
         advance(100)
     }
 
-    /** Labels of the actions in the open long-press menu, top to bottom. */
+    /** Labels of the actions in the open actions menu, top to bottom. */
     val menu: List<String>
         get() = menuActions().map { it.contentDescription.toString() }
 
     fun tapMenu(label: Int) = tapMenu(text(label))
+
+    /** A tap anywhere outside the open menu, which Android reports to a window that watches for it. */
+    fun touchOutsideMenu() {
+        val menu = windows().filterIsInstance<DictationOverlayMenuView>().single()
+        val outside = MotionEvent.obtain(SystemClock.uptimeMillis(), SystemClock.uptimeMillis(), MotionEvent.ACTION_OUTSIDE, 0f, 0f, 0)
+        menu.dispatchTouchEvent(outside)
+        outside.recycle()
+        settle()
+    }
 
     /** Taps the line named [label], such as a request the user wrote. */
     fun tapMenu(label: String) {

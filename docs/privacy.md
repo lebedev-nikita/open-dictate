@@ -237,7 +237,7 @@ Google Account. See [setup and conflict behavior](https://github.com/lebedev-nik
   method window, and update its text. When you explicitly start a text
   transformation, the selected text—or the focused field's text when there is
   no selection—and your spoken instruction are sent directly to OpenAI. A request
-  you wrote for the long-press menu sends the same text with its saved
+  you wrote for the actions menu sends the same text with its saved
   instruction, and nothing is recorded. Those requests stay on the device and
   are not included in Google Drive sync. Other screen contents are not
   collected, persisted, or transmitted.
@@ -297,7 +297,7 @@ Google Account. See [setup and conflict behavior](https://github.com/lebedev-nik
   locally and cleared when you turn the setting off. Requested transcripts are
   saved to history like other dictations, and their audio is deleted after use.
 - When you choose Add to OpenDictate dictionary from Android's text selection
-  menu, the floating button's long-press menu, or Android's Share menu, only
+  menu, the actions menu, or Android's Share menu, only
   the selected or shared text is saved in app-private preferences. The
   dictionary is sent directly to OpenAI as transcription context during later
   dictations.

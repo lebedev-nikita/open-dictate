@@ -31,17 +31,19 @@ no backend, analytics or account to create.
   Punctuation and value-formatting settings stay available when it is off; changing
   the default preserves those rules.
 - Start one recording with the opposite post-processing setting from the bottom of
-  Android's long-press menu. macOS offers a separate processed dictation action and
+  Android's actions menu. macOS offers a separate processed dictation action and
   configurable shortcut. These actions use Accurate and leave the main mode unchanged.
   If all processing rules are off, the one-session **With post-processing** action uses punctuation correction.
 - Voice-directed editing of the selection, or the whole field without a selection,
   using the shared text model (GPT-6 Luna by default).
-- Android: an editable long-press menu. Remove, re-add and reorder its actions, and add
-  your own written requests that rewrite the selection or the field with the text model.
+- Android: an editable actions menu, opened by holding the button above the keyboard or
+  by a phone button. Remove, re-add and reorder its actions, and add your own written
+  requests that rewrite the selection or the field with the text model. Opened by a
+  phone button without a text field, it offers only the agent command.
 - Configurable Accurate post-processing with punctuation and editable value-format examples, a transcription dictionary, local history with request durations and on-device search.
 - Android AI agent commands: a spoken command calls one tool of your MCP servers. Start it
   from a phone button, Android's accessibility button, a fingerprint swipe, the digital
-  assistant gesture, a launcher shortcut, the long-press menu or a Quick Settings tile.
+  assistant gesture, a launcher shortcut, the actions menu or a Quick Settings tile.
 - English/Russian settings, automatic speech language detection and language hints.
 - Focus guards prevent delayed text from being inserted in another field or app.
 - Optional [ChatGPT plan usage](docs/chatgpt-plan.md) for Luna text processing; transcription still requires an API key.
@@ -120,7 +122,7 @@ to your OpenAI API project. See [macOS documentation](apps/macos/README.md).
    service in the system accessibility settings.
 3. Open a text field and tap the overlay to dictate. Long-press for voice editing,
    the dictionary, last recording retry and paste-last actions. Choose and order the
-   menu's items in Settings → Button above the keyboard → Button menu.
+   menu's items in Settings → Ways to start → Actions menu.
 
 The overlay appears while the keyboard and an editable field are present.
 Tap again to finish and transcribe. Closing the keyboard cancels the active

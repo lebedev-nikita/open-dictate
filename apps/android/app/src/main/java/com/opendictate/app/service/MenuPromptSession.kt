@@ -14,7 +14,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * A request the user wrote in the long-press menu, run on the field's text. It records nothing, so
+ * A request the user wrote in the actions menu, run on the field's text. It records nothing, so
  * it runs in the accessibility service without the microphone's foreground service, and publishes
  * the same states as voice editing: the button shows its progress, and the accessibility service
  * inserts the result and cancels it.

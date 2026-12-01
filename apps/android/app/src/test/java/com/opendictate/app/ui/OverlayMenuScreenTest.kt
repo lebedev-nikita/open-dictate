@@ -27,7 +27,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Editing the long-press menu in settings: removing, adding, reordering and writing requests. */
+/** Editing the actions menu in settings: removing, adding, reordering and writing requests. */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "en-w412dp-h1200dp-xhdpi")
 class OverlayMenuScreenTest {
