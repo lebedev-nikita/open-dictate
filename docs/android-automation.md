@@ -38,8 +38,8 @@ adb shell pm grant com.opendictate.app android.permission.READ_LOGS
 
 **Settings → Ways to start → Phone buttons and gestures** lists the actions a
 button can run: dictation, dictation with the opposite post-processing setting,
-editing text by voice, and a command for the AI agent. Choose a button and a
-gesture for each:
+editing text by voice, a command for the AI agent, and the menu of actions that
+holding the button above the keyboard opens. Choose a button and a gesture for each:
 
 - **Press** starts the action; the next press of a bound button finishes it.
 - **Hold** runs the action until you let go.
@@ -53,6 +53,12 @@ button that Android reports as a key is bound by its first press under
 changes the volume, and a key works as usual when none of its actions can start.
 Field actions start with or without an open keyboard when a button found in the
 log runs them.
+
+The menu needs a text field with the keyboard open. Its gesture opens the menu,
+and the same gesture closes it; the button above the keyboard shows with its
+menu even when it is turned off. With dictation on the Plus Key's press and the
+menu on its double press, the second press cancels the dictation the first one
+started and opens the menu instead.
 
 With log access, **Another button** also finds a button that Android hides.
 Follow its three steps: press the button three times, press both volume buttons,

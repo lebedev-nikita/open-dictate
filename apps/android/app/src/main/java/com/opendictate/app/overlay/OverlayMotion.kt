@@ -185,12 +185,13 @@ internal class OverlayVisibilitySession {
     }
 
     /**
-     * A hidden or dismissed button still appears while a field session runs, so dictation started
-     * by another app or a key always has a visible indicator with stop and cancel.
+     * A hidden or dismissed button still appears while it is [needed]: while a field session runs,
+     * so dictation started by another app or a key always has a visible indicator with stop and
+     * cancel, and while a phone button keeps its menu open.
      */
-    fun shouldShow(hasEligibleTarget: Boolean, alwaysVisible: Boolean = true, fieldSessionActive: Boolean = false): Boolean {
+    fun shouldShow(hasEligibleTarget: Boolean, alwaysVisible: Boolean = true, needed: Boolean = false): Boolean {
         if (!hasEligibleTarget) dismissed = false
-        return hasEligibleTarget && (fieldSessionActive || alwaysVisible && !dismissed)
+        return hasEligibleTarget && (needed || alwaysVisible && !dismissed)
     }
 }
 

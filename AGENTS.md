@@ -64,8 +64,8 @@ Meeting audio never touches disk; transcripts stay local, outside Drive.
    adds the container only for the accurate path.
 
 Phone buttons are bound per action: `ButtonBindings` gives dictation, the
-alternate dictation, voice editing and the AI agent command each at most one
-button and gesture (press, hold or double press), and a button's gesture runs one
+alternate dictation, voice editing, the AI agent command and the overlay's menu
+each at most one button and gesture (press, hold or double press), and a button's gesture runs one
 action. Buttons are keys Android reports or buttons that Android withholds from
 apps, such as the OnePlus Plus Key: with adb-granted `READ_LOGS`, `LogButton`
 runs one logcat filtered to the bound lines' tags and reports presses and, where

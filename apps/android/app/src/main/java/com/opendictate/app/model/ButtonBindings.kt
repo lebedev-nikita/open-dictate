@@ -10,6 +10,8 @@ enum class ButtonAction {
     ALTERNATE_DICTATION,
     VOICE_EDIT,
     AGENT_COMMAND,
+    /** Opens the menu of the button above the keyboard, as holding that button does, or closes it. */
+    MENU,
     ;
 
     val needsField: Boolean get() = this != AGENT_COMMAND
