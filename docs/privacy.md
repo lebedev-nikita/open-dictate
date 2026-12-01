@@ -236,8 +236,11 @@ Google Account. See [setup and conflict behavior](https://github.com/lebedev-nik
 - Accessibility is used to find the focused editable control, detect the input
   method window, and update its text. When you explicitly start a text
   transformation, the selected text—or the focused field's text when there is
-  no selection—and your spoken instruction are sent directly to OpenAI. Other
-  screen contents are not collected, persisted, or transmitted.
+  no selection—and your spoken instruction are sent directly to OpenAI. A request
+  you wrote for the long-press menu sends the same text with its saved
+  instruction, and nothing is recorded. Those requests stay on the device and
+  are not included in Google Drive sync. Other screen contents are not
+  collected, persisted, or transmitted.
 - The app picker reads names and icons of launchable apps installed on the
    device. The app filter mode and separate selections of allowed and excluded
    apps are stored locally as package names. They are not sent to OpenAI or

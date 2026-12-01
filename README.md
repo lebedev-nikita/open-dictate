@@ -36,6 +36,8 @@ no backend, analytics or account to create.
   If all processing rules are off, the one-session **With post-processing** action uses punctuation correction.
 - Voice-directed editing of the selection, or the whole field without a selection,
   using the shared text model (GPT-6 Luna by default).
+- Android: an editable long-press menu. Remove, re-add and reorder its actions, and add
+  your own written requests that rewrite the selection or the field with the text model.
 - Configurable Accurate post-processing with punctuation and editable value-format examples, a transcription dictionary, local history with request durations and on-device search.
 - Android AI agent commands: a spoken command calls one tool of your MCP servers. Start it
   from a phone button, Android's accessibility button, a fingerprint swipe, the digital
@@ -117,7 +119,8 @@ to your OpenAI API project. See [macOS documentation](apps/macos/README.md).
 2. Save your OpenAI API key, grant microphone access and enable the OpenDictate
    service in the system accessibility settings.
 3. Open a text field and tap the overlay to dictate. Long-press for voice editing,
-   the dictionary, last recording retry and paste-last actions.
+   the dictionary, last recording retry and paste-last actions. Choose and order the
+   menu's items in Settings → Button above the keyboard → Button menu.
 
 The overlay appears while the keyboard and an editable field are present.
 Tap again to finish and transcribe. Closing the keyboard cancels the active
@@ -214,7 +217,8 @@ remain draft prereleases until explicitly published.
 ## Privacy and security
 
 The only external service is OpenAI. Voice editing sends only the selected
-text (or whole focused field) and the recorded instruction. History search runs
+text (or whole focused field) and the recorded instruction; a written request from
+the menu sends the same text with its saved instruction. History search runs
 entirely on-device. Unrelated screen contents are not collected. See [PRIVACY.md](PRIVACY.md) and [SECURITY.md](SECURITY.md).
 
 ## License

@@ -14,6 +14,7 @@ import com.opendictate.app.model.DoublePressWindow
 import com.opendictate.app.model.LogButtonSignature
 import com.opendictate.app.model.McpServer
 import com.opendictate.app.model.ModelCatalog
+import com.opendictate.app.model.OverlayMenu
 import com.opendictate.app.model.PostProcessingSettings
 import com.opendictate.app.model.TextApi
 import com.opendictate.app.model.TextApiProtocol
@@ -257,9 +258,25 @@ class SettingsStore(context: Context) {
             ?: PostProcessingSettings()
         set(value) = saveSynced { putString("postprocessingOptions", value.toJson()) }
 
-    var transformationButtonEnabled: Boolean
-        get() = prefs.getBoolean(KEY_TRANSFORMATION_BUTTON_ENABLED, true)
-        set(value) = prefs.edit { putBoolean(KEY_TRANSFORMATION_BUTTON_ENABLED, value) }
+    /**
+     * The lines of the button's long-press menu, with the user's own requests. Device-local. The
+     * earlier switch that only hid voice editing becomes this menu on first read.
+     */
+    var overlayMenu: OverlayMenu
+        get() = OverlayMenu.fromJson(prefs.getString(KEY_OVERLAY_MENU, null))
+            ?: OverlayMenu.legacy(prefs.getBoolean(KEY_TRANSFORMATION_BUTTON_ENABLED, true))
+        set(value) = prefs.edit {
+            putString(KEY_OVERLAY_MENU, value.toJson())
+            remove(KEY_TRANSFORMATION_BUTTON_ENABLED)
+        }
+
+    fun observeOverlayMenu(onChange: (OverlayMenu) -> Unit): Closeable {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key == KEY_OVERLAY_MENU) onChange(overlayMenu)
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        return Closeable { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
 
     var appFilter: AppFilter
         get() = AppFilter(
@@ -418,6 +435,7 @@ class SettingsStore(context: Context) {
         private const val KEY_LANGUAGE = "language"
         private const val KEY_PROMPT = "prompt"
         private const val KEY_TRANSFORMATION_BUTTON_ENABLED = "transformation_button_enabled"
+        private const val KEY_OVERLAY_MENU = "overlay_menu"
         private const val KEY_EXCLUDED_PACKAGES = "excluded_packages"
         private const val KEY_ALLOWED_PACKAGES = "allowed_packages"
         private const val KEY_APP_FILTER_MODE = "app_filter_mode"

@@ -96,6 +96,7 @@ fun OpenDictateApp(viewModel: MainViewModel = viewModel()) {
     var showHardwareButton by rememberSaveable { mutableStateOf(false) }
     var showAgent by rememberSaveable { mutableStateOf(false) }
     var showOverlayButton by rememberSaveable { mutableStateOf(false) }
+    var showOverlayMenu by rememberSaveable { mutableStateOf(false) }
     var showPostProcessing by rememberSaveable { mutableStateOf(false) }
     val settingsScrollState = rememberScrollState()
     val maximumDisplayRefreshRate = LocalView.current.display
@@ -117,13 +118,14 @@ fun OpenDictateApp(viewModel: MainViewModel = viewModel()) {
         if (showAppFilter) viewModel.loadInstalledApps()
     }
     BackHandler(enabled = showHistory || showAppFilter || showErrorHistory || showHardwareButton || showAgent ||
-        showOverlayButton || showPostProcessing) {
+        showOverlayButton || showOverlayMenu || showPostProcessing) {
         when {
             // The agent can be opened from the phone buttons, and returns there.
             showAgent -> showAgent = false
             showHardwareButton -> showHardwareButton = false
             showErrorHistory -> showErrorHistory = false
             showAppFilter -> showAppFilter = false
+            showOverlayMenu -> showOverlayMenu = false
             showOverlayButton -> showOverlayButton = false
             showPostProcessing -> showPostProcessing = false
             else -> showHistory = false
@@ -200,6 +202,18 @@ fun OpenDictateApp(viewModel: MainViewModel = viewModel()) {
                     onSelectedChange = viewModel::setAppSelected,
                     modifier = Modifier.padding(padding),
                 )
+            } else if (showOverlayMenu) {
+                OverlayMenuScreen(
+                    menu = state.overlayMenu,
+                    primaryPostProcessing = state.postProcessing.forMode(state.model).enabled,
+                    hasTextModel = state.hasTextModel,
+                    onBack = { showOverlayMenu = false },
+                    onAdd = viewModel::addMenuAction,
+                    onRemove = viewModel::removeMenuItem,
+                    onMove = viewModel::moveMenuItem,
+                    onSavePrompt = viewModel::saveMenuPrompt,
+                    modifier = Modifier.padding(padding),
+                )
             } else if (showOverlayButton) {
                 OverlayButtonScreen(
                     visible = state.floatingButtonVisible,
@@ -207,6 +221,8 @@ fun OpenDictateApp(viewModel: MainViewModel = viewModel()) {
                     onBack = { showOverlayButton = false },
                     onVisibleChange = viewModel::setFloatingButtonVisible,
                     onAppearanceChange = viewModel::setDictationButtonAppearance,
+                    menuItems = state.overlayMenu.items.size,
+                    onMenu = { showOverlayMenu = true },
                     modifier = Modifier.padding(padding),
                 )
             } else if (showPostProcessing) {

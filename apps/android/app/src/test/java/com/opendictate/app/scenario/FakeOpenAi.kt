@@ -50,6 +50,8 @@ internal class FakeOpenAi : AutoCloseable {
     @Volatile var postProcess: (String) -> String = { it }
     /** How the text model carries out a voice edit of a text. */
     @Volatile var edit: (text: String, instruction: String) -> String = { text, _ -> text }
+    /** What the text model says instead of editing, as it does for a request it cannot carry out. */
+    @Volatile var editMessage: String? = null
     /** What the agent's model answers to a command. */
     @Volatile var agentReply = "Done."
     /** A status other than 200 fails the transcription or the text model with it. */
@@ -100,7 +102,7 @@ internal class FakeOpenAi : AutoCloseable {
         synchronized(lock) { spoken = StringBuilder(words) }
     }
 
-    /** Keeps recognized text from arriving until [release], as a slow network does. */
+    /** Keeps recognized and edited text from arriving until [release], as a slow network does. */
     fun hold() {
         gate = CountDownLatch(1)
     }
@@ -183,7 +185,10 @@ internal class FakeOpenAi : AutoCloseable {
                 val text = input.getString("source_text")
                 val instruction = input.getString("instruction")
                 edits += text to instruction
-                JSONObject().put("transformed_text", edit(text, instruction)).put("message", JSONObject.NULL).toString()
+                gate?.await()
+                val message = editMessage
+                if (message != null) JSONObject().put("transformed_text", text).put("message", message).toString()
+                else JSONObject().put("transformed_text", edit(text, instruction)).put("message", JSONObject.NULL).toString()
             }
             else -> {
                 agentRequests += request.toString()
