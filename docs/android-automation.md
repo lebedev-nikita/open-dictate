@@ -38,7 +38,7 @@ adb shell pm grant com.opendictate.app android.permission.READ_LOGS
 
 **Settings → Ways to start → Phone buttons and gestures** lists the actions a
 button can run: dictation, dictation with the opposite post-processing setting,
-editing text by voice, a command for the AI agent, and the menu of actions that
+editing text by voice, a command for the AI agent, and the actions menu that
 holding the button above the keyboard opens. Choose a button and a gesture for each:
 
 - **Press** starts the action; the next press of a bound button finishes it.
@@ -55,9 +55,11 @@ changes the volume, and a key works as usual when none of its actions can start.
 Field actions start with or without an open keyboard when a button found in the
 log runs them.
 
-The menu needs a text field with the keyboard open. Its gesture opens the menu,
-and the same gesture closes it; the button above the keyboard shows with its
-menu even when it is turned off. With dictation on the Plus Key's press and the
+Its gesture opens the actions menu, and the same gesture closes it. In a text
+field with the keyboard open, the button above the keyboard shows with its menu
+even when it is turned off. Without a text field, the menu stands alone at the
+bottom of the screen with only the agent command, a touch elsewhere closes it,
+and a locked phone does not open it. With dictation on the Plus Key's press and the
 menu on its double press, the second press cancels the dictation the first one
 started and opens the menu instead.
 
@@ -133,8 +135,8 @@ fingerprint swipes, an agent command starts from:
 - **Launcher shortcut**: hold the OpenDictate icon for **Agent command**, put it
   on the home screen, or choose it in an app or phone setting that opens
   shortcuts. It exists while an MCP server has enabled tools.
-- **Quick Settings tile** and the long-press menu of the button above the
-  keyboard.
+- **Quick Settings tile** and the actions menu, from the button above the
+  keyboard or, without a text field, from a phone button bound to the menu.
 - **Commands from other apps**: the `AGENT_*` actions below.
 
 These triggers, unlike phone buttons, also work on the lock screen, so they

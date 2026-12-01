@@ -216,7 +216,7 @@
     <string name="settings_search_terms_replacements">replace, substitute, autocorrect</string>
     <string name="settings_search_terms_agent">MCP, server, tools, assistant</string>
     <string name="settings_search_terms_overlay">microphone, floating, size, position, swipe, hold</string>
-    <string name="settings_search_terms_overlay_menu">long press, actions</string>
+    <string name="settings_search_terms_overlay_menu">long press, button menu, agent</string>
     <string name="settings_search_terms_phone_buttons">volume, key, fingerprint, shortcut, press, hold, double press</string>
     <string name="settings_search_terms_app_filter">exclude, allow, block</string>
     <string name="settings_search_terms_api_key">key, token</string>
@@ -301,7 +301,7 @@
     <string name="gestures_cancel_right_description">While recording or processing dictation, swipe the button right and release to cancel.</string>
     <string name="gestures_dismiss_left_description">Swipe the idle button left to hide it. Close and reopen the keyboard to bring it back.</string>
     <string name="dictation_button_reset_size">Reset size</string>
-    <string name="gestures_menu_action">Open menu</string>
+    <string name="gestures_menu_action">Open actions menu</string>
     <string name="gestures_cancel_action">Cancel dictation</string>
     <string name="gestures_hide_action">Hide button</string>
     <string name="gestures_hold_hint">Press and hold the button</string>
@@ -416,7 +416,7 @@
     <string name="floating_button_shown_left">Shown on the left</string>
     <string name="floating_button_shown_right">Shown on the right</string>
     <string name="command_no_field">Focus a text field to dictate</string>
-    <string name="menu_no_field">Focus a text field to open the menu</string>
+    <string name="menu_no_field">Without a text field, the menu has no actions</string>
     <string name="command_microphone_unavailable">Android did not allow the microphone to start</string>
     <string name="dictation_key_title">Phone buttons and gestures</string>
     <string name="dictation_key_none">No button</string>
@@ -457,7 +457,7 @@
     <string name="button_action_dictation_processed">Dictation with post-processing</string>
     <string name="button_action_voice_edit">Voice editing</string>
     <string name="button_action_agent_command">AI agent command</string>
-    <string name="button_action_menu">Menu of actions</string>
+    <string name="button_action_menu">Actions menu</string>
     <string name="agent_title">AI agent</string>
     <string name="agent_commands_title">Spoken commands</string>
     <string name="agent_commands_empty">Carries out commands through your MCP servers</string>
@@ -490,7 +490,7 @@
     <string name="button_gesture_swipe_left">Swipe left</string>
     <string name="button_gesture_swipe_right">Swipe right</string>
     <string name="button_gesture_swipe_hint">The next bound swipe finishes it.</string>
-    <string name="button_gesture_menu_hint">Opens the menu of the button above the keyboard; the same gesture closes it.</string>
+    <string name="button_gesture_menu_hint">Opens the actions menu; the same gesture closes it. Without a text field, it holds only the agent command.</string>
     <string name="fingerprint_gestures_system">While a swipe is assigned, Android skips its own sensor gestures, such as opening notifications.</string>
     <string name="fingerprint_gestures_unavailable">This phone’s sensor does not report swipes.</string>
     <string name="agent_command_locked">Unlock the phone to give the agent a command</string>
@@ -667,12 +667,13 @@
     <string name="text_api_models_count">Models: %d</string>
     <string name="text_api_delete">Delete</string>
     <string name="chatgpt_own_api_active">Not used while your own text API is on.</string>
-    <string name="overlay_menu_title">Button menu</string>
+    <string name="overlay_menu_title">Actions menu</string>
+    <string name="overlay_menu_intro">Opens with a long press of the button above the keyboard or with a phone button. Without a text field, only the agent command shows.</string>
     <plurals name="overlay_menu_count">
-        <item quantity="one">%1$d item, opens with a long press</item>
-        <item quantity="other">%1$d items, opens with a long press</item>
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
     </plurals>
-    <string name="overlay_menu_empty_summary">Empty, a long press opens nothing</string>
+    <string name="overlay_menu_empty_summary">Empty, does not open</string>
     <string name="overlay_menu_order_hint">Drag an item by its handle to change the order.</string>
     <string name="overlay_menu_empty">The menu is empty. Add items below.</string>
     <string name="overlay_menu_add_title">Add</string>

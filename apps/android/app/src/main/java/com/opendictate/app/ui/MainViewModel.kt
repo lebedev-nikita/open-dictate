@@ -80,7 +80,7 @@ data class MainUiState(
     val modelsLoading: Boolean = false,
     val modelsError: Boolean = false,
     val newModelCount: Int = 0,
-    /** The button's long-press menu as the user arranged it. */
+    /** The actions menu as the user arranged it. */
     val overlayMenu: com.opendictate.app.model.OverlayMenu = com.opendictate.app.model.OverlayMenu(),
     val languages: Set<DictationLanguage> = emptySet(),
     val prompt: String = "",

@@ -3,18 +3,19 @@ package com.opendictate.app.model
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** What a phone button can run. Every action except [AGENT_COMMAND] works in the focused text field. */
+/**
+ * What a phone button can run. Dictation and voice editing work in the focused text field; the menu
+ * opens without one too, with the agent's command only.
+ */
 enum class ButtonAction {
     DICTATION,
     /** Dictation with post-processing set the other way than for ordinary dictation. */
     ALTERNATE_DICTATION,
     VOICE_EDIT,
     AGENT_COMMAND,
-    /** Opens the menu of the button above the keyboard, as holding that button does, or closes it. */
+    /** Opens the actions menu, as holding the button above the keyboard does, or closes it. */
     MENU,
     ;
-
-    val needsField: Boolean get() = this != AGENT_COMMAND
 }
 
 /**

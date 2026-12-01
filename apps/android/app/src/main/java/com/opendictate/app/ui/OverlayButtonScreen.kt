@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Visibility
@@ -25,7 +24,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.opendictate.app.R
@@ -46,8 +44,6 @@ internal fun OverlayButtonScreen(
     onBack: () -> Unit,
     onVisibleChange: (Boolean) -> Unit,
     onAppearanceChange: (DictationButtonAppearance) -> Unit,
-    menuItems: Int,
-    onMenu: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var appearanceOpen by rememberSaveable { mutableStateOf(false) }
@@ -65,10 +61,6 @@ internal fun OverlayButtonScreen(
                     SettingsDivider()
                     ActionRow(Icons.Outlined.TouchApp, stringResource(R.string.gestures_title),
                         stringResource(R.string.gestures_summary), { gesturesOpen = true })
-                    SettingsDivider()
-                    ActionRow(Icons.AutoMirrored.Outlined.List, stringResource(R.string.overlay_menu_title),
-                        if (menuItems == 0) stringResource(R.string.overlay_menu_empty_summary)
-                        else pluralStringResource(R.plurals.overlay_menu_count, menuItems, menuItems), onMenu)
                 }
             }
         }

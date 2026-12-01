@@ -92,11 +92,11 @@ class SettingsSearchScreenTest {
         text(R.string.settings_dictation).assertExists()
     }
 
-    @Test fun `voice editing is found in the button menu and opens it`() {
+    @Test fun `voice editing is found in the actions menu and opens it`() {
         show()
         type("voice editing")
 
-        compose.onNodeWithText("Button above the keyboard › Button menu").assertIsDisplayed()
+        compose.onNodeWithText("Ways to start › Actions menu").assertIsDisplayed()
         text(R.string.overlay_edit_text).performClick()
         assertEquals(listOf("menu"), opened)
     }

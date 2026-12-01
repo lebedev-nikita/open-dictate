@@ -69,14 +69,14 @@ class SettingsCaptureTest {
         for (language in listOf("en", "ru")) {
             capture(language, "settings-new", 2050) { model -> Settings(MainUiState(), model) }
             capture(language, "settings-configured", 1950) { model -> Settings(configured, model) }
-            val query = if (language == "ru") "кнопки" else "button"
+            val query = if (language == "ru") "меню" else "menu"
             capture(language, "settings-search", 900) { model -> Settings(configured, model, query) }
             capture(language, "settings-search-empty", 400) { model -> Settings(configured, model, "zzzz") }
             capture(language, "agent-empty", 560) { Agent(MainUiState(hasApiKey = true)) }
             capture(language, "agent-configured", 1380) { Agent(configured) }
             capture(language, "overlay-button", 420) {
                 OverlayButtonScreen(visible = true, appearance = configured.dictationButtonAppearance, onBack = {},
-                    onVisibleChange = {}, onAppearanceChange = {}, menuItems = 6, onMenu = {})
+                    onVisibleChange = {}, onAppearanceChange = {})
             }
             val customMenu = OverlayMenu().remove(MenuAction.PASTE_LAST.id).remove(MenuAction.AGENT_COMMAND.id)
                 .savePrompt("polite", "Вежливее", "Сделай текст вежливее, сохрани смысл и язык")

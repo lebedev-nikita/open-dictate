@@ -223,8 +223,6 @@ fun OpenDictateApp(viewModel: MainViewModel = viewModel()) {
                     onBack = { showOverlayButton = false },
                     onVisibleChange = viewModel::setFloatingButtonVisible,
                     onAppearanceChange = viewModel::setDictationButtonAppearance,
-                    menuItems = state.overlayMenu.items.size,
-                    onMenu = { showOverlayMenu = true },
                     modifier = Modifier.padding(padding),
                 )
             } else if (showPostProcessing) {

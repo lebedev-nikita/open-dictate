@@ -89,12 +89,16 @@ class DictationOverlayView(
     }
 }
 
-/** The long-press menu: the lines the user chose, in their order, that the focused field allows. */
+/**
+ * The actions menu: the lines the user chose, in their order, that the focused field allows. A touch
+ * elsewhere on the screen reaches [onOutsideTouch] while the window watches for it.
+ */
 @SuppressLint("ViewConstructor")
 class DictationOverlayMenuView(
     context: Context,
     private val onAction: (MenuAction, alternatePostProcessing: Boolean) -> Unit,
     private val onPrompt: (MenuItem.Prompt) -> Unit,
+    private val onOutsideTouch: () -> Unit = {},
 ) : ScrollView(context) {
     private val density = resources.displayMetrics.density
     private val actions = LinearLayout(context).apply {
@@ -142,6 +146,14 @@ class DictationOverlayMenuView(
     fun render(state: DictationState) {
         lastState = state
         views.values.forEach { it.render(state) }
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_OUTSIDE) {
+            onOutsideTouch()
+            return true
+        }
+        return super.dispatchTouchEvent(event)
     }
 
     fun setPrimaryPostProcessingEnabled(enabled: Boolean) {

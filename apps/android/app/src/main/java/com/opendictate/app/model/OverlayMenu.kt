@@ -4,7 +4,7 @@ import java.util.UUID
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** An action of the app that the button's long-press menu can hold. [id] is stored. */
+/** An action of the app that the actions menu can hold. [id] is stored. */
 enum class MenuAction(val id: String) {
     LAST_DICTATION("last_dictation"),
     PASTE_LAST("paste_last"),
@@ -15,12 +15,15 @@ enum class MenuAction(val id: String) {
     AGENT_COMMAND("agent_command"),
     ;
 
+    /** Whether the action works in a focused field; only the agent's command works anywhere. */
+    val needsField: Boolean get() = this != AGENT_COMMAND
+
     companion object {
         fun fromId(id: String): MenuAction? = entries.firstOrNull { it.id == id }
     }
 }
 
-/** One line of the long-press menu. */
+/** One line of the actions menu. */
 sealed interface MenuItem {
     /** Unique within a menu; the settings list and the overlay keep their views by it. */
     val key: String
@@ -38,12 +41,26 @@ sealed interface MenuItem {
     }
 }
 
-/** What the focused field offers now; some lines of the menu need it. */
-data class MenuContext(val hasText: Boolean, val hasSelection: Boolean, val agentAvailable: Boolean)
+/**
+ * What the focused field offers now; some lines of the menu need it. Without a [hasField], the menu
+ * opens from a phone button anywhere and offers nothing that types.
+ */
+data class MenuContext(
+    val hasText: Boolean,
+    val hasSelection: Boolean,
+    val agentAvailable: Boolean,
+    val hasField: Boolean = true,
+) {
+    companion object {
+        fun withoutField(agentAvailable: Boolean) =
+            MenuContext(hasText = false, hasSelection = false, agentAvailable = agentAvailable, hasField = false)
+    }
+}
 
 /**
- * The lines of the long-press menu in the user's order, top to bottom. Each action appears at
- * most once; the user's requests may be any number.
+ * The lines of the actions menu in the user's order, top to bottom. Holding the button above the
+ * keyboard opens it, and so can a phone button. Each action appears at most once; the user's
+ * requests may be any number.
  */
 data class OverlayMenu(val items: List<MenuItem> = DEFAULT_ITEMS) {
     /** Actions the user removed, which can be added back. */
@@ -52,12 +69,13 @@ data class OverlayMenu(val items: List<MenuItem> = DEFAULT_ITEMS) {
 
     /**
      * The lines the menu shows for a field. Editing needs text in the field, the dictionary a
-     * selection, and the agent a tool to call; the rest always work.
+     * selection, and the agent a tool to call; the rest always work. Without a field only the
+     * agent's lines stay.
      */
     fun visible(context: MenuContext): List<MenuItem> = items.filter { item ->
         when (item) {
-            is MenuItem.Prompt -> context.hasText
-            is MenuItem.Action -> when (item.action) {
+            is MenuItem.Prompt -> context.hasField && context.hasText
+            is MenuItem.Action -> (context.hasField || !item.action.needsField) && when (item.action) {
                 MenuAction.VOICE_EDIT -> context.hasText
                 MenuAction.ADD_TO_DICTIONARY -> context.hasSelection
                 MenuAction.AGENT_COMMAND -> context.agentAvailable

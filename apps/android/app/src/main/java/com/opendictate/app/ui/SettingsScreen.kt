@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Contrast
@@ -98,6 +99,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.preferredFrameRate
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.contentDescription
@@ -359,6 +361,12 @@ internal fun SettingsScreen(
                             SettingsDivider()
                             ActionRow(Icons.Outlined.SmartButton, stringResource(R.string.dictation_key_title),
                                 hardwareButtonSummary(LocalContext.current.resources, state.buttonBindings), onHardwareButton)
+                            SettingsDivider()
+                            // Both ways above open the actions menu, so it sits beside them.
+                            val menuItems = state.overlayMenu.items.size
+                            ActionRow(Icons.AutoMirrored.Outlined.List, stringResource(R.string.overlay_menu_title),
+                                if (menuItems == 0) stringResource(R.string.overlay_menu_empty_summary)
+                                else pluralStringResource(R.plurals.overlay_menu_count, menuItems, menuItems), onOverlayMenu)
                             SettingsDivider()
                             ActionRow(Icons.Outlined.VisibilityOff, stringResource(R.string.app_filter_title),
                                 stringResource(
