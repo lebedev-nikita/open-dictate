@@ -9,6 +9,7 @@ import org.junit.Test
 class OverlayMenuTest {
     private val all = MenuContext(hasText = true, hasSelection = true, agentAvailable = true)
     private val polite = MenuItem.Prompt("p", "Polite", "make it polite")
+    private val shopping = MenuItem.Prompt("s", "Shopping", "add this to my shopping list", PromptKind.AGENT)
 
     @Test fun `the default menu keeps the order it had before it could be changed`() {
         assertEquals(listOf(MenuAction.LAST_DICTATION, MenuAction.PASTE_LAST, MenuAction.VOICE_EDIT,
@@ -32,6 +33,22 @@ class OverlayMenuTest {
         assertEquals(listOf(MenuAction.AGENT_COMMAND.id), menu.visible(MenuContext.withoutField(agentAvailable = true)).map { it.key })
         assertTrue(menu.visible(MenuContext.withoutField(agentAvailable = false)).isEmpty())
         assertTrue(OverlayMenu().remove(MenuAction.AGENT_COMMAND.id).visible(MenuContext.withoutField(agentAvailable = true)).isEmpty())
+    }
+
+    @Test fun `an agent request needs the agent's tools, not text or a field`() {
+        val menu = OverlayMenu(listOf(polite, shopping))
+        assertEquals(listOf(shopping.key),
+            menu.visible(MenuContext(hasText = false, hasSelection = false, agentAvailable = true)).map { it.key })
+        assertEquals(listOf(shopping.key), menu.visible(MenuContext.withoutField(agentAvailable = true)).map { it.key })
+        assertEquals(listOf(polite.key), menu.visible(all.copy(agentAvailable = false)).map { it.key })
+    }
+
+    @Test fun `an agent request gets the field's text after its instruction, marked as such`() {
+        assertEquals("add this to my shopping list", shopping.agentCommand(null))
+        assertEquals("add this to my shopping list", shopping.agentCommand("  "))
+        val command = shopping.agentCommand("milk, bread")
+        assertTrue(command.startsWith("add this to my shopping list\n\n"))
+        assertTrue(command.endsWith("\"\"\"\nmilk, bread\n\"\"\""))
     }
 
     @Test fun `a removed action can be added back once, at the end`() {
@@ -59,18 +76,21 @@ class OverlayMenuTest {
         assertEquals(added.items.size, edited.items.size)
         assertSame(added, added.savePrompt(null, " ", "x"))
         assertSame(added, added.savePrompt(prompt.id, "x", ""))
+        val agent = added.savePrompt(prompt.id, "Polite", "make it polite", PromptKind.AGENT).items.last() as MenuItem.Prompt
+        assertEquals(PromptKind.AGENT, agent.kind)
         val long = OverlayMenu().savePrompt(null, "t".repeat(100), "i".repeat(5_000)).items.last() as MenuItem.Prompt
         assertEquals(OverlayMenu.MAX_TITLE_CHARS, long.title.length)
         assertEquals(OverlayMenu.MAX_INSTRUCTION_CHARS, long.instruction.length)
     }
 
     @Test fun `a stored menu reads back, skipping unknown and repeated lines`() {
-        val menu = OverlayMenu(listOf(polite, MenuItem.Action(MenuAction.AGENT_COMMAND)))
+        val menu = OverlayMenu(listOf(polite, MenuItem.Action(MenuAction.AGENT_COMMAND), shopping))
         assertEquals(menu, OverlayMenu.fromJson(menu.toJson()))
         assertEquals(OverlayMenu(emptyList()), OverlayMenu.fromJson("[]"))
         val stored = """[{"action":"agent_command"},{"action":"future"},{"other":1},{"action":"agent_command"},
             {"prompt":"p","title":"Polite","instruction":"make it polite"},{"prompt":"q","title":"","instruction":"x"},
-            {"prompt":"p","title":"Again","instruction":"again"}]"""
+            {"prompt":"p","title":"Again","instruction":"again"},
+            {"prompt":"f","title":"Future","instruction":"x","kind":"future"}]"""
         assertEquals(OverlayMenu(listOf(MenuItem.Action(MenuAction.AGENT_COMMAND), polite)), OverlayMenu.fromJson(stored))
         assertNull(OverlayMenu.fromJson(null))
         assertNull(OverlayMenu.fromJson("not json"))

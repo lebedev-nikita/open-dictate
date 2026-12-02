@@ -209,6 +209,7 @@ fun OpenDictateApp(viewModel: MainViewModel = viewModel()) {
                     menu = state.overlayMenu,
                     primaryPostProcessing = state.postProcessing.forMode(state.model).enabled,
                     hasTextModel = state.hasTextModel,
+                    agentAvailable = state.mcpServers.any { it.activeTools.isNotEmpty() },
                     onBack = { showOverlayMenu = false },
                     onAdd = viewModel::addMenuAction,
                     onRemove = viewModel::removeMenuItem,

@@ -667,7 +667,7 @@
     <string name="text_api_delete">Удалить</string>
     <string name="chatgpt_own_api_active">Не используется, пока включён свой API для текста.</string>
     <string name="overlay_menu_title">Меню действий</string>
-    <string name="overlay_menu_intro">Открывается долгим нажатием на кнопку над клавиатурой или кнопкой телефона. Без поля ввода в нём только команда агенту.</string>
+    <string name="overlay_menu_intro">Открывается долгим нажатием на кнопку над клавиатурой или кнопкой телефона. Без поля ввода в нём только команды агенту.</string>
     <plurals name="overlay_menu_count">
         <item quantity="one">%1$d пункт</item>
         <item quantity="few">%1$d пункта</item>
@@ -693,5 +693,11 @@
     <string name="overlay_menu_prompt_name">Название в меню</string>
     <string name="overlay_menu_prompt_instruction">Инструкция</string>
     <string name="overlay_menu_prompt_instruction_example">Например: сделай вежливее</string>
+    <string name="overlay_menu_new_agent_prompt">Своя команда агенту</string>
+    <string name="overlay_menu_new_agent_prompt_hint">Агент выполнит вашу инструкцию</string>
+    <string name="overlay_menu_agent_prompt_editor_title">Команда агенту</string>
+    <string name="overlay_menu_agent_prompt_editor_hint">Агент выполнит её инструментами ваших MCP-серверов. Из поля ввода он также получит выделенный текст или всё поле.</string>
+    <string name="overlay_menu_agent_prompt_instruction">Команда</string>
+    <string name="overlay_menu_agent_prompt_instruction_example">Например: добавь это в список покупок</string>
     <string name="overlay_menu_prompt_delete">Удалить</string>
 </resources>

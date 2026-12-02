@@ -20,6 +20,7 @@ import com.opendictate.app.model.AppTheme
 import com.opendictate.app.model.MenuAction
 import com.opendictate.app.model.MenuItem
 import com.opendictate.app.model.OverlayMenu
+import com.opendictate.app.model.PromptKind
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -39,10 +40,10 @@ class OverlayMenuScreenTest {
 
     private fun show() = compose.setContent {
         OpenDictateTheme(AppTheme.LIGHT) {
-            OverlayMenuScreen(menu, primaryPostProcessing = false, hasTextModel = true, onBack = {},
+            OverlayMenuScreen(menu, primaryPostProcessing = false, hasTextModel = true, agentAvailable = true, onBack = {},
                 onAdd = { menu = menu.add(it) }, onRemove = { menu = menu.remove(it) },
                 onMove = { from, to -> menu = menu.move(from, to) },
-                onSavePrompt = { id, title, instruction -> menu = menu.savePrompt(id, title, instruction) })
+                onSavePrompt = { id, title, instruction, kind -> menu = menu.savePrompt(id, title, instruction, kind) })
         }
     }
 
@@ -100,5 +101,21 @@ class OverlayMenuScreenTest {
 
         val prompt = menu.items.last() as MenuItem.Prompt
         assertEquals("Polite" to "make it polite", prompt.title to prompt.instruction)
+        assertEquals(PromptKind.TEXT, prompt.kind)
+    }
+
+    @Test fun `a written agent command is added to the end of the menu`() {
+        show()
+
+        compose.onNodeWithText(text(R.string.overlay_menu_new_agent_prompt)).performClick()
+        compose.onNodeWithText(text(R.string.overlay_menu_agent_prompt_editor_title)).assertExists()
+        compose.onNodeWithText(text(R.string.overlay_menu_prompt_name)).performTextInput("Shopping")
+        compose.onNodeWithText(text(R.string.overlay_menu_agent_prompt_instruction)).performTextInput("add this to my shopping list")
+        compose.onNodeWithText(text(R.string.action_save)).performClick()
+        compose.waitForIdle()
+
+        val prompt = menu.items.last() as MenuItem.Prompt
+        assertEquals("Shopping" to "add this to my shopping list", prompt.title to prompt.instruction)
+        assertEquals(PromptKind.AGENT, prompt.kind)
     }
 }

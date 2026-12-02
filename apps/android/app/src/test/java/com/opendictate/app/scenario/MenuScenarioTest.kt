@@ -4,6 +4,11 @@ import com.opendictate.app.R
 import com.opendictate.app.model.MenuAction
 import com.opendictate.app.model.MenuItem
 import com.opendictate.app.model.OverlayMenu
+import com.opendictate.app.model.PromptKind
+import com.opendictate.app.model.ButtonAction
+import com.opendictate.app.model.ButtonGesture
+import com.opendictate.app.scenario.ScenarioPhone.Companion.LOG_BUTTON
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
@@ -11,6 +16,7 @@ import org.junit.Test
 /** The actions menu as the user arranged it, and the requests they wrote for it. */
 internal class MenuScenarioTest : PhoneScenario() {
     private val polite = MenuItem.Prompt("polite", "Polite", "make it polite")
+    private val shopping = MenuItem.Prompt("shopping", "Shopping", "add this to my shopping list", PromptKind.AGENT)
 
     init {
         phone.openAi.edit = { text, instruction -> "$text [$instruction]" }
@@ -149,5 +155,107 @@ internal class MenuScenarioTest : PhoneScenario() {
         phone.openMenu()
 
         assertEquals(listOf("Polite"), phone.menu)
+    }
+
+    /** The heading the app puts before the field's text in an agent command. */
+    private val fieldTextHeader = "The text this applies to"
+
+    private fun awaitAgentOutcome() = phone.await("the agent's answer in the banner") {
+        phone.banner == phone.text(R.string.assistant_reply) + ". Milk is on the list."
+    }
+
+    @Test fun `an agent command from the menu gets the field's text and leaves the field alone`() {
+        phone.addAgentServer()
+        phone.openAi.agentReply = "Milk is on the list."
+        useMenu(shopping)
+        val field = FakeField(text = "milk, bread")
+        phone.screen.focus(field)
+        phone.awaitButton(R.string.overlay_start_dictation_with_actions)
+
+        phone.openMenu()
+        phone.tapMenu("Shopping")
+
+        awaitAgentOutcome()
+        val request = phone.openAi.agentRequests.single()
+        assertTrue("The agent gets the written command", "add this to my shopping list" in request)
+        assertTrue("The agent gets the field's text", "milk, bread" in request)
+        assertEquals("Nothing is recorded for a written command", 0, phone.microphone.recordings)
+        assertEquals("milk, bread", field.value)
+    }
+
+    @Test fun `an agent command from the menu gets only the selection`() {
+        phone.addAgentServer()
+        phone.openAi.agentReply = "Milk is on the list."
+        useMenu(shopping)
+        phone.screen.focus(FakeField(text = "buy milk today", cursor = 4, selectionEnd = 8))
+        phone.awaitButton(R.string.overlay_start_dictation_with_actions)
+
+        phone.openMenu()
+        phone.tapMenu("Shopping")
+
+        awaitAgentOutcome()
+        val request = phone.openAi.agentRequests.single()
+        assertTrue(fieldTextHeader in request && "milk" in request)
+        assertFalse("today" in request)
+    }
+
+    @Test fun `an empty field is offered an agent command, sent without text`() {
+        phone.addAgentServer()
+        phone.openAi.agentReply = "Milk is on the list."
+        useMenu(polite, shopping)
+        phone.screen.focus(FakeField(text = ""))
+        phone.awaitButton(R.string.overlay_start_dictation_with_actions)
+
+        phone.openMenu()
+        assertEquals(listOf("Shopping"), phone.menu)
+        phone.tapMenu("Shopping")
+
+        awaitAgentOutcome()
+        assertFalse(fieldTextHeader in phone.openAi.agentRequests.single())
+    }
+
+    @Test fun `a password field's text never reaches the agent`() {
+        phone.addAgentServer()
+        phone.openAi.agentReply = "Milk is on the list."
+        useMenu(shopping)
+        phone.screen.focus(FakeField(text = "secret", password = true))
+        phone.awaitButton(R.string.overlay_start_dictation_with_actions)
+
+        phone.openMenu()
+        phone.tapMenu("Shopping")
+
+        awaitAgentOutcome()
+        assertFalse(fieldTextHeader in phone.openAi.agentRequests.single())
+        assertFalse("secret" in phone.openAi.agentRequests.single())
+    }
+
+    @Test fun `without a field a phone button offers the agent commands and sends no text`() {
+        phone.addAgentServer()
+        phone.openAi.agentReply = "Milk is on the list."
+        useMenu(polite, shopping, MenuItem.Action(MenuAction.AGENT_COMMAND))
+        phone.bind(ButtonAction.MENU, LOG_BUTTON, ButtonGesture.PRESS)
+        phone.screen.open("com.example.launcher")
+
+        phone.press(LOG_BUTTON)
+        phone.await("the menu to open") { phone.menu.isNotEmpty() }
+        assertEquals(listOf("Shopping", phone.text(R.string.overlay_agent_command_description)), phone.menu)
+        phone.tapMenu("Shopping")
+
+        awaitAgentOutcome()
+        assertTrue("The menu closes when the command starts", phone.menu.isEmpty())
+        val request = phone.openAi.agentRequests.single()
+        assertTrue("add this to my shopping list" in request)
+        assertFalse(fieldTextHeader in request)
+        assertEquals(0, phone.microphone.recordings)
+    }
+
+    @Test fun `without the agent's tools the menu offers no agent command`() {
+        useMenu(shopping, MenuItem.Action(MenuAction.PASTE_LAST))
+        phone.screen.focus(FakeField(text = "buy milk"))
+        phone.awaitButton(R.string.overlay_start_dictation_with_actions)
+
+        phone.openMenu()
+
+        assertEquals(listOf(phone.text(R.string.overlay_paste_last_description)), phone.menu)
     }
 }

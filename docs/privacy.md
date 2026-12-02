@@ -275,7 +275,10 @@ Google Account. See [setup and conflict behavior](https://github.com/lebedev-nik
   own text API when one is on)
   together with the names, descriptions and argument schemas of the enabled
   tools and any note you wrote for a server. A server's tools are all enabled
-  when you add it; you can turn any of them off. The tool calls the model chooses,
+  when you add it; you can turn any of them off. An agent command you wrote for
+  the actions menu is sent the same way without recording; opened from a field
+  that is not a password field, it also sends the selected text, or the field's
+  text when there is no selection. The tool calls the model chooses,
   with arguments taken from your words, are then sent from your phone to those
   MCP servers, and their answers are shown in a banner or notification. An
   answer is sent to OpenAI only when the model needs to read it to finish the
