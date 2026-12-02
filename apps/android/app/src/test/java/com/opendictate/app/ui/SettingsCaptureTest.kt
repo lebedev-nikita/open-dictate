@@ -28,6 +28,7 @@ import com.opendictate.app.model.McpTool
 import com.opendictate.app.model.MenuAction
 import com.opendictate.app.model.MenuItem
 import com.opendictate.app.model.OverlayMenu
+import com.opendictate.app.model.PromptKind
 import com.opendictate.app.model.PhoneButton
 import com.opendictate.app.scenario.FakeAndroidKeyStore
 import com.opendictate.app.service.DictationState
@@ -80,12 +81,20 @@ class SettingsCaptureTest {
             }
             val customMenu = OverlayMenu().remove(MenuAction.PASTE_LAST.id).remove(MenuAction.AGENT_COMMAND.id)
                 .savePrompt("polite", "Вежливее", "Сделай текст вежливее, сохрани смысл и язык")
+                .savePrompt("shopping", "В покупки", "Добавь это в список покупок", PromptKind.AGENT)
             capture(language, "overlay-menu-default", 900) { Menu(OverlayMenu(), hasTextModel = true) }
             capture(language, "overlay-menu-custom", 1000) { Menu(customMenu, hasTextModel = true) }
             capture(language, "overlay-menu-empty", 700) { Menu(OverlayMenu(emptyList()), hasTextModel = false) }
-            capture(language, "overlay-menu-prompt-new", 520) { Sheet { MenuPromptEditor(null, { _, _ -> }, null, {}) } }
+            capture(language, "overlay-menu-no-agent", 1000) { Menu(customMenu, hasTextModel = true, agentAvailable = false) }
+            capture(language, "overlay-menu-prompt-new", 520) { Sheet { MenuPromptEditor(null, PromptKind.TEXT, { _, _ -> }, null, {}) } }
             capture(language, "overlay-menu-prompt-edit", 560) {
-                Sheet { MenuPromptEditor(customMenu.items.last() as MenuItem.Prompt, { _, _ -> }, {}, {}) }
+                val prompt = customMenu.items.first { it.key == "prompt:polite" } as MenuItem.Prompt
+                Sheet { MenuPromptEditor(prompt, prompt.kind, { _, _ -> }, {}, {}) }
+            }
+            capture(language, "overlay-menu-agent-prompt-new", 560) { Sheet { MenuPromptEditor(null, PromptKind.AGENT, { _, _ -> }, null, {}) } }
+            capture(language, "overlay-menu-agent-prompt-edit", 580) {
+                val prompt = customMenu.items.last() as MenuItem.Prompt
+                Sheet { MenuPromptEditor(prompt, prompt.kind, { _, _ -> }, {}, {}) }
             }
             capture(language, "post-processing", 460) {
                 PostProcessingScreen(configured.postProcessing, emptySet(), onChange = {}, onBack = {})
@@ -125,8 +134,9 @@ class SettingsCaptureTest {
         }
     }
 
-    @Composable private fun Menu(menu: OverlayMenu, hasTextModel: Boolean) = OverlayMenuScreen(menu, primaryPostProcessing = false,
-        hasTextModel = hasTextModel, onBack = {}, onAdd = {}, onRemove = {}, onMove = { _, _ -> }, onSavePrompt = { _, _, _ -> })
+    @Composable private fun Menu(menu: OverlayMenu, hasTextModel: Boolean, agentAvailable: Boolean = true) = OverlayMenuScreen(menu,
+        primaryPostProcessing = false, hasTextModel = hasTextModel, agentAvailable = agentAvailable, onBack = {}, onAdd = {},
+        onRemove = {}, onMove = { _, _ -> }, onSavePrompt = { _, _, _, _ -> })
 
     @Composable private fun Binding(state: MainUiState, action: ButtonAction = ButtonAction.AGENT_COMMAND) = Sheet {
         ActionBinding(action, stringResource(action.labelRes(postProcessingEnabled = false)), state,

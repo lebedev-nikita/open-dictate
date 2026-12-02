@@ -70,25 +70,27 @@ import com.opendictate.app.R
 import com.opendictate.app.model.MenuAction
 import com.opendictate.app.model.MenuItem
 import com.opendictate.app.model.OverlayMenu
+import com.opendictate.app.model.PromptKind
 
 /**
  * The actions menu, which holding the button above the keyboard or a phone button opens: the lines
  * it holds, in order, and what can be added. Actions removed here return in the add list; the
- * user's own requests are edited and deleted in their sheet.
+ * user's own requests, for the text model or the agent, are edited and deleted in their sheet.
  */
 @Composable
 internal fun OverlayMenuScreen(
     menu: OverlayMenu,
     primaryPostProcessing: Boolean,
     hasTextModel: Boolean,
+    agentAvailable: Boolean,
     onBack: () -> Unit,
     onAdd: (MenuAction) -> Unit,
     onRemove: (String) -> Unit,
     onMove: (Int, Int) -> Unit,
-    onSavePrompt: (id: String?, title: String, instruction: String) -> Unit,
+    onSavePrompt: (id: String?, title: String, instruction: String, kind: PromptKind) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // The request open in the sheet: its id, NEW_PROMPT for a new one, or null when the sheet is closed.
+    // The request open in the sheet: its id, a new one's NEW_PROMPT marker with its kind, or null when the sheet is closed.
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     Box(modifier.fillMaxSize().background(SettingsCanvas).statusBarsPadding().navigationBarsPadding(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 680.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 20.dp)) {
@@ -102,7 +104,7 @@ internal fun OverlayMenuScreen(
                 } else {
                     SettingsGroup {
                         ReorderableItems(menu.items, onMove) { item, index, handle ->
-                            MenuItemRow(item, primaryPostProcessing, hasTextModel, handle,
+                            MenuItemRow(item, primaryPostProcessing, hasTextModel, agentAvailable, handle,
                                 onRemove = { onRemove(item.key) },
                                 onEdit = (item as? MenuItem.Prompt)?.let { { editing = it.id } })
                             if (index < menu.items.lastIndex) SettingsDivider()
@@ -124,30 +126,39 @@ internal fun OverlayMenuScreen(
                     val newPrompt = stringResource(R.string.overlay_menu_new_prompt)
                     AddRow(painterResource(R.drawable.ic_edit_note_24), newPrompt,
                         stringResource(if (hasTextModel) R.string.overlay_menu_new_prompt_hint else R.string.text_model_needs_key),
-                        stringResource(R.string.overlay_menu_add_item, newPrompt)) { editing = NEW_PROMPT }
+                        stringResource(R.string.overlay_menu_add_item, newPrompt)) { editing = NEW_PROMPT + PromptKind.TEXT.id }
+                    SettingsDivider()
+                    val newAgentPrompt = stringResource(R.string.overlay_menu_new_agent_prompt)
+                    AddRow(painterResource(R.drawable.ic_agent_command_24), newAgentPrompt,
+                        stringResource(if (agentAvailable) R.string.overlay_menu_new_agent_prompt_hint else R.string.agent_command_needs_server),
+                        stringResource(R.string.overlay_menu_add_item, newAgentPrompt)) { editing = NEW_PROMPT + PromptKind.AGENT.id }
                 }
             }
         }
     }
     val editingId = editing
     val prompt = menu.items.filterIsInstance<MenuItem.Prompt>().firstOrNull { it.id == editingId }
-    if (editingId == NEW_PROMPT || prompt != null) {
+    val newKind = editingId?.takeIf { prompt == null && it.startsWith(NEW_PROMPT) }?.removePrefix(NEW_PROMPT)?.let(PromptKind::fromId)
+    val kind = prompt?.kind ?: newKind
+    if (kind != null) {
         ModalBottomSheet(onDismissRequest = { editing = null },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = SettingsSurface) {
-            MenuPromptEditor(prompt,
-                onSave = { title, instruction -> onSavePrompt(prompt?.id, title, instruction); editing = null },
+            MenuPromptEditor(prompt, kind,
+                onSave = { title, instruction -> onSavePrompt(prompt?.id, title, instruction, kind); editing = null },
                 onDelete = prompt?.let { { onRemove(it.key); editing = null } },
                 onDismiss = { editing = null })
         }
     }
 }
 
-private const val NEW_PROMPT = ""
+/** Starts the sheet's key for a request not saved yet; the kind's id follows it. Stored ids are UUIDs, never this. */
+private const val NEW_PROMPT = "new:"
 
-/** Fields of a request; the sheet that holds it is drawn around this content. */
+/** Fields of a request of [kind]; the sheet that holds it is drawn around this content. */
 @Composable
 internal fun MenuPromptEditor(
     prompt: MenuItem.Prompt?,
+    kind: PromptKind,
     onSave: (title: String, instruction: String) -> Unit,
     onDelete: (() -> Unit)?,
     onDismiss: () -> Unit,
@@ -157,18 +168,30 @@ internal fun MenuPromptEditor(
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.overlay_menu_prompt_editor_title), Modifier.weight(1f).semantics { heading() },
+            Text(stringResource(when (kind) {
+                PromptKind.TEXT -> R.string.overlay_menu_prompt_editor_title
+                PromptKind.AGENT -> R.string.overlay_menu_agent_prompt_editor_title
+            }), Modifier.weight(1f).semantics { heading() },
                 style = MaterialTheme.typography.headlineSmall)
             IconButton(onClick = onDismiss) { Icon(Icons.Outlined.Close, stringResource(R.string.action_cancel), tint = SettingsMuted) }
         }
-        Text(stringResource(R.string.overlay_menu_prompt_editor_hint), style = MaterialTheme.typography.bodyMedium, color = SettingsMuted)
+        Text(stringResource(when (kind) {
+            PromptKind.TEXT -> R.string.overlay_menu_prompt_editor_hint
+            PromptKind.AGENT -> R.string.overlay_menu_agent_prompt_editor_hint
+        }), style = MaterialTheme.typography.bodyMedium, color = SettingsMuted)
         OutlinedTextField(title, { title = it.take(OverlayMenu.MAX_TITLE_CHARS) }, Modifier.fillMaxWidth(), singleLine = true,
             label = { Text(stringResource(R.string.overlay_menu_prompt_name)) },
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
         OutlinedTextField(instruction, { instruction = it.take(OverlayMenu.MAX_INSTRUCTION_CHARS) }, Modifier.fillMaxWidth(),
             minLines = 3, maxLines = 8,
-            label = { Text(stringResource(R.string.overlay_menu_prompt_instruction)) },
-            placeholder = { Text(stringResource(R.string.overlay_menu_prompt_instruction_example)) },
+            label = { Text(stringResource(when (kind) {
+                PromptKind.TEXT -> R.string.overlay_menu_prompt_instruction
+                PromptKind.AGENT -> R.string.overlay_menu_agent_prompt_instruction
+            })) },
+            placeholder = { Text(stringResource(when (kind) {
+                PromptKind.TEXT -> R.string.overlay_menu_prompt_instruction_example
+                PromptKind.AGENT -> R.string.overlay_menu_agent_prompt_instruction_example
+            })) },
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Button(onClick = { onSave(title, instruction) }, enabled = title.isNotBlank() && instruction.isNotBlank()) {
@@ -262,6 +285,7 @@ private fun MenuItemRow(
     item: MenuItem,
     primaryPostProcessing: Boolean,
     hasTextModel: Boolean,
+    agentAvailable: Boolean,
     handle: @Composable (description: String) -> Unit,
     onRemove: () -> Unit,
     onEdit: (() -> Unit)?,
@@ -269,8 +293,15 @@ private fun MenuItemRow(
     val (icon, title, subtitle) = when (item) {
         is MenuItem.Action -> Triple(painterResource(item.action.iconResource()), actionTitle(item.action, primaryPostProcessing),
             actionCondition(item.action, hasTextModel))
-        is MenuItem.Prompt -> Triple(painterResource(R.drawable.ic_edit_note_24), item.title,
-            if (hasTextModel) item.instruction else stringResource(R.string.text_model_needs_key))
+        is MenuItem.Prompt -> when (item.kind) {
+            PromptKind.TEXT -> Triple(painterResource(R.drawable.ic_edit_note_24), item.title,
+                if (hasTextModel) item.instruction else stringResource(R.string.text_model_needs_key))
+            PromptKind.AGENT -> Triple(painterResource(R.drawable.ic_agent_command_24), item.title, when {
+                !agentAvailable -> stringResource(R.string.agent_command_needs_server)
+                !hasTextModel -> stringResource(R.string.text_model_needs_key)
+                else -> item.instruction
+            })
+        }
     }
     Row(Modifier.fillMaxWidth().then(if (onEdit != null) Modifier.clickable(onClick = onEdit) else Modifier)
         .heightIn(min = 64.dp).padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),

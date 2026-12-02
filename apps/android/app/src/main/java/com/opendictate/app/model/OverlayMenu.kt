@@ -23,6 +23,19 @@ enum class MenuAction(val id: String) {
     }
 }
 
+/** What a request the user wrote does. [id] is stored. */
+enum class PromptKind(val id: String) {
+    /** The text model rewrites the field's selection, or its whole text. */
+    TEXT("text"),
+    /** The AI agent carries it out with the user's tools, as it does a spoken command. */
+    AGENT("agent"),
+    ;
+
+    companion object {
+        fun fromId(id: String): PromptKind? = entries.firstOrNull { it.id == id }
+    }
+}
+
 /** One line of the actions menu. */
 sealed interface MenuItem {
     /** Unique within a menu; the settings list and the overlay keep their views by it. */
@@ -33,11 +46,26 @@ sealed interface MenuItem {
     }
 
     /**
-     * A request the user wrote: the text model rewrites the field's selection, or its whole text,
-     * by [instruction], as voice editing does with a spoken one.
+     * A request the user wrote. As [PromptKind.TEXT] the text model rewrites the field's selection,
+     * or its whole text, by [instruction], as voice editing does with a spoken one. As
+     * [PromptKind.AGENT] the agent carries [instruction] out as a command, given that same text when
+     * the menu opened from a field.
      */
-    data class Prompt(val id: String, val title: String, val instruction: String) : MenuItem {
+    data class Prompt(
+        val id: String,
+        val title: String,
+        val instruction: String,
+        val kind: PromptKind = PromptKind.TEXT,
+    ) : MenuItem {
         override val key: String get() = "prompt:$id"
+
+        /** The command the agent gets: [instruction], then the field's [text] marked as such, if any. */
+        fun agentCommand(text: String?): String =
+            if (text.isNullOrBlank()) instruction else "$instruction\n\n$FIELD_TEXT_HEADER\n\"\"\"\n$text\n\"\"\""
+
+        private companion object {
+            const val FIELD_TEXT_HEADER = "The text this applies to, selected or in the field the user is typing in:"
+        }
     }
 }
 
@@ -74,7 +102,10 @@ data class OverlayMenu(val items: List<MenuItem> = DEFAULT_ITEMS) {
      */
     fun visible(context: MenuContext): List<MenuItem> = items.filter { item ->
         when (item) {
-            is MenuItem.Prompt -> context.hasField && context.hasText
+            is MenuItem.Prompt -> when (item.kind) {
+                PromptKind.TEXT -> context.hasField && context.hasText
+                PromptKind.AGENT -> context.agentAvailable
+            }
             is MenuItem.Action -> (context.hasField || !item.action.needsField) && when (item.action) {
                 MenuAction.VOICE_EDIT -> context.hasText
                 MenuAction.ADD_TO_DICTIONARY -> context.hasSelection
@@ -96,8 +127,8 @@ data class OverlayMenu(val items: List<MenuItem> = DEFAULT_ITEMS) {
     }
 
     /** Saves a request in place, or adds it at the end when [id] names none. Blank fields save nothing. */
-    fun savePrompt(id: String?, title: String, instruction: String): OverlayMenu {
-        val prompt = prompt(id ?: UUID.randomUUID().toString(), title, instruction) ?: return this
+    fun savePrompt(id: String?, title: String, instruction: String, kind: PromptKind = PromptKind.TEXT): OverlayMenu {
+        val prompt = prompt(id ?: UUID.randomUUID().toString(), title, instruction, kind) ?: return this
         val index = items.indexOfFirst { it.key == prompt.key }
         return OverlayMenu(if (index < 0) items + prompt else items.toMutableList().apply { set(index, prompt) })
     }
@@ -107,7 +138,7 @@ data class OverlayMenu(val items: List<MenuItem> = DEFAULT_ITEMS) {
             array.put(when (item) {
                 is MenuItem.Action -> JSONObject().put("action", item.action.id)
                 is MenuItem.Prompt -> JSONObject().put("prompt", item.id).put("title", item.title)
-                    .put("instruction", item.instruction)
+                    .put("instruction", item.instruction).put("kind", item.kind.id)
             })
         }
     }.toString()
@@ -134,7 +165,10 @@ data class OverlayMenu(val items: List<MenuItem> = DEFAULT_ITEMS) {
                 val entry = array.optJSONObject(index) ?: continue
                 val item = when {
                     entry.has("action") -> MenuAction.fromId(entry.optString("action"))?.let(MenuItem::Action)
-                    entry.has("prompt") -> prompt(entry.optString("prompt"), entry.optString("title"), entry.optString("instruction"))
+                    // Requests stored before agent commands had no kind; a kind this version lacks is skipped.
+                    entry.has("prompt") -> PromptKind.fromId(entry.optString("kind", PromptKind.TEXT.id))?.let { kind ->
+                        prompt(entry.optString("prompt"), entry.optString("title"), entry.optString("instruction"), kind)
+                    }
                     else -> null
                 } ?: continue
                 if (items.none { it.key == item.key }) items += item
@@ -142,11 +176,11 @@ data class OverlayMenu(val items: List<MenuItem> = DEFAULT_ITEMS) {
             return OverlayMenu(items)
         }
 
-        private fun prompt(id: String, title: String, instruction: String): MenuItem.Prompt? {
+        private fun prompt(id: String, title: String, instruction: String, kind: PromptKind): MenuItem.Prompt? {
             val cleanTitle = title.trim().take(MAX_TITLE_CHARS)
             val cleanInstruction = instruction.trim().take(MAX_INSTRUCTION_CHARS)
             if (id.isBlank() || cleanTitle.isEmpty() || cleanInstruction.isEmpty()) return null
-            return MenuItem.Prompt(id, cleanTitle, cleanInstruction)
+            return MenuItem.Prompt(id, cleanTitle, cleanInstruction, kind)
         }
     }
 }

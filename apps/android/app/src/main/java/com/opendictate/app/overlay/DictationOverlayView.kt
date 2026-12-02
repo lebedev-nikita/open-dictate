@@ -30,6 +30,7 @@ import com.opendictate.app.R
 import com.opendictate.app.model.DictationButtonAppearance
 import com.opendictate.app.model.MenuAction
 import com.opendictate.app.model.MenuItem
+import com.opendictate.app.model.PromptKind
 import com.opendictate.app.service.DictationOperation
 import com.opendictate.app.service.DictationPhase
 import com.opendictate.app.service.DictationProcessingStage
@@ -166,7 +167,7 @@ class DictationOverlayMenuView(
 
     private fun createView(item: MenuItem): OverlayMenuActionView = when (item) {
         is MenuItem.Prompt -> OverlayMenuActionView(context, item, { onPrompt(item) },
-            R.drawable.ic_edit_note_24, item.title, item.title)
+            if (item.kind == PromptKind.AGENT) R.drawable.ic_agent_command_24 else R.drawable.ic_edit_note_24, item.title, item.title)
         is MenuItem.Action -> {
             val action = item.action
             val (icon, label, description) = when (action) {

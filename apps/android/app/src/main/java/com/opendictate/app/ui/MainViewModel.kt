@@ -420,8 +420,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun moveMenuItem(from: Int, to: Int) = updateOverlayMenu { it.move(from, to) }
 
     /** Saves a request in place, or adds it to the end of the menu when [id] is null. */
-    fun saveMenuPrompt(id: String?, title: String, instruction: String) =
-        updateOverlayMenu { it.savePrompt(id, title, instruction) }
+    fun saveMenuPrompt(id: String?, title: String, instruction: String, kind: com.opendictate.app.model.PromptKind) =
+        updateOverlayMenu { it.savePrompt(id, title, instruction, kind) }
 
     private fun updateOverlayMenu(change: (com.opendictate.app.model.OverlayMenu) -> com.opendictate.app.model.OverlayMenu) {
         val menu = change(mutableState.value.overlayMenu)

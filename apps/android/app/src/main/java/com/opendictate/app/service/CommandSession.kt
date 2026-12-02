@@ -50,18 +50,41 @@ internal class CommandSession(
 
     /** Starts a command; one started by a [held] button finishes when the button comes up. */
     fun start(held: Boolean) {
-        current?.let { if (it.recordingPhase) return else it.toNotification() }
-        if (!settings.assistantCommandsAvailable) return
-        // On-device dictation records without a key, but a text model decides the command.
-        if ((context.applicationContext as OpenDictateApplication).textRoute() == null) {
-            return toast(DictationError.MissingApiKey.userMessage(context.resources))
-        }
+        if (!ready()) return
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             return toast(DictationError.MicrophonePermission.userMessage(context.resources))
         }
-        val run = Run(held)
+        val run = Run(held, written = null)
         // Android starts a background microphone only behind a visible window, so the banner comes first.
-        if (!run.showBanner()) return toast(context.getString(R.string.command_microphone_unavailable))
+        if (!run.showBanner(StatusBanner.command(null))) return toast(context.getString(R.string.command_microphone_unavailable))
+        launch(run)
+    }
+
+    /**
+     * Carries out a [command] the user wrote, such as a request from the actions menu, without
+     * recording. The banner shows its [title] while the agent works, then the outcome.
+     */
+    fun startWritten(title: String, command: String) {
+        if (!ready()) return
+        val run = Run(held = false, written = Written(title, command))
+        // Nothing records, so without a banner the command reports in the agent's notification.
+        if (!run.showBanner(StatusBanner.command(title, recorded = true, executing = true))) run.toNotification()
+        launch(run)
+    }
+
+    /** Whether a new command may start; a recording one keeps the microphone, any other moves to the notification. */
+    private fun ready(): Boolean {
+        current?.let { if (it.recordingPhase) return false else it.toNotification() }
+        if (!settings.assistantCommandsAvailable) return false
+        // On-device dictation records without a key, but a text model decides the command.
+        if ((context.applicationContext as OpenDictateApplication).textRoute() == null) {
+            toast(DictationError.MissingApiKey.userMessage(context.resources))
+            return false
+        }
+        return true
+    }
+
+    private fun launch(run: Run) {
         current = run
         run.job = scope.launch {
             try {
@@ -71,6 +94,9 @@ internal class CommandSession(
             }
         }
     }
+
+    /** A command the user wrote: [title] is what the banner and notification show of it. */
+    private class Written(val title: String, val command: String)
 
     fun stop() {
         current?.stop()
@@ -91,16 +117,17 @@ internal class CommandSession(
         current?.close()
     }
 
-    private inner class Run(val held: Boolean) {
+    private inner class Run(val held: Boolean, private val written: Written?) {
         var job: Job? = null
         private var requestId: String? = null
         private var banner: StatusBannerWindow? = null
-        /** Until the recording has delivered its text, or ended without one. */
-        var recordingPhase = true
+        /** Until the recording has delivered its text, or ended without one; a written command has none. */
+        var recordingPhase = written == null
             private set
         private var recorded = false
         private var spoken: String? = null
-        private var command: String? = null
+        /** What the banner and notification show of the command: its words, or a written command's title. */
+        private var command: String? = written?.title
         private var running: Deferred<AssistantCommands.Report>? = null
         private var report: AssistantCommands.Report? = null
         /** The agent's notification shows this command now, not the banner. */
@@ -111,12 +138,16 @@ internal class CommandSession(
         val isListening: Boolean get() = job?.isActive == true && recordingPhase && !recorded
 
         suspend fun execute() {
-            val follow = scope.launch { followRecording() }
-            val text = try { record() } finally { follow.cancel() }
-            recordingPhase = false
-            if (text == null) return
-            command = text
-            banner?.content = StatusBanner.command(text, recorded = true, executing = true)
+            val text = written?.command ?: run {
+                val follow = scope.launch { followRecording() }
+                val spokenText = try { record() } finally { follow.cancel() }
+                recordingPhase = false
+                spokenText ?: return
+            }
+            if (written == null) {
+                command = text
+                banner?.content = StatusBanner.command(text, recorded = true, executing = true)
+            }
             val agent = AssistantCommands.run(context, text)
             running = agent
             val outcome = agent.await()
@@ -238,9 +269,9 @@ internal class CommandSession(
             if (recordingPhase) cancel() else job?.cancel()
         }
 
-        fun showBanner(): Boolean {
+        fun showBanner(content: StatusBanner): Boolean {
             val window = StatusBannerWindow(context, windowManager, onStop = ::stop, onSwipe = ::onSwipe, onOpen = ::open)
-            if (!window.show(StatusBanner.command(null))) return false
+            if (!window.show(content)) return false
             banner = window
             return true
         }

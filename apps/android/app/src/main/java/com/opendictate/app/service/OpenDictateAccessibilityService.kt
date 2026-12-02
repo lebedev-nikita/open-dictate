@@ -51,6 +51,7 @@ import com.opendictate.app.model.LogButtonEdge
 import com.opendictate.app.model.MenuAction
 import com.opendictate.app.model.MenuContext
 import com.opendictate.app.model.MenuItem
+import com.opendictate.app.model.PromptKind
 import com.opendictate.app.model.OverlayMenu
 import com.opendictate.app.model.PhoneButton
 import com.opendictate.app.model.StatusBanner
@@ -1048,8 +1049,29 @@ class OpenDictateAccessibilityService : AccessibilityService() {
         MenuAction.AGENT_COMMAND -> onAgentCommandTapped()
     }
 
+    private fun onMenuPromptTapped(prompt: MenuItem.Prompt) = when (prompt.kind) {
+        PromptKind.TEXT -> onTextPromptTapped(prompt)
+        PromptKind.AGENT -> onAgentPromptTapped(prompt)
+    }
+
+    /**
+     * Gives the agent the user's own command, with the selection or the field's text when the menu
+     * opened from a field; nothing is recorded, and the outcome shows in the banner, not the field.
+     */
+    private fun onAgentPromptTapped(prompt: MenuItem.Prompt) {
+        if (DictationStateBus.state.value.isActive) return
+        val fromField = !menuWithoutField
+        setOverlayMenuExpanded(false)
+        val focused = findFocusedEditable()?.takeIf {
+            fromField && it.isTextInput() && it.isFocused && !it.isPassword && appFilter.allows(it.packageName)
+        }
+        val text = focused?.captureEditableText()?.transformationTarget()?.sourceText
+        if (text != null && text.length > MAX_TRANSFORMATION_CHARS) return showOverlayError(R.string.error_text_too_long)
+        commandSession?.startWritten(prompt.title, prompt.agentCommand(text))
+    }
+
     /** Rewrites the selection, or the whole text, by the user's own request; nothing is recorded. */
-    private fun onMenuPromptTapped(prompt: MenuItem.Prompt) {
+    private fun onTextPromptTapped(prompt: MenuItem.Prompt) {
         if (DictationStateBus.state.value.isActive) return
         setOverlayMenuExpanded(false)
         val route = (application as OpenDictateApplication).textRoute()

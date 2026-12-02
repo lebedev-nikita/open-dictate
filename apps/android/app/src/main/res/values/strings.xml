@@ -668,7 +668,7 @@
     <string name="text_api_delete">Delete</string>
     <string name="chatgpt_own_api_active">Not used while your own text API is on.</string>
     <string name="overlay_menu_title">Actions menu</string>
-    <string name="overlay_menu_intro">Opens with a long press of the button above the keyboard or with a phone button. Without a text field, only the agent command shows.</string>
+    <string name="overlay_menu_intro">Opens with a long press of the button above the keyboard or with a phone button. Without a text field, only agent commands show.</string>
     <plurals name="overlay_menu_count">
         <item quantity="one">%1$d item</item>
         <item quantity="other">%1$d items</item>
@@ -692,5 +692,11 @@
     <string name="overlay_menu_prompt_name">Name in the menu</string>
     <string name="overlay_menu_prompt_instruction">Instruction</string>
     <string name="overlay_menu_prompt_instruction_example">For example: make it more polite</string>
+    <string name="overlay_menu_new_agent_prompt">Your own agent command</string>
+    <string name="overlay_menu_new_agent_prompt_hint">The agent carries out your instruction</string>
+    <string name="overlay_menu_agent_prompt_editor_title">Agent command</string>
+    <string name="overlay_menu_agent_prompt_editor_hint">The agent carries it out with your MCP tools. Opened from a field, it also gets the selected text or the whole field.</string>
+    <string name="overlay_menu_agent_prompt_instruction">Command</string>
+    <string name="overlay_menu_agent_prompt_instruction_example">For example: add this to my shopping list</string>
     <string name="overlay_menu_prompt_delete">Delete</string>
 </resources>

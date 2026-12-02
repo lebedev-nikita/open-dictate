@@ -112,13 +112,17 @@ commands, tool arguments, tool answers or tokens.
 
 The actions menu is the user's `OverlayMenu` (device-local, outside Drive sync):
 the app's actions in the user's order, any of them removable, and requests the user
-wrote. Holding the button above the keyboard opens it beside that button; a phone
+wrote, each for the text model or the agent (`PromptKind`). Holding the button above the keyboard opens it beside that button; a phone
 button opens it there too, or, without a text field, alone at the bottom of the
 screen with only the lines that need no field (the agent command), closed by a touch
 elsewhere and refused on a locked phone. A request rewrites the selection or the whole field through the text model, as
 voice editing does, but records nothing, so `MenuPromptSession` runs it in the
 accessibility service, without the microphone's foreground service, under the same
-session states, cancellation and insertion guards.
+session states, cancellation and insertion guards. An agent request runs in `CommandSession`
+without recording, its banner starting at the agent's work; opened from a field, the
+agent also gets the selection or the field's text (never a password field's), and
+the field stays as it was. Agent requests show wherever the agent has tools, with or
+without a field.
 
 Partial live text is cumulative. `EditableTextSnapshot.compose()` always
 replaces the selection captured at session start, so every delta replaces the
