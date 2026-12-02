@@ -9,7 +9,8 @@ import org.junit.Test
 class OverlayMenuTest {
     private val all = MenuContext(hasText = true, hasSelection = true, agentAvailable = true)
     private val polite = MenuItem.Prompt("p", "Polite", "make it polite")
-    private val shopping = MenuItem.Prompt("s", "Shopping", "add this to my shopping list", PromptKind.AGENT)
+    private val shopping = MenuItem.Prompt("s", "Shopping", "add this to my shopping list", PromptKind.AGENT, MenuPlacement.ANYWHERE)
+    private val noField = MenuContext.withoutField(agentAvailable = true)
 
     @Test fun `the default menu keeps the order it had before it could be changed`() {
         assertEquals(listOf(MenuAction.LAST_DICTATION, MenuAction.PASTE_LAST, MenuAction.VOICE_EDIT,
@@ -18,8 +19,14 @@ class OverlayMenuTest {
         assertTrue(OverlayMenu().removedActions.isEmpty())
     }
 
+    @Test fun `the agent's command shows by default only without a field`() {
+        assertEquals(MenuPlacement.NO_FIELD, OverlayMenu().items.single { it.isAgent }.placement)
+        assertEquals(OverlayMenu.DEFAULT_ITEMS.filterNot { it.isAgent }, OverlayMenu().visible(all))
+        assertEquals(listOf(MenuAction.AGENT_COMMAND.id), OverlayMenu().visible(noField).map { it.key })
+    }
+
     @Test fun `lines that need text, a selection or the agent appear only with them`() {
-        val menu = OverlayMenu(OverlayMenu.DEFAULT_ITEMS + polite)
+        val menu = OverlayMenu(OverlayMenu.DEFAULT_ITEMS + polite).place(MenuAction.AGENT_COMMAND.id, MenuPlacement.ANYWHERE)
         assertEquals(menu.items, menu.visible(all))
         assertEquals(listOf(MenuAction.LAST_DICTATION.id, MenuAction.PASTE_LAST.id, MenuAction.ALTERNATE_DICTATION.id),
             menu.visible(MenuContext(hasText = false, hasSelection = false, agentAvailable = false)).map { it.key })
@@ -30,7 +37,7 @@ class OverlayMenuTest {
 
     @Test fun `without a field only the agent's command stays`() {
         val menu = OverlayMenu(OverlayMenu.DEFAULT_ITEMS + polite)
-        assertEquals(listOf(MenuAction.AGENT_COMMAND.id), menu.visible(MenuContext.withoutField(agentAvailable = true)).map { it.key })
+        assertEquals(listOf(MenuAction.AGENT_COMMAND.id), menu.visible(noField).map { it.key })
         assertTrue(menu.visible(MenuContext.withoutField(agentAvailable = false)).isEmpty())
         assertTrue(OverlayMenu().remove(MenuAction.AGENT_COMMAND.id).visible(MenuContext.withoutField(agentAvailable = true)).isEmpty())
     }
@@ -41,6 +48,36 @@ class OverlayMenuTest {
             menu.visible(MenuContext(hasText = false, hasSelection = false, agentAvailable = true)).map { it.key })
         assertEquals(listOf(shopping.key), menu.visible(MenuContext.withoutField(agentAvailable = true)).map { it.key })
         assertEquals(listOf(polite.key), menu.visible(all.copy(agentAvailable = false)).map { it.key })
+    }
+
+    @Test fun `the agent's lines show in the field's menu, the one without a field, or both`() {
+        val command = MenuItem.Action(MenuAction.AGENT_COMMAND)
+        val menu = OverlayMenu(listOf(polite, command, shopping))
+        assertEquals(listOf(polite.key, shopping.key), menu.visible(all).map { it.key })
+        assertEquals(listOf(command.key, shopping.key), menu.visible(noField).map { it.key })
+
+        val placed = menu.place(command.key, MenuPlacement.FIELD).place(shopping.key, MenuPlacement.NO_FIELD)
+        assertEquals(listOf(polite.key, command.key), placed.visible(all).map { it.key })
+        assertEquals(listOf(shopping.key), placed.visible(noField).map { it.key })
+        assertEquals(listOf(polite.key, command.key, shopping.key), placed.items.map { it.key })
+    }
+
+    @Test fun `lines that type stay in the field's menu wherever they are placed`() {
+        val paste = MenuItem.Action(MenuAction.PASTE_LAST)
+        val menu = OverlayMenu(listOf(polite, paste))
+        assertSame(menu.items[0], menu.place(polite.key, MenuPlacement.NO_FIELD).items[0])
+        assertEquals(menu, menu.place(paste.key, MenuPlacement.ANYWHERE))
+        assertTrue(OverlayMenu(listOf(MenuItem.Action(MenuAction.PASTE_LAST, MenuPlacement.NO_FIELD))).visible(noField).isEmpty())
+    }
+
+    @Test fun `a new agent request shows without a field, and editing keeps where it shows`() {
+        val added = OverlayMenu(emptyList()).savePrompt(null, "Lights", "turn on the lights", PromptKind.AGENT)
+        val prompt = added.items.single() as MenuItem.Prompt
+        assertEquals(MenuPlacement.NO_FIELD, prompt.placement)
+        val placed = added.place(prompt.key, MenuPlacement.ANYWHERE)
+        val edited = placed.savePrompt(prompt.id, "Lamp", "turn on the lamp", PromptKind.AGENT).items.single()
+        assertEquals(MenuPlacement.ANYWHERE, edited.placement)
+        assertEquals(MenuPlacement.FIELD, OverlayMenu(emptyList()).savePrompt(null, "Polite", "make it polite").items.single().placement)
     }
 
     @Test fun `an agent request gets the field's text after its instruction, marked as such`() {
@@ -84,14 +121,18 @@ class OverlayMenuTest {
     }
 
     @Test fun `a stored menu reads back, skipping unknown and repeated lines`() {
-        val menu = OverlayMenu(listOf(polite, MenuItem.Action(MenuAction.AGENT_COMMAND), shopping))
+        val menu = OverlayMenu(listOf(polite, MenuItem.Action(MenuAction.AGENT_COMMAND), shopping,
+            shopping.copy(id = "f", placement = MenuPlacement.FIELD)))
         assertEquals(menu, OverlayMenu.fromJson(menu.toJson()))
         assertEquals(OverlayMenu(emptyList()), OverlayMenu.fromJson("[]"))
         val stored = """[{"action":"agent_command"},{"action":"future"},{"other":1},{"action":"agent_command"},
             {"prompt":"p","title":"Polite","instruction":"make it polite"},{"prompt":"q","title":"","instruction":"x"},
             {"prompt":"p","title":"Again","instruction":"again"},
             {"prompt":"f","title":"Future","instruction":"x","kind":"future"}]"""
-        assertEquals(OverlayMenu(listOf(MenuItem.Action(MenuAction.AGENT_COMMAND), polite)), OverlayMenu.fromJson(stored))
+        assertEquals("The agent's lines stored before the menu had two places show in both",
+            OverlayMenu(listOf(MenuItem.Action(MenuAction.AGENT_COMMAND, MenuPlacement.ANYWHERE), polite)), OverlayMenu.fromJson(stored))
+        assertEquals("A line that types stays in the field's menu", OverlayMenu(listOf(polite)),
+            OverlayMenu.fromJson("""[{"prompt":"p","title":"Polite","instruction":"make it polite","placement":"no_field"}]"""))
         assertNull(OverlayMenu.fromJson(null))
         assertNull(OverlayMenu.fromJson("not json"))
     }

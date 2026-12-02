@@ -214,6 +214,7 @@ fun OpenDictateApp(viewModel: MainViewModel = viewModel()) {
                     onAdd = viewModel::addMenuAction,
                     onRemove = viewModel::removeMenuItem,
                     onMove = viewModel::moveMenuItem,
+                    onPlace = viewModel::placeMenuItem,
                     onSavePrompt = viewModel::saveMenuPrompt,
                     modifier = Modifier.padding(padding),
                 )

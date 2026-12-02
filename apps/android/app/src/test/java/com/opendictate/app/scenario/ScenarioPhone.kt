@@ -38,6 +38,7 @@ import com.opendictate.app.model.PostProcessingSettings
 import com.opendictate.app.model.TranscriptionModel
 import com.opendictate.app.overlay.DictationOverlayMenuView
 import com.opendictate.app.overlay.DictationOverlayView
+import com.opendictate.app.overlay.MenuScrimView
 import com.opendictate.app.overlay.StatusBannerView
 import com.opendictate.app.service.AgentCommandTileService
 import com.opendictate.app.service.DictationCommandReceiver
@@ -264,14 +265,28 @@ internal class ScenarioPhone : AutoCloseable {
 
     fun tapMenu(label: Int) = tapMenu(text(label))
 
-    /** A tap anywhere outside the open menu, which Android reports to a window that watches for it. */
+    /**
+     * A tap anywhere outside the open menu: on the dimmed screen under a menu opened without a field,
+     * which also reports it to the menu's window as Android does, or on the app beside the keyboard.
+     */
     fun touchOutsideMenu() {
+        val now = SystemClock.uptimeMillis()
+        val scrim = windows().filterIsInstance<MenuScrimView>().singleOrNull()
         val menu = windows().filterIsInstance<DictationOverlayMenuView>().single()
-        val outside = MotionEvent.obtain(SystemClock.uptimeMillis(), SystemClock.uptimeMillis(), MotionEvent.ACTION_OUTSIDE, 0f, 0f, 0)
+        if (scrim != null) {
+            val down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, 10f, 10f, 0)
+            scrim.dispatchTouchEvent(down)
+            down.recycle()
+        }
+        val outside = MotionEvent.obtain(now, now, MotionEvent.ACTION_OUTSIDE, 0f, 0f, 0)
         menu.dispatchTouchEvent(outside)
         outside.recycle()
         settle()
     }
+
+    /** Whether the screen is dimmed under a menu that stands alone. */
+    val screenDimmed: Boolean
+        get() = windows().any { it is MenuScrimView }
 
     /** Taps the line named [label], such as a request the user wrote. */
     fun tapMenu(label: String) {

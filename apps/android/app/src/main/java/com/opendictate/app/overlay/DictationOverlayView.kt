@@ -91,6 +91,37 @@ class DictationOverlayView(
 }
 
 /**
+ * Dims the screen under the menu opened without a field, which has no button beside it: a touch
+ * on it, or a screen reader's tap, reaches [onDismiss] and goes no further, so it closes only the menu.
+ */
+@SuppressLint("ViewConstructor")
+class MenuScrimView(context: Context, private val onDismiss: () -> Unit) : View(context) {
+    init {
+        setBackgroundColor(SCRIM_COLOR)
+        contentDescription = context.getString(R.string.overlay_menu_close)
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
+        setOnClickListener { onDismiss() }
+    }
+
+    /** Fades in as the menu appears. */
+    fun appear() {
+        alpha = 0f
+        animate().alpha(1f).setDuration(FADE_MS).start()
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) onDismiss()
+        return true
+    }
+
+    private companion object {
+        val SCRIM_COLOR = Color.argb(82, 0, 0, 0)
+        const val FADE_MS = 150L
+    }
+}
+
+/**
  * The actions menu: the lines the user chose, in their order, that the focused field allows. A touch
  * elsewhere on the screen reaches [onOutsideTouch] while the window watches for it.
  */
@@ -137,8 +168,9 @@ class DictationOverlayMenuView(
         items.forEachIndexed { index, item ->
             val view = views[item.key]?.takeIf { it.item == item } ?: createView(item).also { views[item.key] = it }
             view.render(lastState)
+            // Lines fill the window: beside the button it is the menu's width, alone it is wider.
             actions.addView(view, LinearLayout.LayoutParams(
-                OverlayMotion.widthPx(density, showMenu = true),
+                LinearLayout.LayoutParams.MATCH_PARENT,
                 OverlayMotion.actionHeightPx(density),
             ).apply { if (index < items.lastIndex) bottomMargin = OverlayMotion.gapPx(density) })
         }

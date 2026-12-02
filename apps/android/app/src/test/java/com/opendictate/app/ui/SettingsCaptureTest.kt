@@ -27,6 +27,7 @@ import com.opendictate.app.model.McpServer
 import com.opendictate.app.model.McpTool
 import com.opendictate.app.model.MenuAction
 import com.opendictate.app.model.MenuItem
+import com.opendictate.app.model.MenuPlacement
 import com.opendictate.app.model.OverlayMenu
 import com.opendictate.app.model.PromptKind
 import com.opendictate.app.model.PhoneButton
@@ -82,6 +83,8 @@ class SettingsCaptureTest {
             val customMenu = OverlayMenu().remove(MenuAction.PASTE_LAST.id).remove(MenuAction.AGENT_COMMAND.id)
                 .savePrompt("polite", "Вежливее", "Сделай текст вежливее, сохрани смысл и язык")
                 .savePrompt("shopping", "В покупки", "Добавь это в список покупок", PromptKind.AGENT)
+                .place("prompt:shopping", MenuPlacement.ANYWHERE)
+                .savePrompt("lights", "Свет", "Включи свет в гостиной", PromptKind.AGENT)
             capture(language, "overlay-menu-default", 900) { Menu(OverlayMenu(), hasTextModel = true) }
             capture(language, "overlay-menu-custom", 1000) { Menu(customMenu, hasTextModel = true) }
             capture(language, "overlay-menu-empty", 700) { Menu(OverlayMenu(emptyList()), hasTextModel = false) }
@@ -136,7 +139,7 @@ class SettingsCaptureTest {
 
     @Composable private fun Menu(menu: OverlayMenu, hasTextModel: Boolean, agentAvailable: Boolean = true) = OverlayMenuScreen(menu,
         primaryPostProcessing = false, hasTextModel = hasTextModel, agentAvailable = agentAvailable, onBack = {}, onAdd = {},
-        onRemove = {}, onMove = { _, _ -> }, onSavePrompt = { _, _, _, _ -> })
+        onRemove = {}, onMove = { _, _ -> }, onPlace = { _, _ -> }, onSavePrompt = { _, _, _, _ -> })
 
     @Composable private fun Binding(state: MainUiState, action: ButtonAction = ButtonAction.AGENT_COMMAND) = Sheet {
         ActionBinding(action, stringResource(action.labelRes(postProcessingEnabled = false)), state,
