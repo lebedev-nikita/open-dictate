@@ -420,4 +420,29 @@ class OverlayMotionTest {
 
         assertEquals(32f * density, windowTop.toFloat(), 0.001f)
     }
+
+    @Test fun `the menu without a field is centred above the bottom, as wide as a phone allows`() {
+        val density = 2.75f
+        val phone = OverlayMotion.standaloneMenuWindowLayout(1_080, 2_340, density, 3)
+        val inset = OverlayMotion.horizontalShadowInsetPx(density)
+        assertEquals((1_080 - 2 * 16 * density).toInt() + 2 * inset, phone.width)
+        assertEquals((1_080 - phone.width) / 2, phone.x)
+        assertEquals(OverlayMotion.menuWindowHeightPx(density, 3), phone.height)
+        assertEquals(16f * density, (phone.offsetY + OverlayMotion.verticalShadowInsetPx(density)).toFloat(), 1f)
+
+        val tablet = OverlayMotion.standaloneMenuWindowLayout(2_560, 1_600, 2f, 3)
+        assertEquals(400 * 2 + 2 * OverlayMotion.horizontalShadowInsetPx(2f), tablet.width)
+        assertEquals((2_560 - tablet.width) / 2, tablet.x)
+    }
+
+    @Test fun `a long menu without a field scrolls within most of the screen`() {
+        for (density in listOf(1f, 2f, 3.5f)) {
+            for (height in listOf(800, 1_600, 2_400)) {
+                val layout = OverlayMotion.standaloneMenuWindowLayout(1_080, height, density, 20)
+                val inset = OverlayMotion.verticalShadowInsetPx(density)
+                assertTrue(layout.height - 2 * inset <= height * 0.6f + 1)
+                assertTrue(height - layout.offsetY - layout.height >= 32 * density - 1)
+            }
+        }
+    }
 }

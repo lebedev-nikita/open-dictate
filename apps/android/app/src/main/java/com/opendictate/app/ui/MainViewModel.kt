@@ -419,6 +419,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun moveMenuItem(from: Int, to: Int) = updateOverlayMenu { it.move(from, to) }
 
+    /** Shows the agent's line [key] in the menu with a field, without one, or in both. */
+    fun placeMenuItem(key: String, placement: com.opendictate.app.model.MenuPlacement) = updateOverlayMenu { it.place(key, placement) }
+
     /** Saves a request in place, or adds it to the end of the menu when [id] is null. */
     fun saveMenuPrompt(id: String?, title: String, instruction: String, kind: com.opendictate.app.model.PromptKind) =
         updateOverlayMenu { it.savePrompt(id, title, instruction, kind) }

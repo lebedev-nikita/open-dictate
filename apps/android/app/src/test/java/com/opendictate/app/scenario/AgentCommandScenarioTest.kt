@@ -5,6 +5,9 @@ import com.opendictate.app.data.SecureApiKeyStore
 import com.opendictate.app.model.ButtonAction
 import com.opendictate.app.model.ButtonGesture
 import com.opendictate.app.model.DictationCommand
+import com.opendictate.app.model.MenuAction
+import com.opendictate.app.model.MenuPlacement
+import com.opendictate.app.model.OverlayMenu
 import com.opendictate.app.model.PhoneButton
 import com.opendictate.app.model.TranscriptionModel
 import com.opendictate.app.scenario.ScenarioPhone.Companion.LOG_BUTTON
@@ -128,7 +131,17 @@ internal class AgentCommandScenarioTest : PhoneScenario() {
         awaitOutcome()
     }
 
+    @Test fun `the actions menu in a field offers the agent's command only where the user placed it`() {
+        phone.screen.focus(field)
+        phone.awaitButton(R.string.overlay_start_dictation_with_actions)
+
+        phone.openMenu()
+        assertFalse("By default the agent's command waits for the menu without a field",
+            phone.text(R.string.overlay_agent_command_description) in phone.menu)
+    }
+
     @Test fun `the actions menu starts a command and a tap on its banner finishes it`() {
+        phone.settings.overlayMenu = OverlayMenu().place(MenuAction.AGENT_COMMAND.id, MenuPlacement.ANYWHERE)
         phone.screen.focus(field)
         phone.awaitButton(R.string.overlay_start_dictation_with_actions)
 

@@ -416,6 +416,7 @@
     <string name="floating_button_shown_left">Shown on the left</string>
     <string name="floating_button_shown_right">Shown on the right</string>
     <string name="command_no_field">Focus a text field to dictate</string>
+    <string name="overlay_menu_close">Close the menu</string>
     <string name="menu_no_field">Without a text field, the menu has no actions</string>
     <string name="command_microphone_unavailable">Android did not allow the microphone to start</string>
     <string name="dictation_key_title">Phone buttons and gestures</string>
@@ -685,6 +686,10 @@
     <string name="overlay_menu_with_text">When the field has text</string>
     <string name="overlay_menu_with_selection">When text is selected</string>
     <string name="overlay_menu_with_agent_tools">When the agent has tools</string>
+    <string name="overlay_menu_placement_field">In a text field</string>
+    <string name="overlay_menu_placement_no_field">Without a text field</string>
+    <string name="overlay_menu_placement_anywhere">Anywhere</string>
+    <string name="overlay_menu_placement_description">Where %1$s shows: %2$s</string>
     <string name="overlay_menu_new_prompt">Your own request</string>
     <string name="overlay_menu_new_prompt_hint">Rewrites the text by your instruction</string>
     <string name="overlay_menu_prompt_editor_title">Request</string>

@@ -58,8 +58,8 @@ log runs them.
 Its gesture opens the actions menu, and the same gesture closes it. In a text
 field with the keyboard open, the button above the keyboard shows with its menu
 even when it is turned off. Without a text field, the menu stands alone at the
-bottom of the screen with only the agent command, a touch elsewhere closes it,
-and a locked phone does not open it. With dictation on the Plus Key's press and the
+bottom of a dimmed screen with the agent commands placed there, a touch on the
+dimmed screen closes it, and a locked phone does not open it. With dictation on the Plus Key's press and the
 menu on its double press, the second press cancels the dictation the first one
 started and opens the menu instead.
 

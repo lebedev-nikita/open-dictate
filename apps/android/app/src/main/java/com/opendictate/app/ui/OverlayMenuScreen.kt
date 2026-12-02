@@ -19,16 +19,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AddCircleOutline
+import androidx.compose.material.icons.outlined.ArrowDropDown
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DragHandle
 import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -59,6 +64,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -69,6 +75,7 @@ import androidx.compose.ui.zIndex
 import com.opendictate.app.R
 import com.opendictate.app.model.MenuAction
 import com.opendictate.app.model.MenuItem
+import com.opendictate.app.model.MenuPlacement
 import com.opendictate.app.model.OverlayMenu
 import com.opendictate.app.model.PromptKind
 
@@ -76,6 +83,7 @@ import com.opendictate.app.model.PromptKind
  * The actions menu, which holding the button above the keyboard or a phone button opens: the lines
  * it holds, in order, and what can be added. Actions removed here return in the add list; the
  * user's own requests, for the text model or the agent, are edited and deleted in their sheet.
+ * Each of the agent's lines says whether it shows in a field, without one, or in both.
  */
 @Composable
 internal fun OverlayMenuScreen(
@@ -87,6 +95,7 @@ internal fun OverlayMenuScreen(
     onAdd: (MenuAction) -> Unit,
     onRemove: (String) -> Unit,
     onMove: (Int, Int) -> Unit,
+    onPlace: (key: String, MenuPlacement) -> Unit,
     onSavePrompt: (id: String?, title: String, instruction: String, kind: PromptKind) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -106,6 +115,7 @@ internal fun OverlayMenuScreen(
                         ReorderableItems(menu.items, onMove) { item, index, handle ->
                             MenuItemRow(item, primaryPostProcessing, hasTextModel, agentAvailable, handle,
                                 onRemove = { onRemove(item.key) },
+                                onPlace = { onPlace(item.key, it) },
                                 onEdit = (item as? MenuItem.Prompt)?.let { { editing = it.id } })
                             if (index < menu.items.lastIndex) SettingsDivider()
                         }
@@ -288,6 +298,7 @@ private fun MenuItemRow(
     agentAvailable: Boolean,
     handle: @Composable (description: String) -> Unit,
     onRemove: () -> Unit,
+    onPlace: (MenuPlacement) -> Unit,
     onEdit: (() -> Unit)?,
 ) {
     val (icon, title, subtitle) = when (item) {
@@ -312,6 +323,7 @@ private fun MenuItemRow(
             Text(title, style = MaterialTheme.typography.bodyLarge, color = SettingsText, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (subtitle.isNotEmpty()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = SettingsMuted,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (item.isAgent) PlacementChoice(item.placement, title, onPlace)
         }
         IconButton(onClick = onRemove) {
             Icon(Icons.Outlined.RemoveCircleOutline, stringResource(R.string.overlay_menu_remove_item, title), tint = SettingsMuted)
@@ -319,6 +331,37 @@ private fun MenuItemRow(
         handle(stringResource(R.string.overlay_menu_reorder, title))
     }
 }
+
+/** Where the agent's line shows, chosen from a short list under its name. */
+@Composable
+private fun PlacementChoice(placement: MenuPlacement, title: String, onPlace: (MenuPlacement) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val label = placementLabel(placement)
+    val description = stringResource(R.string.overlay_menu_placement_description, title, label)
+    Box(Modifier.padding(top = 6.dp)) {
+        Surface(onClick = { open = true }, shape = RoundedCornerShape(8.dp), color = SettingsInset,
+            modifier = Modifier.semantics { contentDescription = description }) {
+            Row(Modifier.heightIn(min = 32.dp).padding(start = 10.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(label, style = MaterialTheme.typography.labelLarge, color = SettingsText, maxLines = 1)
+                Icon(Icons.Outlined.ArrowDropDown, null, Modifier.size(20.dp), tint = SettingsMuted)
+            }
+        }
+        DropdownMenu(open, onDismissRequest = { open = false }) {
+            MenuPlacement.entries.forEach { option ->
+                DropdownMenuItem(text = { Text(placementLabel(option)) },
+                    trailingIcon = if (option == placement) { { Icon(Icons.Outlined.Check, null) } } else null,
+                    onClick = { open = false; if (option != placement) onPlace(option) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun placementLabel(placement: MenuPlacement): String = stringResource(when (placement) {
+    MenuPlacement.FIELD -> R.string.overlay_menu_placement_field
+    MenuPlacement.NO_FIELD -> R.string.overlay_menu_placement_no_field
+    MenuPlacement.ANYWHERE -> R.string.overlay_menu_placement_anywhere
+})
 
 @Composable
 private fun AddRow(icon: Painter, title: String, subtitle: String, description: String, onClick: () -> Unit) {

@@ -3,6 +3,7 @@ package com.opendictate.app.scenario
 import com.opendictate.app.R
 import com.opendictate.app.model.MenuAction
 import com.opendictate.app.model.MenuItem
+import com.opendictate.app.model.MenuPlacement
 import com.opendictate.app.model.OverlayMenu
 import com.opendictate.app.model.PromptKind
 import com.opendictate.app.model.ButtonAction
@@ -16,7 +17,8 @@ import org.junit.Test
 /** The actions menu as the user arranged it, and the requests they wrote for it. */
 internal class MenuScenarioTest : PhoneScenario() {
     private val polite = MenuItem.Prompt("polite", "Polite", "make it polite")
-    private val shopping = MenuItem.Prompt("shopping", "Shopping", "add this to my shopping list", PromptKind.AGENT)
+    private val shopping = MenuItem.Prompt("shopping", "Shopping", "add this to my shopping list", PromptKind.AGENT,
+        MenuPlacement.ANYWHERE)
 
     init {
         phone.openAi.edit = { text, instruction -> "$text [$instruction]" }
@@ -247,6 +249,49 @@ internal class MenuScenarioTest : PhoneScenario() {
         assertTrue("add this to my shopping list" in request)
         assertFalse(fieldTextHeader in request)
         assertEquals(0, phone.microphone.recordings)
+    }
+
+    @Test fun `each agent line shows in the menu the user placed it in`() {
+        phone.addAgentServer()
+        val lights = MenuItem.Prompt("lights", "Lights", "turn on the lights", PromptKind.AGENT, MenuPlacement.NO_FIELD)
+        val notes = MenuItem.Prompt("notes", "Notes", "save this to my notes", PromptKind.AGENT, MenuPlacement.FIELD)
+        useMenu(polite, lights, notes, shopping, MenuItem.Action(MenuAction.AGENT_COMMAND))
+        phone.bind(ButtonAction.MENU, LOG_BUTTON, ButtonGesture.PRESS)
+        phone.screen.focus(FakeField(text = "buy milk"))
+        phone.awaitButton(R.string.overlay_start_dictation_with_actions)
+
+        phone.openMenu()
+        assertEquals("In a field: the lines placed there or anywhere", listOf("Polite", "Notes", "Shopping"), phone.menu)
+        phone.openMenu()
+        phone.await("the menu to close") { phone.menu.isEmpty() }
+
+        phone.screen.open("com.example.launcher")
+        phone.press(LOG_BUTTON)
+        phone.await("the menu to open") { phone.menu.isNotEmpty() }
+        assertEquals("Without a field: the lines placed there or anywhere",
+            listOf("Lights", "Shopping", phone.text(R.string.overlay_agent_command_description)), phone.menu)
+    }
+
+    @Test fun `the menu without a field dims the screen, and a touch on it closes the menu`() {
+        phone.addAgentServer()
+        useMenu(shopping)
+        phone.bind(ButtonAction.MENU, LOG_BUTTON, ButtonGesture.PRESS)
+        phone.screen.open("com.example.launcher")
+
+        phone.press(LOG_BUTTON)
+        phone.await("the menu to open") { phone.menu.isNotEmpty() }
+        assertTrue("The menu standing alone dims the screen", phone.screenDimmed)
+
+        phone.touchOutsideMenu()
+        assertTrue(phone.menu.isEmpty())
+        assertFalse("The dimming goes with the menu", phone.screenDimmed)
+        assertEquals(0, phone.openAi.requestCount)
+
+        phone.screen.focus(FakeField(text = "buy milk"))
+        phone.awaitButton(R.string.overlay_start_dictation_with_actions)
+        phone.openMenu()
+        assertEquals(listOf("Shopping"), phone.menu)
+        assertFalse("The menu beside the button leaves the app in view", phone.screenDimmed)
     }
 
     @Test fun `without the agent's tools the menu offers no agent command`() {

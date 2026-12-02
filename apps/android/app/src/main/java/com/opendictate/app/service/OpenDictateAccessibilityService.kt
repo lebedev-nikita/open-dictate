@@ -57,6 +57,7 @@ import com.opendictate.app.model.PhoneButton
 import com.opendictate.app.model.StatusBanner
 import com.opendictate.app.overlay.DictationOverlayMenuView
 import com.opendictate.app.overlay.DictationOverlayView
+import com.opendictate.app.overlay.MenuScrimView
 import com.opendictate.app.overlay.OverlayMotion
 import com.opendictate.app.overlay.OverlayPositionMotion
 import com.opendictate.app.overlay.OverlayVisibilitySession
@@ -94,6 +95,8 @@ class OpenDictateAccessibilityService : AccessibilityService() {
     private var overlayMenu: DictationOverlayMenuView? = null
     private var overlayAttached = false
     private var overlayMenuAttached = false
+    /** Dims the screen under the menu opened without a field. */
+    private var menuScrim: MenuScrimView? = null
     private var overlayMenuLayoutParams: WindowManager.LayoutParams? = null
     private var overlayWindowOffsetY: Int? = null
     private val overlayVisibleDisplayFrame = Rect()
@@ -701,18 +704,30 @@ class OpenDictateAccessibilityService : AccessibilityService() {
         return true
     }
 
-    /** Places the menu beside the button at [primaryOffsetY], or alone at the bottom of the screen without one. */
+    /**
+     * Places the menu beside the button at [primaryOffsetY], or, without one, centred at the bottom
+     * of a dimmed screen.
+     */
     private fun showOrMoveMenuOverlay(primaryOffsetY: Int?) {
         val view = overlayMenu ?: return
         view.setPrimaryPostProcessingEnabled(settings.postProcessing.forMode(settings.model).enabled)
         view.setItems(menuItems)
         val density = resources.displayMetrics.density
-        val width = OverlayMotion.windowWidthPx(density, showMenu = true)
+        val displayWidth = resources.displayMetrics.widthPixels
         val displayHeight = resources.displayMetrics.heightPixels
-        val menuLayout = if (primaryOffsetY == null) {
-            OverlayMotion.standaloneMenuWindowLayout(displayHeight, density, menuItems.size, overlayTopInsetPx)
+        val width: Int
+        val height: Int
+        val x: Int
+        val y: Int
+        if (primaryOffsetY == null) {
+            val layout = OverlayMotion.standaloneMenuWindowLayout(displayWidth, displayHeight, density, menuItems.size, overlayTopInsetPx)
+            width = layout.width
+            height = layout.height
+            x = layout.x
+            y = layout.offsetY
+            if (!overlayMenuAttached) showMenuScrim()
         } else {
-            OverlayMotion.menuWindowLayout(
+            val layout = OverlayMotion.menuWindowLayout(
                 primaryOffsetY = primaryOffsetY,
                 displayHeightPx = displayHeight,
                 density = density,
@@ -720,11 +735,11 @@ class OpenDictateAccessibilityService : AccessibilityService() {
                 appearance = settings.dictationButtonAppearance,
                 topInsetPx = overlayTopInsetPx,
             )
+            width = OverlayMotion.windowWidthPx(density, showMenu = true)
+            height = layout.height
+            x = OverlayMotion.windowLeftPx(displayWidth, width, settings.dictationButtonAppearance.position)
+            y = layout.offsetY
         }
-        val height = menuLayout.height
-        val y = menuLayout.offsetY
-        val x = OverlayMotion.windowLeftPx(resources.displayMetrics.widthPixels, width,
-            settings.dictationButtonAppearance.position)
         val currentParams = overlayMenuLayoutParams
         if (overlayMenuAttached && currentParams != null) {
             if (currentParams.width == width && currentParams.height == height &&
@@ -760,7 +775,36 @@ class OpenDictateAccessibilityService : AccessibilityService() {
         }
     }
 
+    /** Dims the whole screen, system bars too, under the menu that is about to be added above it. */
+    private fun showMenuScrim() {
+        if (menuScrim != null) return
+        val scrim = MenuScrimView(this, onDismiss = ::onMenuOutsideTouched)
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT,
+        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) params.fitInsetsTypes = 0
+        runCatching {
+            windowManager.addView(scrim, params)
+            menuScrim = scrim
+            scrim.appear()
+        }.onFailure { Log.w(TAG, "Could not add the menu scrim", it) }
+    }
+
+    private fun removeMenuScrim() {
+        val scrim = menuScrim ?: return
+        menuScrim = null
+        runCatching { windowManager.removeView(scrim) }
+            .onFailure { Log.w(TAG, "Could not remove the menu scrim", it) }
+    }
+
     private fun removeMenuOverlay() {
+        removeMenuScrim()
         if (!overlayMenuAttached) return
         overlayMenu?.let { view ->
             runCatching { windowManager.removeView(view) }
