@@ -458,7 +458,7 @@ class OpenDictateAccessibilityService : AccessibilityService() {
 
     /**
      * Without a field the menu offers only what works anywhere, the agent's command, and stands
-     * alone at the bottom of the screen. A locked phone gets no menu, as it gets no command.
+     * alone in the middle of the screen. A locked phone gets no menu, as it gets no command.
      */
     private fun openMenuWithoutField(noFieldHintDelayMs: Long) {
         if (menuItemsWithoutField().isEmpty()) return postNoFieldHint(R.string.menu_no_field, noFieldHintDelayMs)
@@ -705,8 +705,8 @@ class OpenDictateAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * Places the menu beside the button at [primaryOffsetY], or, without one, centred at the bottom
-     * of a dimmed screen.
+     * Places the menu beside the button at [primaryOffsetY], or, without one, in the middle of a
+     * dimmed screen.
      */
     private fun showOrMoveMenuOverlay(primaryOffsetY: Int?) {
         val view = overlayMenu ?: return

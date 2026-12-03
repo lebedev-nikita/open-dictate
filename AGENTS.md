@@ -113,7 +113,7 @@ commands, tool arguments, tool answers or tokens.
 The actions menu is the user's `OverlayMenu` (device-local, outside Drive sync):
 the app's actions in the user's order, any of them removable, and requests the user
 wrote, each for the text model or the agent (`PromptKind`). Holding the button above the keyboard opens it beside that button; a phone
-button opens it there too, or, without a text field, alone, centred at the bottom of a
+button opens it there too, or, without a text field, alone, in the middle of a
 dimmed screen with only the agent's lines placed there, closed by a touch on the dimmed
 screen and refused on a locked phone. A request rewrites the selection or the whole field through the text model, as
 voice editing does, but records nothing, so `MenuPromptSession` runs it in the

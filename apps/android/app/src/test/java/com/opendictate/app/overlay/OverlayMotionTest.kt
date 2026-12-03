@@ -421,18 +421,26 @@ class OverlayMotionTest {
         assertEquals(32f * density, windowTop.toFloat(), 0.001f)
     }
 
-    @Test fun `the menu without a field is centred above the bottom, as wide as a phone allows`() {
+    @Test fun `the menu without a field is centred on the screen, as wide as a phone allows`() {
         val density = 2.75f
         val phone = OverlayMotion.standaloneMenuWindowLayout(1_080, 2_340, density, 3)
         val inset = OverlayMotion.horizontalShadowInsetPx(density)
         assertEquals((1_080 - 2 * 16 * density).toInt() + 2 * inset, phone.width)
         assertEquals((1_080 - phone.width) / 2, phone.x)
         assertEquals(OverlayMotion.menuWindowHeightPx(density, 3), phone.height)
-        assertEquals(16f * density, (phone.offsetY + OverlayMotion.verticalShadowInsetPx(density)).toFloat(), 1f)
+        assertEquals((2_340 - phone.height) / 2, phone.offsetY)
 
         val tablet = OverlayMotion.standaloneMenuWindowLayout(2_560, 1_600, 2f, 3)
         assertEquals(400 * 2 + 2 * OverlayMotion.horizontalShadowInsetPx(2f), tablet.width)
         assertEquals((2_560 - tablet.width) / 2, tablet.x)
+        assertEquals((1_600 - tablet.height) / 2, tablet.offsetY)
+    }
+
+    @Test fun `the centred menu keeps clear of a status bar taller than the top margin`() {
+        val density = 1f
+        val layout = OverlayMotion.standaloneMenuWindowLayout(1_080, 400, density, 20, topInsetPx = 150)
+        assertTrue(400 - layout.offsetY - layout.height >= 150)
+        assertTrue(layout.offsetY + OverlayMotion.verticalShadowInsetPx(density) >= 16)
     }
 
     @Test fun `a long menu without a field scrolls within most of the screen`() {
@@ -442,6 +450,7 @@ class OverlayMotionTest {
                 val inset = OverlayMotion.verticalShadowInsetPx(density)
                 assertTrue(layout.height - 2 * inset <= height * 0.6f + 1)
                 assertTrue(height - layout.offsetY - layout.height >= 32 * density - 1)
+                assertTrue(layout.offsetY + inset >= 16 * density - 1)
             }
         }
     }
