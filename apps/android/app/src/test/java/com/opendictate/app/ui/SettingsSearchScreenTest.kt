@@ -11,6 +11,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.lifecycle.ViewModelProvider
 import com.opendictate.app.R
@@ -38,6 +39,7 @@ class SettingsSearchScreenTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private var query by mutableStateOf("")
     private val scroll = ScrollState(0)
+    private var advancedOpen by mutableStateOf(false)
     private val opened = mutableListOf<String>()
 
     @Before fun installKeyStore() = FakeAndroidKeyStore.install()
@@ -50,7 +52,8 @@ class SettingsSearchScreenTest {
                     onHistory = { opened += "history" }, onApiKey = { opened += "key" }, onMicrophone = {}, onAccessibility = {},
                     onAppFilter = { opened += "apps" }, onHardwareButton = { opened += "buttons" },
                     onOverlayButton = { opened += "overlay" }, onOverlayMenu = { opened += "menu" }, onPostProcessing = { opened += "post-processing" },
-                    viewModel = model, searchQuery = query, onSearchQueryChange = { query = it })
+                    viewModel = model, searchQuery = query, onSearchQueryChange = { query = it },
+                    advancedOpen = advancedOpen, onAdvancedOpenChange = { advancedOpen = it })
             }
         }
     }
@@ -92,11 +95,36 @@ class SettingsSearchScreenTest {
         text(R.string.settings_dictation).assertExists()
     }
 
+    @Test fun `the settings few users need stay folded under Advanced until it is opened`() {
+        show()
+        text(R.string.floating_button_title).assertExists()
+        text(R.string.dictation_key_title).assertDoesNotExist()
+        text(R.string.external_dictation_title).assertDoesNotExist()
+        text(R.string.settings_refresh_models).assertDoesNotExist()
+
+        text(R.string.advanced_settings_title).performScrollTo().performClick()
+
+        text(R.string.dictation_key_title).performScrollTo().assertIsDisplayed()
+        text(R.string.external_dictation_title).assertExists()
+        text(R.string.settings_refresh_models).assertExists()
+    }
+
+    @Test fun `a setting found under Advanced opens it and scrolls to the setting`() {
+        show()
+        type("automate")
+        text(R.string.external_dictation_title).performClick()
+        compose.waitForIdle()
+
+        assertEquals("", query)
+        assertTrue("Advanced opened", advancedOpen)
+        text(R.string.external_dictation_title).assertIsDisplayed()
+    }
+
     @Test fun `voice editing is found in the actions menu and opens it`() {
         show()
         type("voice editing")
 
-        compose.onNodeWithText("Ways to start › Actions menu").assertIsDisplayed()
+        compose.onNodeWithText("Button and menu › Actions menu").assertIsDisplayed()
         text(R.string.overlay_edit_text).performClick()
         assertEquals(listOf("menu"), opened)
     }

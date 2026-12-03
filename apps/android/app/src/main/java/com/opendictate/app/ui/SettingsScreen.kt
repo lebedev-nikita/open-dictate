@@ -3,6 +3,7 @@
 package com.opendictate.app.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.shape.CircleShape
@@ -33,11 +34,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Contrast
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Spellcheck
-import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.LightMode
@@ -53,6 +54,7 @@ import androidx.compose.material.icons.outlined.SmartButton
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MicNone
+import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.SettingsAccessibility
 import androidx.compose.material.icons.outlined.Timer
@@ -81,6 +83,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
@@ -93,6 +96,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.withFrameNanos
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -100,6 +104,8 @@ import androidx.compose.ui.preferredFrameRate
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -149,6 +155,8 @@ internal fun SettingsScreen(
     modifier: Modifier = Modifier,
     searchQuery: String = "",
     onSearchQueryChange: (String) -> Unit = {},
+    advancedOpen: Boolean = false,
+    onAdvancedOpenChange: (Boolean) -> Unit = {},
 ) {
     var setupToggled by rememberSaveable { mutableStateOf<Boolean?>(null) }
     var replacementsOpen by rememberSaveable { mutableStateOf(false) }
@@ -163,6 +171,7 @@ internal fun SettingsScreen(
     val targets = remember { mutableMapOf<SettingsPlace, LayoutCoordinates>() }
     var listCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val searching = searchQuery.isNotBlank()
+    val advancedVisible = remember { MutableTransitionState(advancedOpen) }.apply { targetState = advancedOpen }
     val replacements by viewModel.replacements.state.collectAsStateWithLifecycle()
     val syncState by viewModel.driveSync.state.collectAsStateWithLifecycle()
     val chatGPT by viewModel.chatGPT.state.collectAsStateWithLifecycle()
@@ -175,7 +184,7 @@ internal fun SettingsScreen(
     val highlight = colors.primary.copy(alpha = 0.12f)
     val density = LocalDensity.current
     val setupExpanded = setupToggled ?: !ready
-    // The key shows the same status in the setup steps and beside the other ways to reach a text model.
+    // The key shows the same status in the setup steps and in its row under Advanced.
     val keyStatus = when {
         state.hasApiKey -> R.string.api_key_saved
         keyReady -> R.string.api_key_optional_on_device
@@ -203,6 +212,7 @@ internal fun SettingsScreen(
         SettingsPlace.DICTATION_MODEL, SettingsPlace.EXTERNAL_DICTATION, SettingsPlace.TEXT_MODEL,
         SettingsPlace.CHATGPT, SettingsPlace.DRIVE_SYNC, SettingsPlace.REFRESH_MODELS, SettingsPlace.TEST_FIELD -> {
             onSearchQueryChange("")
+            if (place in AdvancedPlaces) onAdvancedOpenChange(true)
             revealed = place
         }
     } }
@@ -215,6 +225,8 @@ internal fun SettingsScreen(
     LaunchedEffect(revealed) {
         val place = revealed ?: return@LaunchedEffect
         withFrameNanos {}
+        // A row under Advanced has its place once the section has opened.
+        if (place in AdvancedPlaces) snapshotFlow { advancedVisible.isIdle && advancedVisible.currentState }.first { it }
         val list = listCoordinates
         val row = targets[place]
         if (list != null && row != null && list.isAttached && row.isAttached) {
@@ -323,6 +335,21 @@ internal fun SettingsScreen(
                                     style = MaterialTheme.typography.bodySmall, color = SettingsMuted)
                             }
                             SettingsDivider()
+                            // The two models the user pays for sit together, so neither one's cost is a surprise. The row names
+                            // the plan or the own API once one takes the requests; the key, the default, goes unnamed.
+                            val route = state.textRoute(chatGPT.connected)
+                            Box(Modifier.target(SettingsPlace.TEXT_MODEL)) {
+                                InfoRow(Icons.Outlined.AutoAwesome,
+                                    if (route == null) stringResource(R.string.text_model_missing)
+                                    else com.opendictate.app.model.TextProcessingModel.title(state.activeTextModel),
+                                    stringResource(when (route) {
+                                        is TextRoute.Own -> R.string.text_model_route_own
+                                        is TextRoute.ChatGPT -> R.string.text_model_route_chatgpt
+                                        is TextRoute.OpenAiKey -> R.string.text_model_route_key
+                                        null -> R.string.text_model_missing_hint
+                                    }))
+                            }
+                            SettingsDivider()
                             ActionRow(Icons.Outlined.Language, stringResource(R.string.dictation_languages_title),
                                 state.languages.summary(), { languagesOpen = true })
                             SettingsDivider()
@@ -341,7 +368,7 @@ internal fun SettingsScreen(
                             }
                         }
 
-                        SectionTitle(stringResource(R.string.settings_start))
+                        SectionTitle(stringResource(R.string.settings_button))
                         SettingsGroup {
                             ActionRow(Icons.Outlined.Keyboard, stringResource(R.string.floating_button_title),
                                 stringResource(when {
@@ -350,81 +377,90 @@ internal fun SettingsScreen(
                                     else -> R.string.floating_button_shown_right
                                 }), onOverlayButton)
                             SettingsDivider()
-                            ActionRow(Icons.Outlined.SmartButton, stringResource(R.string.dictation_key_title),
-                                hardwareButtonSummary(LocalContext.current.resources, state.buttonBindings), onHardwareButton)
-                            SettingsDivider()
-                            // Both ways above open the actions menu, so it sits beside them.
+                            // Holding the button opens the actions menu, so it sits beside it.
                             val menuItems = state.overlayMenu.items.size
                             ActionRow(Icons.AutoMirrored.Outlined.List, stringResource(R.string.overlay_menu_title),
                                 if (menuItems == 0) stringResource(R.string.overlay_menu_empty_summary)
                                 else pluralStringResource(R.plurals.overlay_menu_count, menuItems, menuItems), onOverlayMenu)
                             SettingsDivider()
+                            val filteredApps = state.appFilter.selectedPackages.size
                             ActionRow(Icons.Outlined.VisibilityOff, stringResource(R.string.app_filter_title),
-                                stringResource(
-                                    if (state.appFilter.mode == AppFilterMode.ONLY_SELECTED) R.string.app_filter_allowed_summary
-                                    else R.string.app_filter_excluded_summary,
-                                    state.appFilter.selectedPackages.size,
-                                ), onAppFilter)
-                            SettingsDivider()
-                            Column(Modifier.target(SettingsPlace.EXTERNAL_DICTATION)) {
-                                ExternalDictationSettings(state.externalDictationEnabled, state.externalDictationApps,
-                                    viewModel::setExternalDictationEnabled, viewModel::revokeExternalDictation)
-                            }
+                                when {
+                                    state.appFilter.mode == AppFilterMode.ONLY_SELECTED ->
+                                        stringResource(R.string.app_filter_allowed_summary, filteredApps)
+                                    filteredApps == 0 -> stringResource(R.string.app_filter_all_summary)
+                                    else -> stringResource(R.string.app_filter_excluded_summary, filteredApps)
+                                }, onAppFilter)
                         }
 
-                        // Everything that decides which text model answers sits together, under the route in use now.
-                        SectionTitle(stringResource(R.string.settings_text_model))
+                        // What the user signs in to: the plan that takes text requests and the drive that syncs settings.
+                        SectionTitle(stringResource(R.string.settings_accounts))
                         SettingsGroup {
-                            val textModel = com.opendictate.app.model.TextProcessingModel.title(state.activeTextModel)
-                            val route = state.textRoute(chatGPT.connected)
-                            // The model is the row's content; how its requests travel is the detail under it.
-                            Box(Modifier.target(SettingsPlace.TEXT_MODEL)) {
-                                InfoRow(Icons.Outlined.AutoAwesome, if (route == null) stringResource(R.string.text_model_missing) else textModel,
-                                    stringResource(when (route) {
-                                        is TextRoute.Own -> R.string.text_model_route_own
-                                        is TextRoute.ChatGPT -> R.string.text_model_route_chatgpt
-                                        is TextRoute.OpenAiKey -> R.string.text_model_route_key
-                                        null -> R.string.text_model_missing_hint
-                                    }))
-                            }
-                            SettingsDivider()
-                            ActionRow(Icons.Outlined.Key, stringResource(R.string.api_key_title), stringResource(keyStatus), onApiKey)
-                            SettingsDivider()
                             Box(Modifier.target(SettingsPlace.CHATGPT)) {
                                 ChatGPTSettings(viewModel, state.hasApiKey, dictation.isActive, ownApiActive = state.textApi.usable)
                             }
                             SettingsDivider()
-                            ActionRow(Icons.Outlined.Dns, stringResource(R.string.text_api_title), textApiSummary(state.textApi), { textApiOpen = true })
+                            Box(Modifier.target(SettingsPlace.DRIVE_SYNC)) { GoogleDriveSyncSettings() }
                         }
 
-                        SectionTitle(stringResource(R.string.advanced_settings_title))
+                        // What few users set up stays folded: other ways to start, the key, the own text API and service settings.
+                        Spacer(Modifier.height(32.dp))
                         SettingsGroup {
-                            Box(Modifier.target(SettingsPlace.DRIVE_SYNC)) { GoogleDriveSyncSettings() }
-                            SettingsDivider()
-                            ActionRow(Icons.Outlined.Timer, stringResource(R.string.transcription_timeout_title),
-                                state.transcriptionResponseTimeoutSeconds?.let { stringResource(R.string.transcription_timeout_value, it) }
-                                    ?: stringResource(R.string.transcription_timeout_unlimited), { timeoutOpen = true })
-                            SettingsDivider()
-                            Surface(
-                                onClick = { viewModel.refreshModelCatalog(force = true) },
-                                modifier = Modifier.target(SettingsPlace.REFRESH_MODELS),
-                                enabled = state.hasApiKey && !state.modelsLoading,
-                                color = SettingsSurface,
-                            ) {
-                                Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    if (state.modelsLoading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                                    else Icon(Icons.Outlined.Refresh, null, Modifier.size(24.dp), tint = SettingsMuted)
+                            Surface(onClick = { onAdvancedOpenChange(!advancedOpen) }, color = SettingsSurface, modifier = Modifier.semantics {
+                                if (advancedOpen) collapse { onAdvancedOpenChange(false); true }
+                                else expand { onAdvancedOpenChange(true); true }
+                            }) {
+                                Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 16.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Outlined.MoreHoriz, null, Modifier.size(24.dp), tint = SettingsMuted)
                                     Spacer(Modifier.width(16.dp))
-                                    Column(Modifier.weight(1f)) {
-                                        Text(stringResource(R.string.settings_refresh_models), style = MaterialTheme.typography.bodyLarge)
-                                        Text(stringResource(when {
-                                            state.modelsLoading -> R.string.models_loading
-                                            state.modelsError -> R.string.settings_models_retry
-                                            !state.hasApiKey -> R.string.api_key_needed
-                                            else -> R.string.settings_models_hint
-                                        }), style = MaterialTheme.typography.bodySmall, color = if (state.modelsError) colors.error else SettingsMuted)
-                                        if (state.newModelCount > 0 && !state.modelsLoading && !state.modelsError) {
-                                            Text(stringResource(R.string.models_new, state.newModelCount), style = MaterialTheme.typography.bodySmall)
+                                    RowCopy(stringResource(R.string.advanced_settings_title),
+                                        stringResource(R.string.advanced_settings_summary), Modifier.weight(1f))
+                                    Spacer(Modifier.width(8.dp))
+                                    Icon(if (advancedOpen) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null, tint = SettingsMuted)
+                                }
+                            }
+                            AnimatedVisibility(advancedVisible) {
+                                Column {
+                                    SettingsDivider()
+                                    ActionRow(Icons.Outlined.SmartButton, stringResource(R.string.dictation_key_title),
+                                        hardwareButtonSummary(LocalContext.current.resources, state.buttonBindings), onHardwareButton)
+                                    SettingsDivider()
+                                    Column(Modifier.target(SettingsPlace.EXTERNAL_DICTATION)) {
+                                        ExternalDictationSettings(state.externalDictationEnabled, state.externalDictationApps,
+                                            viewModel::setExternalDictationEnabled, viewModel::revokeExternalDictation)
+                                    }
+                                    SettingsDivider()
+                                    ActionRow(Icons.Outlined.Key, stringResource(R.string.api_key_title), stringResource(keyStatus), onApiKey)
+                                    SettingsDivider()
+                                    ActionRow(Icons.Outlined.Dns, stringResource(R.string.text_api_title), textApiSummary(state.textApi), { textApiOpen = true })
+                                    SettingsDivider()
+                                    ActionRow(Icons.Outlined.Timer, stringResource(R.string.transcription_timeout_title),
+                                        state.transcriptionResponseTimeoutSeconds?.let { stringResource(R.string.transcription_timeout_value, it) }
+                                            ?: stringResource(R.string.transcription_timeout_unlimited), { timeoutOpen = true })
+                                    SettingsDivider()
+                                    Surface(
+                                        onClick = { viewModel.refreshModelCatalog(force = true) },
+                                        modifier = Modifier.target(SettingsPlace.REFRESH_MODELS),
+                                        enabled = state.hasApiKey && !state.modelsLoading,
+                                        color = SettingsSurface,
+                                    ) {
+                                        Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            if (state.modelsLoading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                                            else Icon(Icons.Outlined.Refresh, null, Modifier.size(24.dp), tint = SettingsMuted)
+                                            Spacer(Modifier.width(16.dp))
+                                            Column(Modifier.weight(1f)) {
+                                                Text(stringResource(R.string.settings_refresh_models), style = MaterialTheme.typography.bodyLarge)
+                                                Text(stringResource(when {
+                                                    state.modelsLoading -> R.string.models_loading
+                                                    state.modelsError -> R.string.settings_models_retry
+                                                    !state.hasApiKey -> R.string.api_key_needed
+                                                    else -> R.string.settings_models_hint
+                                                }), style = MaterialTheme.typography.bodySmall, color = if (state.modelsError) colors.error else SettingsMuted)
+                                                if (state.newModelCount > 0 && !state.modelsLoading && !state.modelsError) {
+                                                    Text(stringResource(R.string.models_new, state.newModelCount), style = MaterialTheme.typography.bodySmall)
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -470,6 +506,9 @@ internal fun SettingsScreen(
 
 /** Room above a revealed setting, so its section title stays in view. */
 private val RevealMargin = 48.dp
+
+/** The settings on this screen that sit under Advanced, which opens to show one of them. */
+private val AdvancedPlaces = setOf(SettingsPlace.EXTERNAL_DICTATION, SettingsPlace.REFRESH_MODELS)
 
 @Composable
 internal fun AppThemeSwitcher(theme: AppTheme, onSelect: (AppTheme) -> Unit, expanded: Boolean, onExpandedChange: (Boolean) -> Unit) {

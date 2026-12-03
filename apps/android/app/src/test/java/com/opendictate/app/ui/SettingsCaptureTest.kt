@@ -62,8 +62,9 @@ class SettingsCaptureTest {
 
     @Test fun settingsScreens() {
         for (language in listOf("en", "ru")) {
-            capture(language, "settings-new", 2050) { model -> Settings(MainUiState(), model) }
-            capture(language, "settings-configured", 1950) { model -> Settings(configured, model) }
+            capture(language, "settings-new", 1750) { model -> Settings(MainUiState(), model) }
+            capture(language, "settings-configured", 1500) { model -> Settings(configured, model) }
+            capture(language, "settings-advanced", 2000) { model -> Settings(configured, model, advancedOpen = true) }
             val query = if (language == "ru") "меню" else "menu"
             capture(language, "settings-search", 900) { model -> Settings(configured, model, query) }
             capture(language, "settings-search-empty", 400) { model -> Settings(configured, model, "zzzz") }
@@ -132,10 +133,10 @@ class SettingsCaptureTest {
     @Composable private fun Sheet(content: @Composable () -> Unit) =
         Box(Modifier.fillMaxSize().background(SettingsSurface).padding(top = 24.dp)) { content() }
 
-    @Composable private fun Settings(state: MainUiState, model: MainViewModel, query: String = "") = SettingsScreen(
+    @Composable private fun Settings(state: MainUiState, model: MainViewModel, query: String = "", advancedOpen: Boolean = false) = SettingsScreen(
         state = state, dictation = DictationState(), scrollState = rememberScrollState(), maximumDisplayRefreshRate = 0f,
         onHistory = {}, onApiKey = {}, onMicrophone = {}, onAccessibility = {}, onAppFilter = {}, onHardwareButton = {},
-        onOverlayButton = {}, onPostProcessing = {}, viewModel = model, searchQuery = query)
+        onOverlayButton = {}, onPostProcessing = {}, viewModel = model, searchQuery = query, advancedOpen = advancedOpen)
 
     /** Draws [content] on a phone-wide screen tall enough to show the whole list without scrolling. */
     private fun capture(language: String, name: String, heightDp: Int, content: @Composable (MainViewModel) -> Unit) {

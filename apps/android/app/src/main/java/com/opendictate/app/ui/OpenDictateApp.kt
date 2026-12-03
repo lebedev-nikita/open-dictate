@@ -99,6 +99,8 @@ fun OpenDictateApp(viewModel: MainViewModel = viewModel()) {
     val settingsScrollState = rememberScrollState()
     // Kept here so a setting opened from the search returns to its results.
     var settingsQuery by rememberSaveable { mutableStateOf("") }
+    // Kept here so Advanced is still open on the way back from one of its screens.
+    var advancedOpen by rememberSaveable { mutableStateOf(false) }
     val maximumDisplayRefreshRate = LocalView.current.display
         ?.supportedModes
         ?.maxOfOrNull { it.refreshRate }
@@ -255,6 +257,8 @@ fun OpenDictateApp(viewModel: MainViewModel = viewModel()) {
                     modifier = Modifier.padding(padding),
                     searchQuery = settingsQuery,
                     onSearchQueryChange = { settingsQuery = it },
+                    advancedOpen = advancedOpen,
+                    onAdvancedOpenChange = { advancedOpen = it },
                 )
             }
         }

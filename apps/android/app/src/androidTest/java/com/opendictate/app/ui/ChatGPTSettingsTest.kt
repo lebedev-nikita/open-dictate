@@ -27,7 +27,7 @@ class ChatGPTSettingsTest {
             OpenDictateTheme {
                 Surface(Modifier.fillMaxSize()) {
                     Column(Modifier.safeDrawingPadding().padding(20.dp)) {
-                        Text(context.getString(R.string.settings_text_model), style = MaterialTheme.typography.titleLarge)
+                        Text(context.getString(R.string.settings_accounts), style = MaterialTheme.typography.titleLarge)
                         GoogleDriveSyncSettings()
                         HorizontalDivider()
                         ChatGPTSettingsPanel(state.value, hasKey.value, active.value, { connects++ }, { disconnects++ }, { cancels++ })
