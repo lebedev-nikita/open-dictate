@@ -18,9 +18,8 @@ The user chooses between two paths:
 - `ON_DEVICE` (Android, offered where ML Kit can recognize the dictation
   language on the phone, preferring Gemini Nano) streams the same PCM to ML Kit
   speech recognition and applies partial text like `LIVE`. It needs no key, and
-  the choice stays on the device, outside Drive sync. Text processing, voice
-  editing and spoken commands use the OpenAI text model and need a key, unless
-  the own text API is on.
+  the choice stays on the device, outside Drive sync. Text processing and voice
+  editing use the OpenAI text model and need a key, unless the own text API is on.
 
 On Android the text model has three routes, resolved by `TextRoute`: the user's
 own text API (`TextApi`: an address, OpenAI Responses or Anthropic Messages, a
@@ -64,67 +63,38 @@ Meeting audio never touches disk; transcripts stay local, outside Drive.
    adds the container only for the accurate path.
 
 Phone buttons are bound per action: `ButtonBindings` gives dictation, the
-alternate dictation, voice editing, the AI agent command and the actions menu
-each at most one button and gesture (press, hold or double press), and a button's gesture runs one
+alternate dictation, voice editing and the actions menu each at most one button
+and gesture (press, hold or double press), and a button's gesture runs one
 action. Buttons are keys Android reports or buttons that Android withholds from
 apps, such as the OnePlus Plus Key: with adb-granted `READ_LOGS`, `LogButton`
 runs one logcat filtered to the bound lines' tags and reports presses and, where
-logged, releases. Android's own triggers bind the same way:
-the accessibility shortcut through the separate `AccessibilityShortcutService`
-(Android ties a service requesting the accessibility button to its shortcut, so
-the main service must never request it) and fingerprint swipes, requested only
-while bound. The agent also starts as the digital assistant (`AssistantActivity`,
-only while the role is held), from the launcher shortcut and from `AGENT_*`
-commands; `SystemTriggers` refuses these on a locked phone.
-`ButtonGestureRecognizer` waits only for gestures bound on the
-button; the accessibility service runs the actions, and the agent command runs in
-`CommandSession` and ends on release after a hold. One banner at the top shows
-the command from its recording to its outcome; Android starts a background
-microphone only behind a visible window, so the banner comes first. The
-actions menu and `AgentCommandTileService` (Quick Settings, which closes the
-shade first) start the same command; a second tap of the tile or the banner's
-stop finishes it. The button above the keyboard never shows a command. An outcome swiped up, or left alone,
-moves to the agent's notification; swiped aside it closes. Keep the log out of the app otherwise: no reader
-without a bound button, and no unfiltered reader outside binding.
+logged, releases. Android's own triggers bind the same way: the accessibility
+shortcut through the separate `AccessibilityShortcutService` (Android ties a
+service requesting the accessibility button to its shortcut, so the main service
+must never request it) and fingerprint swipes, requested only while bound.
+`ButtonGestureRecognizer` waits only for gestures bound on the button; the
+accessibility service runs the actions. Every action needs a focused text field.
+Keep the log out of the app otherwise: no reader without a bound button, and no
+unfiltered reader outside binding.
 
-`AssistantCommands` carries out a spoken command with `AssistantAgent`, a Koog
-agent over the enabled tools of the user's MCP servers (`AssistantCommand`), on the
-`AgentModel` chosen on the agent's screen (Luna, Terra or Sol; kept on the device). Every tool
-gets the required argument `then`, removed before the call reaches its server: with
-`finish` the answer stays on the phone, and a command whose calls all finish is one
-model request; with `continue` that answer returns to the model, within `MAX_ROUNDS`
-and `MAX_CALLS`. Calls of one turn run in parallel. A separate signal tool failed on
-Luna; measure on every `AgentModel` before changing the instructions or `then`.
-A server's tools are enabled whole when added. `ToolSearch` defers schemas to
-hosted tool search only past `DEFER_ABOVE_CHARS`: up to 400 tools, sending the
-whole list was faster on every model, cached or not. Koog's OpenAI client builds the Responses
-requests, `OpenAiTranscriptionClient` sends them on the key or plan route, and tools
-run through `McpClient` (MCP Kotlin SDK over Streamable HTTP). Koog logs prompts and
-tool data through SLF4J: keep `slf4j-simple` excluded so SLF4J has no provider. `McpSignIn` signs in with AppAuth and a loopback redirect. Adding a server can search the official MCP Registry (`McpRegistry`, `McpRegistryClient`); only the search words leave the phone, and the icon of a server added from it is kept in `McpServerIcons`, deleted with the server or a new address.
-On the own text API the agent runs on its model, Koog's OpenAI or Anthropic client
-by protocol, without hosted tool search; `AnthropicMessages` gives Anthropic tools
-their servers' schemas. Text processing builds Responses requests on every route,
+On the own text API, text processing builds Responses requests on every route,
 and `AnthropicMessages` translates them for an Anthropic server. Proxies vary:
 check changes on both protocols against a real compatible server, such as the one
 in the root `.env`.
-Servers and tool lists live in `SettingsStore`, tokens in `McpSecrets`; never log
-commands, tool arguments, tool answers or tokens.
 
 The actions menu is the user's `OverlayMenu` (device-local, outside Drive sync):
-the app's actions in the user's order, any of them removable, and requests the user
-wrote, each for the text model or the agent (`PromptKind`). Holding the button above the keyboard opens it beside that button; a phone
-button opens it there too, or, without a text field, alone, in the middle of a
-dimmed screen with only the agent's lines placed there, closed by a touch on the dimmed
-screen and refused on a locked phone. A request rewrites the selection or the whole field through the text model, as
-voice editing does, but records nothing, so `MenuPromptSession` runs it in the
-accessibility service, without the microphone's foreground service, under the same
-session states, cancellation and insertion guards. An agent request runs in `CommandSession`
-without recording, its banner starting at the agent's work; opened from a field, the
-agent also gets the selection or the field's text (never a password field's), and
-the field stays as it was. Agent lines, the agent command and agent requests, show
-while the agent has tools, in the menu the user placed them in (`MenuPlacement`: in a
-field, without one, or both); new ones go to the menu without a field, and lines stored
-before placement show in both.
+the app's actions in the user's order, any of them removable, and requests the
+user wrote for the text model. Holding the button above the keyboard opens it
+beside that button, and so does a bound phone button in a text field. A request
+rewrites the selection or the whole field through the text model, as voice
+editing does, but records nothing, so `MenuPromptSession` runs it in the
+accessibility service, without the microphone's foreground service, under the
+same session states, cancellation and insertion guards.
+
+The AI agent and its MCP servers were removed. `RetiredAgentData` deletes what
+they left on the phone once; stored menus, button bindings and broadcast actions
+of the agent are skipped when read. Do not bring back an agent, MCP client, Koog
+or AppAuth without an explicit product decision.
 
 Partial live text is cumulative. `EditableTextSnapshot.compose()` always
 replaces the selection captured at session start, so every delta replaces the
@@ -249,7 +219,7 @@ fake lacks, extend them: fakes behave as Android and OpenAI do, and the app's ow
 classes stay real.
 
 Scenarios call the service's entry points themselves, so they are blind to what
-Android does around the app: whether keys, log lines, the tile and the shortcut
+Android does around the app: whether keys, log lines and the accessibility shortcut
 reach the service, real editors and keyboards, overlay windows, microphone start
 rules and ML Kit. `DictationDeliveryTest` covers those on an emulator.
 

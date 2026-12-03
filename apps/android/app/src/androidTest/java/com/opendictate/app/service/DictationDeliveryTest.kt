@@ -23,8 +23,6 @@ import com.opendictate.app.model.ExternalDictationOutcome
 import com.opendictate.app.model.StatusBanner
 import com.opendictate.app.model.LogButtonEdge
 import com.opendictate.app.model.LogButtonSignature
-import com.opendictate.app.model.McpServer
-import com.opendictate.app.model.McpTool
 import com.opendictate.app.model.PhoneButton
 import com.opendictate.app.model.TranscriptionModel
 import com.opendictate.app.model.AppFilter
@@ -99,109 +97,6 @@ class DictationDeliveryTest {
         } finally { settings.postProcessing = previousProcessing }
     }
 
-    @Test fun doublePressShowsCommandBannerAtTopCenterAndItsCancelEndsTheRecording() = withCommandButton(
-        ButtonGesture.DOUBLE_PRESS,
-    ) { service, button ->
-        val listening = context.getString(R.string.status_banner_command_listening)
-        instrumentation.runOnMainSync {
-            val now = SystemClock.uptimeMillis()
-            for ((edge, time) in listOf(LogButtonEdge.PRESS to now, LogButtonEdge.RELEASE to now + 60, LogButtonEdge.PRESS to now + 150)) {
-                service.onLogButton(LogButtonEvent(button, edge, time))
-            }
-        }
-        await { banner(listening) != null }
-        await { DictationStateBus.state.value.let { it.external && it.phase == DictationPhase.LISTENING } }
-        val bounds = Rect().also { banner(listening)!!.getBoundsInScreen(it) }
-        val metrics = context.resources.displayMetrics
-        assertTrue("Banner must be centered: $bounds", kotlin.math.abs(bounds.centerX() - metrics.widthPixels / 2) <= 2)
-        assertTrue("Banner must sit at the top: $bounds", bounds.top < 120 * metrics.density)
-        automation.takeScreenshot()?.let { bitmap ->
-            java.io.FileOutputStream(java.io.File(context.cacheDir, "command-banner-screen.png")).use {
-                bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
-            }
-            bitmap.recycle()
-        }
-        // Cancelling records nothing further and sends nothing to OpenAI.
-        assertTrue(banner(listening)!!.performAction(R.id.accessibility_action_dismiss_overlay))
-        await { banner(listening) == null }
-        await { DictationStateBus.state.value.phase == DictationPhase.IDLE }
-        assertNull(ExternalDictationBus.awaitedRequestId)
-    }
-
-    @Test fun holdStartsTheCommandBannerAtOnce() = withCommandButton(ButtonGesture.HOLD) { service, button ->
-        val listening = context.getString(R.string.status_banner_command_listening)
-        instrumentation.runOnMainSync { service.onLogButton(LogButtonEvent(button, LogButtonEdge.PRESS, SystemClock.uptimeMillis())) }
-        await { banner(listening) != null }
-        await { DictationStateBus.state.value.let { it.external && it.phase == DictationPhase.LISTENING } }
-        // A release would send the recording for transcription; cancel instead to stay offline.
-        assertTrue(banner(listening)!!.performAction(R.id.accessibility_action_dismiss_overlay))
-        await { banner(listening) == null }
-        await { DictationStateBus.state.value.phase == DictationPhase.IDLE }
-        instrumentation.runOnMainSync { service.onLogButton(LogButtonEvent(button, LogButtonEdge.RELEASE, SystemClock.uptimeMillis())) }
-        assertNull(ExternalDictationBus.awaitedRequestId)
-    }
-
-    @Test fun commandShowsInTheBannerWhileTheKeyboardButtonStaysIdle() = withCommandButton(
-        ButtonGesture.HOLD,
-    ) { service, button ->
-        ActivityScenario.launch<DeliveryFixtureActivity>(Intent(context, DeliveryFixtureActivity::class.java)).use { activity ->
-            await { startButton() != null }
-            val listening = context.getString(R.string.status_banner_command_listening)
-            instrumentation.runOnMainSync { service.onLogButton(LogButtonEvent(button, LogButtonEdge.PRESS, SystemClock.uptimeMillis())) }
-            await { banner(listening) != null }
-            await { DictationStateBus.state.value.let { it.external && it.phase == DictationPhase.LISTENING } }
-            assertNull("The keyboard button never shows a command",
-                overlay(context.getString(R.string.overlay_active_dictation_description)))
-            // A tap on the idle button neither stops the command nor starts dictation.
-            assertTrue(startButton()!!.performAction(AccessibilityNodeInfo.ACTION_CLICK))
-            SystemClock.sleep(500)
-            assertEquals(DictationPhase.LISTENING, DictationStateBus.state.value.phase)
-            assertTrue(DictationStateBus.state.value.external)
-            assertTrue(banner(listening)!!.performAction(R.id.accessibility_action_dismiss_overlay))
-            await { DictationStateBus.state.value.phase == DictationPhase.IDLE }
-            await { banner(listening) == null }
-            activity.onActivity { assertEquals("before after", it.editor.text.toString()) }
-            instrumentation.runOnMainSync { service.onLogButton(LogButtonEvent(button, LogButtonEdge.RELEASE, SystemClock.uptimeMillis())) }
-        }
-    }
-
-    @Test fun commandOutcomeClosesAsideOrMovesToItsNotificationOnItsOwn() = withCommandButton(
-        ButtonGesture.HOLD,
-    ) { service, button ->
-        val notifications = context.getSystemService(android.app.NotificationManager::class.java)
-        fun hasCommandNotification() = notifications.activeNotifications.any { it.notification.channelId == "assistant_commands" }
-        notifications.cancelAll()
-        val failed = context.getString(R.string.assistant_failed)
-        for (closeAside in listOf(true, false)) {
-            SecureApiKeyStore(context).save("instrumentation-placeholder")
-            instrumentation.runOnMainSync { service.onLogButton(LogButtonEvent(button, LogButtonEdge.PRESS, SystemClock.uptimeMillis())) }
-            await { ExternalDictationBus.awaitedRequestId != null &&
-                DictationStateBus.state.value.let { it.external && it.phase == DictationPhase.LISTENING } }
-            // Without a key the agent answers at once and offline, so the outcome is a failure.
-            SecureApiKeyStore(context).clear()
-            val requestId = requireNotNull(ExternalDictationBus.awaitedRequestId)
-            instrumentation.runOnMainSync { ExternalDictationBus.deliver(requestId, ExternalDictationOutcome.Transcribed("Remind me")) }
-            context.startService(Intent(context, DictationForegroundService::class.java)
-                .setAction(DictationForegroundService.ACTION_CANCEL_EXTERNAL))
-            instrumentation.runOnMainSync { service.onLogButton(LogButtonEvent(button, LogButtonEdge.RELEASE, SystemClock.uptimeMillis())) }
-            await { banner(failed) != null }
-            assertFalse("The banner shows the outcome, not the notification", hasCommandNotification())
-            if (closeAside) {
-                assertTrue(banner(failed)!!.performAction(R.id.accessibility_action_close_banner))
-                await { banner(failed) == null }
-                SystemClock.sleep(500)
-                assertFalse("A closed outcome leaves no notification", hasCommandNotification())
-            } else {
-                val shown = SystemClock.uptimeMillis()
-                awaitFor(StatusBanner.RESULT_VISIBLE_MS + 5_000) { banner(failed) == null }
-                assertTrue("The outcome stays a while", SystemClock.uptimeMillis() - shown >= StatusBanner.RESULT_VISIBLE_MS - 1_000)
-                await { hasCommandNotification() }
-                notifications.cancelAll()
-            }
-            await { DictationStateBus.state.value.phase == DictationPhase.IDLE }
-        }
-    }
-
     @Test fun hiddenButtonShowsFieldDictationAsTheBannerAndKeepsItsTextInTheField() = withAccessibility { settings ->
         val previous = settings.floatingButtonVisible
         settings.floatingButtonVisible = false
@@ -244,32 +139,6 @@ class DictationDeliveryTest {
     private fun frontWindowPackage(): String? = automation.windows
         .filter { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION }
         .maxByOrNull { it.layer }?.root?.packageName?.toString()
-
-    /** Binds a logged button: a press dictates into the field and [gesture] speaks a command. */
-    private fun withCommandButton(
-        gesture: ButtonGesture,
-        block: (OpenDictateAccessibilityService, LogButtonSignature) -> Unit,
-    ) = withAccessibility { settings ->
-        val previousServers = settings.mcpServers
-        val previousBindings = settings.buttonBindings
-        val tool = McpTool("add_task", "Adds a task", "{\"type\":\"object\"}")
-        settings.mcpServers = listOf(McpServer(id = "test", name = "Test",
-            url = "https://mcp.invalid/mcp", tools = listOf(tool), enabledTools = setOf(tool.name)))
-        val signature = LogButtonSignature("TestButton", "pressed", releaseLogged = true)
-        val button = PhoneButton.Log(signature)
-        settings.buttonBindings = ButtonBindings(listOfNotNull(
-            ButtonBinding(ButtonAction.DICTATION, button,
-                ButtonGesture.PRESS).takeIf { gesture == ButtonGesture.DOUBLE_PRESS },
-            ButtonBinding(ButtonAction.AGENT_COMMAND, button, gesture),
-        ))
-        try {
-            await { OpenDictateAccessibilityService.running != null }
-            block(OpenDictateAccessibilityService.running!!, signature)
-        } finally {
-            settings.mcpServers = previousServers
-            settings.buttonBindings = previousBindings
-        }
-    }
 
     @Test fun recordingIsCancelledAndCanRestartAfterKeyboardReopens() = withAccessibility { _ ->
         ActivityScenario.launch<DeliveryFixtureActivity>(Intent(context, DeliveryFixtureActivity::class.java)).use { activity ->

@@ -37,7 +37,6 @@ import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.RecordVoiceOver
 import androidx.compose.material.icons.outlined.SmartButton
-import androidx.compose.material.icons.outlined.SmartToy
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -99,7 +98,6 @@ private fun ButtonAction.icon(): ImageVector = when (this) {
     ButtonAction.DICTATION -> Icons.Outlined.Mic
     ButtonAction.ALTERNATE_DICTATION -> Icons.Outlined.RecordVoiceOver
     ButtonAction.VOICE_EDIT -> Icons.Outlined.EditNote
-    ButtonAction.AGENT_COMMAND -> Icons.Outlined.SmartToy
     ButtonAction.MENU -> Icons.Outlined.MoreHoriz
 }
 
@@ -116,7 +114,6 @@ internal fun HardwareButtonScreen(
     onUnbind: (ButtonAction) -> Unit,
     onRenameLogButton: (PhoneButton.Log, String) -> Unit,
     onRemoveButton: (PhoneButton) -> Unit,
-    onAgent: () -> Unit,
     onDoublePressWindow: (Long) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -125,7 +122,6 @@ internal fun HardwareButtonScreen(
     val logStatus by LogButton.status.collectAsStateWithLifecycle()
     val resources = LocalContext.current.resources
     val bindings = state.buttonBindings
-    val commands = state.mcpServers.any { it.activeTools.isNotEmpty() }
     val postProcessing = state.postProcessing.forMode(state.model).enabled
     val hiddenButtons = bindings.buttons.filterIsInstance<PhoneButton.Log>()
 
@@ -140,12 +136,10 @@ internal fun HardwareButtonScreen(
                     ButtonAction.entries.forEachIndexed { index, action ->
                         if (index > 0) SettingsDivider()
                         val binding = bindings.forAction(action)
-                        ActionRow(action.icon(), stringResource(action.labelRes(postProcessing)), when {
-                            action == ButtonAction.AGENT_COMMAND && !commands -> stringResource(R.string.agent_command_needs_server)
-                            binding == null -> stringResource(R.string.dictation_key_none)
-                            else -> stringResource(R.string.phone_button_binding, phoneButtonName(resources, binding.button, bindings),
-                                stringResource(binding.gesture.labelRes()))
-                        }) { openAction = action }
+                        ActionRow(action.icon(), stringResource(action.labelRes(postProcessing)),
+                            if (binding == null) stringResource(R.string.dictation_key_none)
+                            else stringResource(R.string.phone_button_binding, phoneButtonName(resources, binding.button, bindings),
+                                stringResource(binding.gesture.labelRes()))) { openAction = action }
                     }
                 }
                 if (bindings.bindings.any { it.gesture == ButtonGesture.DOUBLE_PRESS }) {
@@ -188,13 +182,8 @@ internal fun HardwareButtonScreen(
             action = action,
             title = stringResource(action.labelRes(postProcessing)),
             state = state,
-            commandsAvailable = commands,
             onBind = { button, gesture -> onBind(action, button, gesture) },
             onUnbind = { onUnbind(action) },
-            onAgent = {
-                openAction = null
-                onAgent()
-            },
             onDismiss = { openAction = null },
         )
     }
@@ -234,10 +223,8 @@ internal fun ActionBindingSheet(
     action: ButtonAction,
     title: String,
     state: MainUiState,
-    commandsAvailable: Boolean,
     onBind: (PhoneButton, ButtonGesture) -> Unit,
     onUnbind: () -> Unit,
-    onAgent: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     ModalBottomSheet(
@@ -245,7 +232,7 @@ internal fun ActionBindingSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = SettingsSurface,
     ) {
-        ActionBinding(action, title, state, commandsAvailable, onBind, onUnbind, onAgent, onDismiss)
+        ActionBinding(action, title, state, onBind, onUnbind, onDismiss)
     }
 }
 
@@ -259,10 +246,8 @@ internal fun ActionBinding(
     action: ButtonAction,
     title: String,
     state: MainUiState,
-    commandsAvailable: Boolean,
     onBind: (PhoneButton, ButtonGesture) -> Unit,
     onUnbind: () -> Unit,
-    onAgent: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val resources = LocalContext.current.resources
@@ -302,11 +287,6 @@ internal fun ActionBinding(
             IconButton(onClick = onDismiss) {
                 Icon(Icons.Outlined.Close, stringResource(R.string.action_cancel), tint = SettingsMuted)
             }
-        }
-        if (action == ButtonAction.AGENT_COMMAND && !commandsAvailable) {
-            Spacer(Modifier.height(4.dp))
-            Text(stringResource(R.string.agent_command_needs_server_hint), style = MaterialTheme.typography.bodyMedium, color = SettingsMuted)
-            TextButton(onAgent, Modifier.padding(start = 0.dp)) { Text(stringResource(R.string.agent_title)) }
         }
         SheetLabel(stringResource(R.string.phone_button_label))
         // Phone buttons come first; Android's own triggers are an alternative below them.

@@ -1,24 +1,16 @@
 package com.opendictate.app.overlay
 
+import android.app.Activity
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.os.Looper
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
 import android.view.View
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
-import androidx.compose.foundation.rememberScrollState
-import androidx.lifecycle.ViewModelProvider
-import com.opendictate.app.model.AppTheme
+import com.opendictate.app.model.DictationButtonAppearance
 import com.opendictate.app.model.MenuContext
-import com.opendictate.app.model.MenuPlacement
 import com.opendictate.app.model.OverlayMenu
-import com.opendictate.app.model.PromptKind
-import com.opendictate.app.scenario.FakeAndroidKeyStore
 import com.opendictate.app.service.DictationState
-import com.opendictate.app.ui.MainUiState
-import com.opendictate.app.ui.MainViewModel
-import com.opendictate.app.ui.OpenDictateTheme
-import com.opendictate.app.ui.SettingsScreen
 import java.io.File
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -27,68 +19,78 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The actions menu opened without a field, drawn on the JVM over the settings screen the way the
- * accessibility service places it: the dimming window, then the menu window at
- * [OverlayMotion.standaloneMenuWindowLayout]. Set `OPENDICTATE_VIEW_CAPTURES` to a directory and run
- * this test; without the variable it does nothing. Real overlay windows still need a device.
+ * The actions menu opened in a text field, drawn on the JVM beside the button above the keyboard
+ * where the accessibility service places both windows ([OverlayMotion.windowOffsetY] and
+ * [OverlayMotion.menuWindowLayout]), over a sketch of an app with a field and a keyboard. Set
+ * `OPENDICTATE_VIEW_CAPTURES` to a directory and run this test; without the variable it does
+ * nothing. Real overlay windows still need a device.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class OverlayMenuCaptureTest {
     private val directory = System.getenv("OPENDICTATE_VIEW_CAPTURES")?.takeIf(String::isNotBlank)?.let(::File)
 
-    @Before fun requireDirectory() {
-        assumeTrue("OPENDICTATE_VIEW_CAPTURES is not set", directory != null)
-        FakeAndroidKeyStore.install()
-    }
+    @Before fun requireDirectory() = assumeTrue("OPENDICTATE_VIEW_CAPTURES is not set", directory != null)
 
-    @Test fun menuWithoutField() {
-        val agentOnly = OverlayMenu()
+    @Test fun menuInAField() {
         val withPrompts = OverlayMenu()
-            .savePrompt("shopping", "В покупки", "Добавь это в список покупок", PromptKind.AGENT)
-            .place("prompt:shopping", MenuPlacement.ANYWHERE)
-            .savePrompt("lights", "Свет", "Включи свет в гостиной", PromptKind.AGENT)
+            .savePrompt("polite", "Вежливее", "Сделай текст вежливее, сохрани смысл и язык")
+            .savePrompt("short", "Короче", "Сократи текст вдвое, сохрани главное")
         for (language in listOf("en", "ru")) {
-            capture(language, "menu-without-field", agentOnly)
-            capture(language, "menu-without-field-prompts", withPrompts)
+            capture(language, "menu-in-field", OverlayMenu(), MenuContext(hasText = true, hasSelection = true))
+            capture(language, "menu-in-field-prompts", withPrompts, MenuContext(hasText = true, hasSelection = false))
+            capture(language, "menu-in-empty-field", withPrompts, MenuContext(hasText = false, hasSelection = false))
         }
     }
 
-    private fun capture(language: String, name: String, menu: OverlayMenu) {
+    private fun capture(language: String, name: String, menu: OverlayMenu, context: MenuContext) {
         RuntimeEnvironment.setQualifiers("$language-w412dp-h915dp-xxhdpi")
-        val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        val controller = Robolectric.buildActivity(Activity::class.java).setup()
         val activity = controller.get()
-        val model = ViewModelProvider(activity)[MainViewModel::class.java]
-        activity.setContent {
-            OpenDictateTheme(AppTheme.LIGHT) {
-                SettingsScreen(
-                    state = MainUiState(hasApiKey = true, microphoneGranted = true, accessibilityEnabled = true),
-                    dictation = DictationState(), scrollState = rememberScrollState(), maximumDisplayRefreshRate = 0f,
-                    onHistory = {}, onApiKey = {}, onMicrophone = {}, onAccessibility = {}, onAppFilter = {},
-                    onHardwareButton = {}, onOverlayButton = {}, onPostProcessing = {}, onAgent = {}, viewModel = model,
-                )
-            }
-        }
-        shadowOf(Looper.getMainLooper()).idle()
-        val screen: View = activity.window.decorView
-        val displayWidth = screen.width
-        val displayHeight = screen.height
-        val bitmap = Bitmap.createBitmap(displayWidth, displayHeight, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        screen.draw(canvas)
-
-        MenuScrimView(activity) {}.drawAt(canvas, 0, 0, displayWidth, displayHeight)
-
-        val items = menu.visible(MenuContext.withoutField(agentAvailable = true))
         val density = activity.resources.displayMetrics.density
-        val layout = OverlayMotion.standaloneMenuWindowLayout(displayWidth, displayHeight, density, items.size)
-        val view = DictationOverlayMenuView(activity, onAction = { _, _ -> }, onPrompt = {})
-        view.setItems(items)
-        view.drawAt(canvas, layout.x, displayHeight - layout.offsetY - layout.height, layout.width, layout.height)
+        val width = (412 * density).toInt()
+        val height = (915 * density).toInt()
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+
+        // The app underneath: a field in the middle of the screen and the keyboard below it.
+        val keyboardTop = (height * 0.62f).toInt()
+        val fieldTop = keyboardTop - (140 * density).toInt()
+        canvas.drawColor(Color.rgb(242, 242, 245))
+        // The field is tinted and outlined, so the menu's white lines stay apart from it.
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(226, 228, 234) }
+        val field = RectF(16 * density, fieldTop.toFloat(), width - 16 * density, fieldTop + 96 * density)
+        canvas.drawRoundRect(field, 12 * density, 12 * density, paint)
+        paint.apply { style = Paint.Style.STROKE; strokeWidth = 2 * density; color = Color.rgb(150, 154, 164) }
+        canvas.drawRoundRect(field, 12 * density, 12 * density, paint)
+        paint.style = Paint.Style.FILL
+        paint.color = Color.rgb(210, 212, 218)
+        canvas.drawRect(0f, keyboardTop.toFloat(), width.toFloat(), height.toFloat(), paint)
+
+        val appearance = DictationButtonAppearance()
+        val items = menu.visible(context)
+        val button = DictationOverlayView(activity, {}, {}, {}, {}).apply {
+            setAppearance(appearance)
+            render(DictationState())
+            setMenuState(available = items.isNotEmpty(), expanded = true)
+        }
+        val buttonWidth = OverlayMotion.primaryWindowWidthPx(density, appearance)
+        val buttonHeight = OverlayMotion.primaryWindowHeightPx(density, appearance)
+        val buttonOffset = OverlayMotion.windowOffsetY(height, keyboardTop, fieldTop, density, showMenu = false,
+            appearance = appearance)
+        button.drawAt(canvas, OverlayMotion.windowLeftPx(width, buttonWidth, appearance.position),
+            height - buttonOffset - buttonHeight, buttonWidth, buttonHeight)
+
+        val layout = OverlayMotion.menuWindowLayout(buttonOffset, height, density, items.size, appearance)
+        val menuWidth = OverlayMotion.windowWidthPx(density, showMenu = true)
+        DictationOverlayMenuView(activity, onAction = { _, _ -> }, onPrompt = {}).apply {
+            setPrimaryPostProcessingEnabled(true)
+            setItems(items)
+        }.drawAt(canvas, OverlayMotion.windowLeftPx(width, menuWidth, appearance.position),
+            height - layout.offsetY - layout.height, menuWidth, layout.height)
 
         val file = File(requireNotNull(directory).apply { mkdirs() }, "$language-$name.png")
         file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }

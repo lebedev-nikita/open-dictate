@@ -90,14 +90,7 @@
             android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery"
             tools:node="remove" />
 
-        <!-- MCP sign-in returns on a loopback address, so AppAuth's custom-scheme receiver is unused. -->
-        <activity
-            android:name="net.openid.appauth.RedirectUriReceiverActivity"
-            tools:node="remove" />
-
-
-        <!-- Commands cannot identify senders; they only control dictation into the focused field
-             and agent commands the user speaks under the agent's banner. -->
+        <!-- Commands cannot identify senders; they only control dictation into the focused field. -->
         <receiver
             android:name=".service.DictationCommandReceiver"
             android:enabled="false"
@@ -108,10 +101,6 @@
                 <action android:name="com.opendictate.app.action.DICTATION_STOP" />
                 <action android:name="com.opendictate.app.action.DICTATION_TOGGLE" />
                 <action android:name="com.opendictate.app.action.DICTATION_CANCEL" />
-                <action android:name="com.opendictate.app.action.AGENT_START" />
-                <action android:name="com.opendictate.app.action.AGENT_STOP" />
-                <action android:name="com.opendictate.app.action.AGENT_TOGGLE" />
-                <action android:name="com.opendictate.app.action.AGENT_CANCEL" />
             </intent-filter>
         </receiver>
 
@@ -129,33 +118,6 @@
                 <action android:name="com.opendictate.app.action.DICTATION_STOP" />
                 <action android:name="com.opendictate.app.action.DICTATION_TOGGLE" />
                 <action android:name="com.opendictate.app.action.DICTATION_CANCEL" />
-                <action android:name="com.opendictate.app.action.AGENT_START" />
-                <action android:name="com.opendictate.app.action.AGENT_STOP" />
-                <action android:name="com.opendictate.app.action.AGENT_TOGGLE" />
-                <action android:name="com.opendictate.app.action.AGENT_CANCEL" />
-                <category android:name="android.intent.category.DEFAULT" />
-            </intent-filter>
-        </activity>
-
-        <!-- The launcher shortcut for an agent command; the launcher opens it for this app. -->
-        <activity
-            android:name=".ui.AgentCommandActivity"
-            android:excludeFromRecents="true"
-            android:exported="false"
-            android:noHistory="true"
-            android:taskAffinity=""
-            android:theme="@android:style/Theme.NoDisplay" />
-
-        <!-- Lets the user choose OpenDictate as the digital assistant; it acts only while chosen. -->
-        <activity
-            android:name=".ui.AssistantActivity"
-            android:excludeFromRecents="true"
-            android:exported="true"
-            android:noHistory="true"
-            android:taskAffinity=""
-            android:theme="@android:style/Theme.NoDisplay">
-            <intent-filter>
-                <action android:name="android.intent.action.ASSIST" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
@@ -164,21 +126,6 @@
             android:name=".service.DictationForegroundService"
             android:exported="false"
             android:foregroundServiceType="microphone" />
-
-        <!-- Starts the AI agent command from the Quick Settings panel. -->
-        <service
-            android:name=".service.AgentCommandTileService"
-            android:exported="true"
-            android:icon="@drawable/ic_agent_command_24"
-            android:label="@string/button_action_agent_command"
-            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
-            <intent-filter>
-                <action android:name="android.service.quicksettings.action.QS_TILE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.service.quicksettings.TOGGLEABLE_TILE"
-                android:value="true" />
-        </service>
 
         <service
             android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"

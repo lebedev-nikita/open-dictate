@@ -6,15 +6,12 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.Bitmap
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import arrow.core.getOrElse
 import com.opendictate.app.OpenDictateApplication
 import com.opendictate.app.R
-import com.opendictate.app.data.McpSecrets
-import com.opendictate.app.data.McpServerIcons
 import com.opendictate.app.data.SecureApiKeyStore
 import com.opendictate.app.data.SettingsStore
 import com.opendictate.app.data.TranscriptHistoryItem
@@ -28,7 +25,6 @@ import com.opendictate.app.model.ButtonBindings
 import com.opendictate.app.model.ButtonGesture
 import com.opendictate.app.model.DictationButtonAppearance
 import com.opendictate.app.model.DictationLanguage
-import com.opendictate.app.model.McpServer
 import com.opendictate.app.model.ModelCatalog
 import com.opendictate.app.model.OnDeviceModels
 import com.opendictate.app.model.OnDeviceStatus
@@ -38,13 +34,8 @@ import com.opendictate.app.model.TextApi
 import com.opendictate.app.ondevice.OnDeviceSpeech
 import com.opendictate.app.model.TranscriptionModel
 import com.opendictate.app.model.TranscriptionResponseTimeout
-import com.opendictate.app.network.McpClient
-import com.opendictate.app.network.McpError
-import com.opendictate.app.network.McpRegistryClient
-import com.opendictate.app.network.McpSignIn
 import com.opendictate.app.network.OpenAiTranscriptionClient
 import com.opendictate.app.network.TextRoute
-import com.opendictate.app.service.AssistantCommands
 import com.opendictate.app.service.ExternalDictationComponents
 import com.opendictate.app.service.LogButton
 import com.opendictate.app.service.OpenDictateAccessibilityService
@@ -70,7 +61,6 @@ data class MainUiState(
     val modelCatalog: ModelCatalog = ModelCatalog.DEFAULT,
     /** The OpenAI model for post-processing and text transformation. */
     val textProcessingModel: String = com.opendictate.app.model.TextProcessingModel.ID,
-    val agentModel: com.opendictate.app.model.AgentModel = com.opendictate.app.model.AgentModel.DEFAULT,
     /** The user's own server for the text model; while usable it replaces the OpenAI text routes. */
     val textApi: TextApi = TextApi(),
     val textApiHasKey: Boolean = false,
@@ -93,17 +83,8 @@ data class MainUiState(
     val logButtonPermitted: Boolean = false,
     /** The service that receives Android's accessibility shortcut is on. */
     val accessibilityShortcutEnabled: Boolean = false,
-    /** OpenDictate is Android's digital assistant, so the assistant gesture starts an agent command. */
-    val isAssistant: Boolean = false,
     /** The fingerprint sensor reports swipes, so they can be bound. */
     val fingerprintSwipes: Boolean = false,
-    val mcpServers: List<McpServer> = emptyList(),
-    /** Servers with a token in storage, or that need none. */
-    val mcpSignedIn: Set<String> = emptySet(),
-    val mcpBusy: Set<String> = emptySet(),
-    val mcpErrors: Map<String, McpError> = emptyMap(),
-    /** Icons saved for servers added from the MCP Registry. */
-    val mcpIcons: Map<String, Bitmap> = emptyMap(),
     val externalDictationEnabled: Boolean = false,
     val externalDictationApps: List<InstalledApp> = emptyList(),
     val transcriptionResponseTimeoutSeconds: Int? = TranscriptionResponseTimeout.DEFAULT_SECONDS,
@@ -117,7 +98,7 @@ data class InstalledApp(val packageName: String, val label: String)
 /** Models listed by the server in the own text API sheet, for the address and protocol they were loaded with. */
 data class TextApiModelsState(val loading: Boolean = false, val failed: Boolean = false, val models: List<String> = emptyList())
 
-/** Text processing, voice editing and agent commands have a model to use. */
+/** Text processing and voice editing have a model to use. */
 val MainUiState.hasTextModel: Boolean get() = hasApiKey || textApi.usable
 
 /** The model text processing and voice editing use now. */
@@ -142,8 +123,6 @@ data class HistoryUiState(
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val settings = SettingsStore(application)
-    private val mcpSecrets = McpSecrets(application)
-    private val mcpIcons = McpServerIcons(application)
     private val selectionDictionaryComponent = ComponentName(
         application,
         AddToDictionaryActivity::class.java,
@@ -191,10 +170,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         refreshModelCatalog()
         refreshOnDevice()
         viewModelScope.launch {
-            val icons = withContext(Dispatchers.IO) { mcpIcons.load(settings.mcpServers.map(McpServer::id)) }
-            mutableState.update { it.copy(mcpIcons = icons) }
-        }
-        viewModelScope.launch {
             (application as OpenDictateApplication).driveSync.state.collect {
                 mutableState.update { current -> current.copy(model = settings.model, prompt = settings.prompt,
                     postProcessing = settings.postProcessing, textProcessingModel = settings.textProcessingModel,
@@ -210,7 +185,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 microphoneGranted = hasMicrophonePermission(getApplication()),
                 logButtonPermitted = LogButton.isPermitted(getApplication()),
                 accessibilityShortcutEnabled = SystemTriggers.isShortcutServiceEnabled(getApplication()),
-                isAssistant = SystemTriggers.isAssistant(getApplication()),
             )
         }
     }
@@ -370,10 +344,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         mutableState.update { it.copy(textApiModels = TextApiModelsState()) }
     }
 
-    fun selectAgentModel(model: com.opendictate.app.model.AgentModel) {
-        settings.agentModel = model
-        mutableState.update { it.copy(agentModel = model) }
-    }
 
     fun savePostProcessing(value: com.opendictate.app.model.PostProcessingSettings) {
         if (!value.isValid) return
@@ -419,12 +389,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun moveMenuItem(from: Int, to: Int) = updateOverlayMenu { it.move(from, to) }
 
-    /** Shows the agent's line [key] in the menu with a field, without one, or in both. */
-    fun placeMenuItem(key: String, placement: com.opendictate.app.model.MenuPlacement) = updateOverlayMenu { it.place(key, placement) }
-
     /** Saves a request in place, or adds it to the end of the menu when [id] is null. */
-    fun saveMenuPrompt(id: String?, title: String, instruction: String, kind: com.opendictate.app.model.PromptKind) =
-        updateOverlayMenu { it.savePrompt(id, title, instruction, kind) }
+    fun saveMenuPrompt(id: String?, title: String, instruction: String) =
+        updateOverlayMenu { it.savePrompt(id, title, instruction) }
 
     private fun updateOverlayMenu(change: (com.opendictate.app.model.OverlayMenu) -> com.opendictate.app.model.OverlayMenu) {
         val menu = change(mutableState.value.overlayMenu)
@@ -552,94 +519,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         mutableState.update { it.copy(buttonBindings = bindings) }
     }
 
-    /**
-     * Saves a server; a pasted [token] replaces the stored one. Its tools are then listed anew. A
-     * server found in the MCP Registry brings the address of its [icon], which is kept on the phone.
-     */
-    fun saveMcpServer(server: McpServer, token: String?, icon: String? = null) {
-        val previous = settings.mcpServers.firstOrNull { it.id == server.id }
-        if (token != null) mcpSecrets.save(server.id, token)
-        // A token belongs to the address and sign-in it was issued for.
-        if (previous != null && (previous.url != server.url || previous.auth != server.auth) && token == null) mcpSecrets.clear(server.id)
-        val addressChanged = previous != null && previous.url != server.url
-        storeMcpServers(settings.mcpServers.filterNot { it.id == server.id } + if (addressChanged) server.copy(tools = emptyList(), enabledTools = emptySet()) else server)
-        if (mcpSecrets.hasToken(server)) refreshMcpTools(server.id)
-        when {
-            icon != null -> saveMcpIcon(server.id, icon)
-            // The icon belonged to the service at the former address.
-            addressChanged -> forgetMcpIcon(server.id)
-        }
-    }
-
-    private fun saveMcpIcon(serverId: String, url: String) = viewModelScope.launch {
-        val bitmap = McpRegistryClient.icon(url) ?: return@launch
-        if (settings.mcpServers.none { it.id == serverId }) return@launch
-        if (withContext(Dispatchers.IO) { mcpIcons.save(serverId, bitmap) }) {
-            mutableState.update { it.copy(mcpIcons = it.mcpIcons + (serverId to bitmap)) }
-        }
-    }
-
-    private fun forgetMcpIcon(serverId: String) {
-        mcpIcons.delete(serverId)
-        mutableState.update { it.copy(mcpIcons = it.mcpIcons - serverId) }
-    }
-
-    fun deleteMcpServer(serverId: String) {
-        mcpSecrets.clear(serverId)
-        forgetMcpIcon(serverId)
-        storeMcpServers(settings.mcpServers.filterNot { it.id == serverId })
-    }
-
-    fun setMcpToolEnabled(serverId: String, tool: String, enabled: Boolean) {
-        storeMcpServers(settings.mcpServers.map { server ->
-            if (server.id != serverId) server
-            else server.copy(enabledTools = if (enabled) server.enabledTools + tool else server.enabledTools - tool)
-        })
-    }
-
-    fun setAllMcpToolsEnabled(serverId: String, enabled: Boolean) {
-        storeMcpServers(settings.mcpServers.map { if (it.id == serverId) it.withAllToolsEnabled(enabled) else it })
-    }
-
-    fun runAssistantCommand(command: String) {
-        AssistantCommands.run(getApplication(), command)
-    }
-
-    fun signInMcpServer(serverId: String) = mcpOperation(serverId) { server ->
-        McpSignIn(getApplication()).signIn(server).map { token ->
-            mcpSecrets.save(server.id, token)
-            listMcpTools(server)
-        }.fold({ it }, { it })
-    }
-
-    fun refreshMcpTools(serverId: String) = mcpOperation(serverId, ::listMcpTools)
-
-    private suspend fun listMcpTools(server: McpServer): McpError? =
-        McpClient().listTools(server, mcpSecrets.token(server)).fold({ it }, { tools ->
-            storeMcpServers(settings.mcpServers.map { if (it.id == server.id) it.withTools(tools) else it })
-            null
-        })
-
-    private fun mcpOperation(serverId: String, operation: suspend (McpServer) -> McpError?) {
-        val server = settings.mcpServers.firstOrNull { it.id == serverId } ?: return
-        if (serverId in state.value.mcpBusy) return
-        mutableState.update { it.copy(mcpBusy = it.mcpBusy + serverId, mcpErrors = it.mcpErrors - serverId) }
-        viewModelScope.launch {
-            val error = operation(server)
-            mutableState.update {
-                it.copy(mcpBusy = it.mcpBusy - serverId, mcpErrors = if (error == null) it.mcpErrors - serverId else it.mcpErrors + (serverId to error),
-                    mcpSignedIn = mcpSignedIn(settings.mcpServers))
-            }
-        }
-    }
-
-    private fun storeMcpServers(servers: List<McpServer>) {
-        settings.mcpServers = servers
-        mutableState.update { it.copy(mcpServers = servers, mcpSignedIn = mcpSignedIn(servers)) }
-    }
-
-    private fun mcpSignedIn(servers: List<McpServer>): Set<String> = servers.filter(mcpSecrets::hasToken).map { it.id }.toSet()
-
     fun setFloatingButtonVisible(visible: Boolean) {
         settings.floatingButtonVisible = visible
         mutableState.update { it.copy(floatingButtonVisible = visible) }
@@ -742,7 +621,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         prompt = settings.prompt,
         postProcessing = settings.postProcessing,
         textProcessingModel = settings.textProcessingModel,
-        agentModel = settings.agentModel,
         textApi = settings.textApi,
         textApiHasKey = SecureApiKeyStore(getApplication(), SettingsStore.TEXT_API_KEY_NAMESPACE).hasKey(),
         selectionDictionaryActionEnabled = isSelectionDictionaryActionEnabled(),
@@ -751,10 +629,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         doublePressWindowMs = settings.doublePressWindowMs,
         logButtonPermitted = LogButton.isPermitted(getApplication()),
         accessibilityShortcutEnabled = SystemTriggers.isShortcutServiceEnabled(getApplication()),
-        isAssistant = SystemTriggers.isAssistant(getApplication()),
         fingerprintSwipes = SystemTriggers.reportsFingerprintSwipes(getApplication()),
-        mcpServers = settings.mcpServers,
-        mcpSignedIn = mcpSignedIn(settings.mcpServers),
         externalDictationEnabled = ExternalDictationComponents.isEnabled(getApplication()),
         externalDictationApps = externalDictationApps(),
         transcriptionResponseTimeoutSeconds = settings.transcriptionResponseTimeoutSeconds,

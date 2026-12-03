@@ -50,7 +50,7 @@ class SettingsSearchScreenTest {
                     onHistory = { opened += "history" }, onApiKey = { opened += "key" }, onMicrophone = {}, onAccessibility = {},
                     onAppFilter = { opened += "apps" }, onHardwareButton = { opened += "buttons" },
                     onOverlayButton = { opened += "overlay" }, onOverlayMenu = { opened += "menu" }, onPostProcessing = { opened += "post-processing" },
-                    onAgent = { opened += "agent" }, viewModel = model, searchQuery = query, onSearchQueryChange = { query = it })
+                    viewModel = model, searchQuery = query, onSearchQueryChange = { query = it })
             }
         }
     }

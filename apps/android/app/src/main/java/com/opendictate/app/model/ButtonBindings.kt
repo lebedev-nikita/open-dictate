@@ -3,16 +3,12 @@ package com.opendictate.app.model
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * What a phone button can run. Dictation and voice editing work in the focused text field; the menu
- * opens without one too, with the agent's command only.
- */
+/** What a phone button can run. Each works in the focused text field. */
 enum class ButtonAction {
     DICTATION,
     /** Dictation with post-processing set the other way than for ordinary dictation. */
     ALTERNATE_DICTATION,
     VOICE_EDIT,
-    AGENT_COMMAND,
     /** Opens the actions menu, as holding the button above the keyboard does, or closes it. */
     MENU,
     ;
@@ -188,17 +184,10 @@ data class ButtonBindings(
 
         /**
          * The bindings of the single button bound before actions were chosen: a key dictated while
-         * held, and a log button dictated with a press and dictated a command when held or, if it
-         * cannot be held, pressed twice.
+         * held, and a log button dictated with a press.
          */
         fun fromLegacy(keyCode: Int, signature: LogButtonSignature?): ButtonBindings = when {
-            signature != null -> {
-                val button = PhoneButton.Log(signature)
-                ButtonBindings()
-                    .bind(ButtonAction.DICTATION, button, ButtonGesture.PRESS)
-                    .bind(ButtonAction.AGENT_COMMAND, button,
-                        if (signature.releaseLogged) ButtonGesture.HOLD else ButtonGesture.DOUBLE_PRESS)
-            }
+            signature != null -> ButtonBindings().bind(ButtonAction.DICTATION, PhoneButton.Log(signature), ButtonGesture.PRESS)
             DictationKeys.isBindable(keyCode) -> ButtonBindings().bind(ButtonAction.DICTATION, PhoneButton.Key(keyCode), ButtonGesture.HOLD)
             else -> ButtonBindings()
         }

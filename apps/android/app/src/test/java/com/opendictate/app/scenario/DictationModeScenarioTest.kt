@@ -296,7 +296,7 @@ internal class DictationModeScenarioTest : PhoneScenario() {
         phone.await("the button to leave with its menu") { phone.buttonLabel == null && phone.menu.isEmpty() }
     }
 
-    @Test fun `without a field or an agent tool a button bound to the menu opens nothing`() {
+    @Test fun `without a field a button bound to the menu opens nothing`() {
         phone.bind(ButtonAction.MENU, LOG_BUTTON, ButtonGesture.PRESS)
 
         phone.press(LOG_BUTTON)

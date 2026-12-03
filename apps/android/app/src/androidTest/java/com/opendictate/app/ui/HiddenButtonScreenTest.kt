@@ -41,7 +41,7 @@ class HiddenButtonScreenTest {
     private val plusKey = PhoneButton.Log(LogButtonSignature("KEYLOG_OplusKeyEventUtil", "undefined keys", releaseLogged = true))
     private val bindings = ButtonBindings()
         .bind(ButtonAction.DICTATION, plusKey, ButtonGesture.PRESS)
-        .bind(ButtonAction.AGENT_COMMAND, plusKey, ButtonGesture.HOLD)
+        .bind(ButtonAction.MENU, plusKey, ButtonGesture.HOLD)
 
     @Test fun aHiddenButtonIsNamedFromItsRow() {
         var current by mutableStateOf(bindings)
@@ -86,7 +86,7 @@ class HiddenButtonScreenTest {
                 HardwareButtonScreen(MainUiState(buttonBindings = bindings(), logButtonPermitted = true), onBack = {},
                     onBind = { _, _, _ -> }, onUnbind = {},
                     onRenameLogButton = { button, name -> callbacks.onRename(button, name) },
-                    onRemoveButton = { callbacks.onRemove(it) }, onAgent = {})
+                    onRemoveButton = { callbacks.onRemove(it) })
             }
         }
         return callbacks

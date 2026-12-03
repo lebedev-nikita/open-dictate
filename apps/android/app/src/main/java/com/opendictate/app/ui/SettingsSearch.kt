@@ -34,7 +34,6 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SettingsAccessibility
 import androidx.compose.material.icons.outlined.SmartButton
-import androidx.compose.material.icons.outlined.SmartToy
 import androidx.compose.material.icons.outlined.Spellcheck
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Translate
@@ -72,7 +71,6 @@ internal fun settingsEntries(state: MainUiState): List<SettingsEntry> {
     @Composable fun s(id: Int) = stringResource(id)
     val setup = s(R.string.settings_search_getting_started)
     val dictation = s(R.string.settings_dictation)
-    val agent = s(R.string.agent_title)
     val start = s(R.string.settings_start)
     val overlay = s(R.string.floating_button_title)
     val phoneButtons = s(R.string.dictation_key_title)
@@ -81,7 +79,6 @@ internal fun settingsEntries(state: MainUiState): List<SettingsEntry> {
     val postProcessing = s(R.string.postprocessing_title)
     val dictionary = s(R.string.settings_dictionary)
     val menu = s(R.string.overlay_menu_title)
-    val agentCommands = s(R.string.agent_commands_title)
     return buildList {
         // Finished setup steps leave the screen, and the key has its row under the text model.
         if (!state.microphoneGranted) add(SettingsEntry(MICROPHONE, s(R.string.microphone_title), listOf(setup),
@@ -109,17 +106,6 @@ internal fun settingsEntries(state: MainUiState): List<SettingsEntry> {
             add(SettingsEntry(POST_PROCESSING, s(R.string.postprocessing_values), inPostProcessing))
             add(SettingsEntry(POST_PROCESSING, s(R.string.postprocessing_value_rules), inPostProcessing))
         }
-
-        add(SettingsEntry(AGENT, agentCommands, listOf(agent),
-            "${s(R.string.settings_search_terms_agent)} ${s(R.string.agent_intro)}"))
-        val inAgent = listOf(agent, agentCommands)
-        add(SettingsEntry(AGENT, s(R.string.mcp_server_add), inAgent))
-        add(SettingsEntry(AGENT, s(R.string.agent_model_title), inAgent))
-        add(SettingsEntry(AGENT, s(R.string.agent_trigger_button), inAgent + s(R.string.agent_triggers_title)))
-        add(SettingsEntry(AGENT, s(R.string.quick_tile_title), inAgent + s(R.string.agent_triggers_title),
-            s(R.string.quick_tile_hint)))
-        add(SettingsEntry(AGENT, s(R.string.assistant_title), inAgent + s(R.string.agent_triggers_title)))
-        add(SettingsEntry(AGENT, s(R.string.mcp_try_title), inAgent))
 
         add(SettingsEntry(OVERLAY_BUTTON, overlay, listOf(start), s(R.string.settings_search_terms_overlay)))
         add(SettingsEntry(OVERLAY_BUTTON, s(R.string.floating_button_show), listOf(start, overlay),
@@ -227,7 +213,6 @@ private fun SettingsPlace.icon(): ImageVector = when (this) {
     DICTIONARY -> Icons.AutoMirrored.Outlined.MenuBook
     REPLACEMENTS -> Icons.Outlined.FindReplace
     POST_PROCESSING -> Icons.Outlined.Spellcheck
-    AGENT -> Icons.Outlined.SmartToy
     OVERLAY_BUTTON -> Icons.Outlined.Keyboard
     OVERLAY_MENU -> Icons.AutoMirrored.Outlined.List
     PHONE_BUTTONS -> Icons.Outlined.SmartButton

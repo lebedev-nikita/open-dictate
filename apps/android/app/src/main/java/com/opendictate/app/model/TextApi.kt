@@ -23,7 +23,7 @@ enum class TextApiProtocol(val id: String) {
 
 /**
  * The user's own server for the text model, such as OpenAI, Anthropic or a CLI proxy at home. While
- * [enabled] and usable it serves text processing, voice editing and agent commands, in place of the
+ * [enabled] and usable it serves text processing and voice editing, in place of the
  * OpenAI key and the ChatGPT plan; transcription stays with OpenAI. Kept on the device, outside sync.
  */
 data class TextApi(
@@ -174,21 +174,5 @@ object AnthropicMessages {
                 if (completed) put(JSONObject().put("type", "message").put("role", "assistant")
                     .put("content", JSONArray().put(JSONObject().put("type", "output_text").put("text", text))))
             })
-    }
-
-    /**
-     * Prepares a request Koog's Anthropic client wrote for a spoken command: each tool gets the
-     * schema its server wrote, with the app's `then` argument (Koog's own descriptors cannot express
-     * all of JSON Schema), the answer gets room, and the effort is low, as on the OpenAI route.
-     */
-    fun agentRequest(body: JSONObject, schemas: Map<String, String>): JSONObject = body.apply {
-        optJSONArray("tools")?.let { tools ->
-            for (index in 0 until tools.length()) {
-                val tool = tools.optJSONObject(index) ?: continue
-                schemas[tool.optString("name")]?.let { tool.put("input_schema", AssistantCommand.parameters(it)) }
-            }
-        }
-        put("max_tokens", MAX_TOKENS)
-        put("output_config", (optJSONObject("output_config") ?: JSONObject()).put("effort", "low"))
     }
 }

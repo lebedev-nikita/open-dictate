@@ -3,7 +3,7 @@ package com.opendictate.app.network
 import com.opendictate.app.model.ErrorRoute
 import com.opendictate.app.model.TextApi
 
-/** Where text processing, voice editing and agent commands send the text model's requests. */
+/** Where text processing and voice editing send the text model's requests. */
 sealed interface TextRoute {
     data class OpenAiKey(val apiKey: String) : TextRoute
     data class ChatGPT(val account: String) : TextRoute

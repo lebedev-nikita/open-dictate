@@ -4,9 +4,6 @@ Save your OpenAI API key for transcription first. In Settings → Text model,
 turn on **ChatGPT** and authorize plan usage in your system browser.
 Eligible accounts can use their plan allowance or credits for GPT-6 Luna text
 transformation and Accurate post-processing; their model list remains Luna only.
-On Android, AI agent commands also go through the plan with the model chosen for
-them: GPT-6 Luna, GPT-6.1 Terra or GPT-6.2 Sol. A command fails if the account
-does not offer that model.
 Audio transcription still uses your API key.
 
 Review allowance, credits and app limits in

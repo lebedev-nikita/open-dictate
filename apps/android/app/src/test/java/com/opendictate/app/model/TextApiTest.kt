@@ -120,25 +120,6 @@ class TextApiTest {
         }
     }
 
-    @Test
-    fun anAgentRequestTakesTheServersSchemasAndALowEffort() {
-        val body = JSONObject()
-            .put("model", "claude-sonnet-5-5")
-            .put("max_tokens", 2048)
-            .put("tools", JSONArray().put(JSONObject().put("name", "s1_search").put("input_schema", JSONObject().put("type", "object").put("properties", JSONObject())))
-                .put(JSONObject().put("name", "unknown").put("input_schema", JSONObject().put("type", "object"))))
-        val schema = """{"type":"object","properties":{"query":{"type":"string","minLength":1}},"required":["query"]}"""
-        val request = AnthropicMessages.agentRequest(body, mapOf("s1_search" to schema))
-        val tools = request.getJSONArray("tools")
-        val search = tools.getJSONObject(0).getJSONObject("input_schema")
-        assertEquals(1, search.getJSONObject("properties").getJSONObject("query").getInt("minLength"))
-        assertTrue(search.getJSONObject("properties").has(AssistantCommand.THEN))
-        assertEquals(listOf("query", AssistantCommand.THEN), search.getJSONArray("required").let { r -> (0 until r.length()).map(r::getString) })
-        assertFalse(tools.getJSONObject(1).getJSONObject("input_schema").has("properties"))
-        assertEquals(AnthropicMessages.MAX_TOKENS, request.getInt("max_tokens"))
-        assertEquals("low", request.getJSONObject("output_config").getString("effort"))
-    }
-
     private fun messages(stopReason: String, vararg texts: String) = JSONObject()
         .put("type", "message")
         .put("stop_reason", stopReason)

@@ -37,7 +37,7 @@ class ActionBindingTest {
     private val bound = mutableListOf<Pair<PhoneButton, ButtonGesture>>()
 
     @Test fun `the accessibility shortcut that is off opens its setup and is chosen once it is on`() {
-        show(ButtonAction.AGENT_COMMAND)
+        show(ButtonAction.MENU)
         text(R.string.accessibility_shortcut_off).assertIsDisplayed()
 
         text(R.string.phone_button_accessibility_shortcut).performClick()
@@ -57,7 +57,7 @@ class ActionBindingTest {
 
     @Test fun `the accessibility shortcut that is on is chosen at once`() {
         state = state.copy(accessibilityShortcutEnabled = true)
-        show(ButtonAction.AGENT_COMMAND)
+        show(ButtonAction.MENU)
 
         text(R.string.phone_button_accessibility_shortcut).performClick()
 
@@ -66,7 +66,7 @@ class ActionBindingTest {
     }
 
     @Test fun `a shortcut turned on after its setup was closed is left for the user to choose`() {
-        show(ButtonAction.AGENT_COMMAND)
+        show(ButtonAction.MENU)
         text(R.string.phone_button_accessibility_shortcut).performClick()
         text(R.string.action_cancel).performClick()
 
@@ -78,8 +78,8 @@ class ActionBindingTest {
 
     @Test fun `a chosen shortcut that was turned off says so and offers its setup`() {
         state = state.copy(buttonBindings = state.buttonBindings
-            .bind(ButtonAction.AGENT_COMMAND, PhoneButton.AccessibilityShortcut, ButtonGesture.DOUBLE_PRESS))
-        show(ButtonAction.AGENT_COMMAND)
+            .bind(ButtonAction.MENU, PhoneButton.AccessibilityShortcut, ButtonGesture.DOUBLE_PRESS))
+        show(ButtonAction.MENU)
         text(R.string.accessibility_shortcut_off).assertIsDisplayed()
 
         text(R.string.accessibility_shortcut_setup_how).performScrollTo().performClick()
@@ -88,7 +88,7 @@ class ActionBindingTest {
     }
 
     @Test fun `the fingerprint sensor is offered only where it reports swipes`() {
-        show(ButtonAction.AGENT_COMMAND)
+        show(ButtonAction.MENU)
         text(R.string.phone_button_fingerprint).assertDoesNotExist()
 
         state = state.copy(fingerprintSwipes = true)
@@ -107,12 +107,12 @@ class ActionBindingTest {
 
     private fun show(action: ButtonAction) = compose.setContent {
         OpenDictateTheme(AppTheme.LIGHT) {
-            ActionBinding(action, "", state, commandsAvailable = true,
+            ActionBinding(action, "", state,
                 onBind = { button, gesture ->
                     bound += button to gesture
                     state = state.copy(buttonBindings = state.buttonBindings.bind(action, button, gesture))
                 },
-                onUnbind = {}, onAgent = {}, onDismiss = {})
+                onUnbind = {}, onDismiss = {})
         }
     }
 

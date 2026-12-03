@@ -69,12 +69,11 @@ returns text processing to your API key.
 
 ## Optional own text API (Android)
 
-On Android you can send text processing, voice editing and AI agent commands to
+On Android you can send text processing and voice editing to
 a server you choose instead of OpenAI's text model: OpenAI or Anthropic with your
 own key, or an OpenAI- or Anthropic-compatible proxy such as one on your home
-network. While it is on, the recognized transcript, the text being edited, your
-spoken instructions, agent commands, tool descriptions and the tool answers the
-model needs go to that server, and its operator's privacy terms apply. Audio
+network. While it is on, the recognized transcript, the text being edited and
+your spoken or written instructions go to that server, and its operator's privacy terms apply. Audio
 transcription still goes to OpenAI. The server address, protocol and model stay in
 app-private preferences, and its key is encrypted with Android Keystore; none of
 them are synchronized. Plain `http://` addresses are accepted only for local-network
@@ -270,29 +269,10 @@ Google Account. See [setup and conflict behavior](https://github.com/lebedev-nik
   it stores that line's tag and text and nothing else. Afterwards Android's
   logcat passes the app only lines with that tag. The log is not read while no
   such button is bound.
-- Spoken commands are off until you add an MCP server and enable its tools. A
-  command you dictate for the AI agent is sent to OpenAI's text model (or your
-  own text API when one is on)
-  together with the names, descriptions and argument schemas of the enabled
-  tools and any note you wrote for a server. A server's tools are all enabled
-  when you add it; you can turn any of them off. An agent command you wrote for
-  the actions menu is sent the same way without recording; opened from a field
-  that is not a password field, it also sends the selected text, or the field's
-  text when there is no selection. The tool calls the model chooses,
-  with arguments taken from your words, are then sent from your phone to those
-  MCP servers, and their answers are shown in a banner or notification. An
-  answer is sent to OpenAI only when the model needs to read it to finish the
-  command, for example to look something up before acting; other answers stay
-  on your phone. Nothing goes to a server you did not add. If you search the
-  official MCP Registry while adding a server, your search words go to
-  registry.modelcontextprotocol.io and the icons shown load from the addresses
-  their publishers listed. Your search words are not stored; the icon of a
-  server you add from the registry is saved on your phone and deleted with the
-  server. Server addresses
-  and tool lists are stored in app-private preferences, and tokens are encrypted
-  with Android Keystore; none of them are synchronized. A command is recorded in
-  your current dictation mode. These transcripts are saved to history like other
-  dictations, and their audio is not kept.
+- Earlier versions offered AI agent commands with MCP servers. After an update,
+  the app deletes once what they left on the phone: server addresses and tool
+  lists, their Keystore-encrypted tokens, saved server icons and the agent's
+  launcher shortcut and notifications.
 - Control from other apps is off by default. When you turn it on, any app on the
   device can start, stop or cancel dictation into the field you are editing; the
   recording is always shown on screen and can be cancelled. Text is returned to
