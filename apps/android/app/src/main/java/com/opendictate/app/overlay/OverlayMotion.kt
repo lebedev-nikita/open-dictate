@@ -128,8 +128,8 @@ internal object OverlayMotion {
     data class StandaloneMenuLayout(val width: Int, val height: Int, val x: Int, val offsetY: Int)
 
     /**
-     * The menu opened without a field, with no button to stand beside: centred above the bottom of
-     * the screen, within reach of the thumb, as wide as the screen allows up to a phone's width. It
+     * The menu opened without a field, with no button to stand beside: centred on the screen, under
+     * the thumb of a hand holding the phone, as wide as the screen allows up to a phone's width. It
      * takes at most [STANDALONE_MAX_HEIGHT_FRACTION] of the screen and scrolls beyond that.
      */
     fun standaloneMenuWindowLayout(
@@ -139,12 +139,14 @@ internal object OverlayMotion {
         val contentWidth = min(displayWidthPx - 2 * dpToPx(STANDALONE_SIDE_MARGIN_DP, density),
             dpToPx(STANDALONE_MAX_WIDTH_DP, density)).coerceAtLeast(min(widthPx(density, showMenu = true), displayWidthPx))
         val width = min(contentWidth + 2 * horizontalInset, displayWidthPx.coerceAtLeast(1))
-        val offsetY = dpToPx(STANDALONE_BOTTOM_MARGIN_DP, density) - verticalShadowInsetPx(density)
+        val minimumOffset = dpToPx(STANDALONE_BOTTOM_MARGIN_DP, density) - verticalShadowInsetPx(density)
         val minimumTop = maxOf(dpToPx(TOP_MARGIN_DP, density), topInsetPx)
-        val space = min(displayHeightPx - offsetY - minimumTop,
+        val space = min(displayHeightPx - minimumOffset - minimumTop,
             (displayHeightPx * STANDALONE_MAX_HEIGHT_FRACTION).toInt() + 2 * verticalShadowInsetPx(density)).coerceAtLeast(1)
-        return StandaloneMenuLayout(width, min(menuWindowHeightPx(density, actions), space),
-            ((displayWidthPx - width) / 2).coerceAtLeast(0), offsetY)
+        val height = min(menuWindowHeightPx(density, actions), space)
+        val offsetY = ((displayHeightPx - height) / 2)
+            .coerceAtMost(displayHeightPx - height - minimumTop).coerceAtLeast(minimumOffset)
+        return StandaloneMenuLayout(width, height, ((displayWidthPx - width) / 2).coerceAtLeast(0), offsetY)
     }
 
     /** Places the menu beside the fixed button, above it when there is room. */
