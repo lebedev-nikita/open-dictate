@@ -71,16 +71,16 @@ internal fun settingsEntries(state: MainUiState): List<SettingsEntry> {
     @Composable fun s(id: Int) = stringResource(id)
     val setup = s(R.string.settings_search_getting_started)
     val dictation = s(R.string.settings_dictation)
-    val start = s(R.string.settings_start)
+    val button = s(R.string.settings_button)
     val overlay = s(R.string.floating_button_title)
     val phoneButtons = s(R.string.dictation_key_title)
-    val textModel = s(R.string.settings_text_model)
+    val accounts = s(R.string.settings_accounts)
     val advanced = s(R.string.advanced_settings_title)
     val postProcessing = s(R.string.postprocessing_title)
     val dictionary = s(R.string.settings_dictionary)
     val menu = s(R.string.overlay_menu_title)
     return buildList {
-        // Finished setup steps leave the screen, and the key has its row under the text model.
+        // Finished setup steps leave the screen, and the key has its row under Advanced.
         if (!state.microphoneGranted) add(SettingsEntry(MICROPHONE, s(R.string.microphone_title), listOf(setup),
             "${s(R.string.settings_search_terms_microphone)} ${s(R.string.microphone_usage)}"))
         if (!state.accessibilityEnabled) add(SettingsEntry(ACCESSIBILITY, s(R.string.keyboard_button_title), listOf(setup),
@@ -90,6 +90,9 @@ internal fun settingsEntries(state: MainUiState): List<SettingsEntry> {
             s(R.string.settings_search_terms_dictation_model), s(R.string.dictation_model_on_device),
             s(R.string.model_accurate_description), s(R.string.model_live_description),
             s(R.string.model_on_device_description)).joinToString(" ")))
+        // The plan and the own API decide how text requests travel, so words about the text model find them too.
+        val textTerms = s(R.string.settings_search_terms_text_model)
+        add(SettingsEntry(TEXT_MODEL, s(R.string.settings_search_text_model), listOf(dictation), textTerms))
         add(SettingsEntry(LANGUAGES, s(R.string.dictation_languages_title), listOf(dictation),
             s(R.string.dictation_languages_automatic)))
         add(SettingsEntry(DICTIONARY, dictionary, listOf(dictation),
@@ -107,38 +110,38 @@ internal fun settingsEntries(state: MainUiState): List<SettingsEntry> {
             add(SettingsEntry(POST_PROCESSING, s(R.string.postprocessing_value_rules), inPostProcessing))
         }
 
-        add(SettingsEntry(OVERLAY_BUTTON, overlay, listOf(start), s(R.string.settings_search_terms_overlay)))
-        add(SettingsEntry(OVERLAY_BUTTON, s(R.string.floating_button_show), listOf(start, overlay),
+        add(SettingsEntry(OVERLAY_BUTTON, overlay, listOf(button), s(R.string.settings_search_terms_overlay)))
+        add(SettingsEntry(OVERLAY_BUTTON, s(R.string.floating_button_show), listOf(button, overlay),
             s(R.string.floating_button_subtitle)))
-        add(SettingsEntry(OVERLAY_BUTTON, s(R.string.dictation_button_appearance), listOf(start, overlay),
+        add(SettingsEntry(OVERLAY_BUTTON, s(R.string.dictation_button_appearance), listOf(button, overlay),
             "${s(R.string.dictation_button_size)} ${s(R.string.dictation_button_position)}"))
-        add(SettingsEntry(OVERLAY_BUTTON, s(R.string.gestures_title), listOf(start, overlay), s(R.string.gestures_summary)))
-        add(SettingsEntry(PHONE_BUTTONS, phoneButtons, listOf(start),
-            "${s(R.string.settings_search_terms_phone_buttons)} ${s(R.string.phone_buttons_intro)}"))
-        add(SettingsEntry(PHONE_BUTTONS, s(R.string.button_action_menu), listOf(start, phoneButtons),
-            s(R.string.button_gesture_menu_hint)))
-        if (state.buttonBindings.bindings.any { it.gesture == ButtonGesture.DOUBLE_PRESS }) {
-            add(SettingsEntry(PHONE_BUTTONS, s(R.string.double_press_window_title), listOf(start, phoneButtons),
-                s(R.string.double_press_window_hint)))
-        }
-        add(SettingsEntry(OVERLAY_MENU, menu, listOf(start),
+        add(SettingsEntry(OVERLAY_BUTTON, s(R.string.gestures_title), listOf(button, overlay), s(R.string.gestures_summary)))
+        add(SettingsEntry(OVERLAY_MENU, menu, listOf(button),
             "${s(R.string.settings_search_terms_overlay_menu)} ${s(R.string.overlay_menu_intro)}"))
-        val inMenu = listOf(start, menu)
+        val inMenu = listOf(button, menu)
         add(SettingsEntry(OVERLAY_MENU, s(R.string.overlay_edit_text), inMenu, s(R.string.overlay_menu_with_text)))
         add(SettingsEntry(OVERLAY_MENU, s(R.string.overlay_menu_new_prompt), inMenu,
             "${s(R.string.overlay_menu_new_prompt_hint)} ${s(R.string.overlay_menu_prompt_instruction)}"))
-        add(SettingsEntry(APP_FILTER, s(R.string.app_filter_title), listOf(start), s(R.string.settings_search_terms_app_filter)))
-        add(SettingsEntry(EXTERNAL_DICTATION, s(R.string.external_dictation_title), listOf(start),
+        add(SettingsEntry(APP_FILTER, s(R.string.app_filter_title), listOf(button), s(R.string.settings_search_terms_app_filter)))
+
+        add(SettingsEntry(CHATGPT, "ChatGPT", listOf(accounts),
+            "${s(R.string.settings_search_terms_chatgpt)} ${s(R.string.chatgpt_text_hint)} $textTerms"))
+        add(SettingsEntry(DRIVE_SYNC, s(R.string.drive_sync_hint), listOf(accounts), s(R.string.settings_search_terms_drive)))
+
+        add(SettingsEntry(PHONE_BUTTONS, phoneButtons, listOf(advanced),
+            "${s(R.string.settings_search_terms_phone_buttons)} ${s(R.string.phone_buttons_intro)}"))
+        add(SettingsEntry(PHONE_BUTTONS, s(R.string.button_action_menu), listOf(advanced, phoneButtons),
+            s(R.string.button_gesture_menu_hint)))
+        if (state.buttonBindings.bindings.any { it.gesture == ButtonGesture.DOUBLE_PRESS }) {
+            add(SettingsEntry(PHONE_BUTTONS, s(R.string.double_press_window_title), listOf(advanced, phoneButtons),
+                s(R.string.double_press_window_hint)))
+        }
+        add(SettingsEntry(EXTERNAL_DICTATION, s(R.string.external_dictation_title), listOf(advanced),
             s(R.string.external_dictation_subtitle)))
-
-        add(SettingsEntry(TEXT_MODEL, textModel, listOf(textModel), s(R.string.settings_search_terms_text_model)))
-        add(SettingsEntry(API_KEY, s(R.string.api_key_title), listOf(textModel),
+        add(SettingsEntry(API_KEY, s(R.string.api_key_title), listOf(advanced),
             "${s(R.string.settings_search_terms_api_key)} ${s(R.string.api_key_dialog_description)}"))
-        add(SettingsEntry(CHATGPT, "ChatGPT", listOf(textModel),
-            "${s(R.string.settings_search_terms_chatgpt)} ${s(R.string.chatgpt_text_hint)}"))
-        add(SettingsEntry(TEXT_API, s(R.string.text_api_title), listOf(textModel), s(R.string.settings_search_terms_text_api)))
-
-        add(SettingsEntry(DRIVE_SYNC, s(R.string.drive_sync_hint), listOf(advanced), s(R.string.settings_search_terms_drive)))
+        add(SettingsEntry(TEXT_API, s(R.string.text_api_title), listOf(advanced),
+            "${s(R.string.settings_search_terms_text_api)} $textTerms"))
         add(SettingsEntry(TRANSCRIPTION_TIMEOUT, s(R.string.transcription_timeout_title), listOf(advanced),
             "${s(R.string.settings_search_terms_timeout)} ${s(R.string.transcription_timeout_explanation)}"))
         add(SettingsEntry(REFRESH_MODELS, s(R.string.settings_refresh_models), listOf(advanced), s(R.string.settings_models_hint)))
@@ -218,8 +221,8 @@ private fun SettingsPlace.icon(): ImageVector = when (this) {
     PHONE_BUTTONS -> Icons.Outlined.SmartButton
     APP_FILTER -> Icons.Outlined.VisibilityOff
     EXTERNAL_DICTATION -> Icons.Outlined.RecordVoiceOver
-    TEXT_MODEL -> Icons.Outlined.AutoAwesome
     API_KEY -> Icons.Outlined.Key
+    TEXT_MODEL -> Icons.Outlined.AutoAwesome
     CHATGPT -> Icons.Outlined.AutoAwesome
     TEXT_API -> Icons.Outlined.Dns
     DRIVE_SYNC -> Icons.Outlined.CloudSync

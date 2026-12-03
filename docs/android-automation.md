@@ -5,13 +5,13 @@ hardware button, shortcut or Quick Settings tile. OpenDictate has no
 device-specific button code; map the button in the automation app and send a
 command, or let OpenDictate learn a button from the system log.
 
-Enable **Settings → Ways to start → From other apps** for the commands and
+Enable **Settings → Advanced → From other apps** for the commands and
 requests below. It is off by default; while it is off, their entry points are
 disabled Android components. A hardware button needs no such setting.
 
 ## Hardware button
 
-**Settings → Ways to start → Phone buttons and gestures** binds a button by its press.
+**Settings → Advanced → Phone buttons and gestures** binds a button by its press.
 Hold the button in a text field to dictate and release it to finish. Elsewhere
 the button keeps its usual behavior. A volume button starts dictation only after
 a 0.4-second hold; a shorter press still changes the volume. Other buttons start
@@ -36,7 +36,7 @@ adb shell pm grant com.opendictate.app android.permission.READ_LOGS
 
 ## Phone buttons and gestures
 
-**Settings → Ways to start → Phone buttons and gestures** lists the actions a
+**Settings → Advanced → Phone buttons and gestures** lists the actions a
 button can run: dictation, dictation with the opposite post-processing setting,
 editing text by voice, and the actions menu that holding the button above the
 keyboard opens. Choose a button and a gesture for each:

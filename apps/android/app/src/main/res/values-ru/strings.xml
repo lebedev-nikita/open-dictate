@@ -71,6 +71,7 @@
     <string name="app_filter_title">Приложения</string>
     <string name="app_filter_mode_exclude">Во всех, кроме выбранных</string>
     <string name="app_filter_mode_allow">Только в выбранных</string>
+    <string name="app_filter_all_summary">Во всех приложениях</string>
     <string name="app_filter_excluded_summary">Скрыто в приложениях: %1$d</string>
     <string name="app_filter_allowed_summary">Только в приложениях: %1$d</string>
     <string name="app_filter_back">Вернуться к настройкам</string>
@@ -97,6 +98,7 @@
     <string name="dictionary_selection_action_title">Добавление выделенного текста в словарь</string>
     <string name="dictionary_selection_action_subtitle">Показывать в меню выделения Android (возможно, под ⋮)</string>
     <string name="advanced_settings_title">Дополнительно</string>
+    <string name="advanced_settings_summary">Кнопки телефона, ключ OpenAI и другое</string>
     <string name="transcription_timeout_title">Ожидание транскрипции</string>
     <string name="transcription_timeout_subtitle">Максимум после остановки записи</string>
     <string name="transcription_timeout_value">%1$d с</string>
@@ -196,8 +198,9 @@
     <string name="settings_listening">Слушаю</string>
     <string name="settings_processing">Подготовка текста…</string>
     <string name="settings_dictation">Диктовка</string>
-    <string name="settings_start">Запуск</string>
-    <string name="settings_text_model">Текстовая модель</string>
+    <string name="settings_button">Кнопка и меню</string>
+    <string name="settings_accounts">Аккаунты</string>
+    <string name="settings_search_text_model">Текстовая модель</string>
     <string name="settings_search_placeholder">Поиск по настройкам</string>
     <string name="settings_search_clear">Очистить поиск</string>
     <string name="settings_search_empty">Ничего не найдено</string>
@@ -255,7 +258,7 @@
     <string name="replacements_delete_rule">Удалить замену для %1$s</string>
     <string name="replacements_toggle_rule">Включить замену для %1$s</string>
     <string name="drive_sync_hint">Синхронизация настроек</string>
-    <string name="chatgpt_text_hint">По лимитам подписки</string>
+    <string name="chatgpt_text_hint">Обработка текста по лимитам подписки</string>
     <string name="drive_sync_authorizing">Ожидание входа в Google…</string>
     <string name="drive_sync_sign_in_again">Войдите снова, чтобы возобновить синхронизацию.</string>
     <string name="drive_sync_off">Не подключено</string>
@@ -515,12 +518,12 @@
     <string name="api_key_optional_on_device">Нужен только для моделей OpenAI</string>
     <string name="api_key_needed_or_on_device">Нужен для OpenAI, или выберите локальную модель</string>
     <string name="dictation_model_on_device">Локальная модель</string>
-    <string name="text_model_needs_key">Нужен ключ OpenAI</string>
-    <string name="text_model_route_own">Работает через свой API</string>
-    <string name="text_model_route_chatgpt">Работает по подписке ChatGPT</string>
-    <string name="text_model_route_key">Работает по ключу OpenAI</string>
-    <string name="text_model_missing">Не настроена</string>
+    <string name="text_model_route_own">Обрабатывает текст через свой API</string>
+    <string name="text_model_route_chatgpt">Обрабатывает текст по подписке ChatGPT</string>
+    <string name="text_model_route_key">Обрабатывает и редактирует текст</string>
+    <string name="text_model_missing">Текстовая модель не настроена</string>
     <string name="text_model_missing_hint">Нужен ключ OpenAI или свой API</string>
+    <string name="text_model_needs_key">Нужен ключ OpenAI</string>
     <string name="settings_mode_on_device">Локально</string>
     <string name="model_on_device_description">Без ключа, прямо на телефоне</string>
     <string name="model_on_device_downloading">Модель речи загружается. Диктовка заработает после загрузки.</string>

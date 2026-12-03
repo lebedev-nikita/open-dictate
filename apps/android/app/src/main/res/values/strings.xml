@@ -74,6 +74,7 @@
     <string name="app_filter_title">Apps</string>
     <string name="app_filter_mode_exclude">All apps except selected</string>
     <string name="app_filter_mode_allow">Only selected apps</string>
+    <string name="app_filter_all_summary">In all apps</string>
     <string name="app_filter_excluded_summary">Hidden in %1$d apps</string>
     <string name="app_filter_allowed_summary">Only in %1$d apps</string>
     <string name="app_filter_back">Back to settings</string>
@@ -100,6 +101,7 @@
     <string name="dictionary_selection_action_title">Add selected text to dictionary</string>
     <string name="dictionary_selection_action_subtitle">Show in the Android text selection menu (possibly under ⋮)</string>
     <string name="advanced_settings_title">Advanced</string>
+    <string name="advanced_settings_summary">Phone buttons, OpenAI key and more</string>
     <string name="transcription_timeout_title">Transcription response time</string>
     <string name="transcription_timeout_subtitle">Maximum wait after you stop recording</string>
     <string name="transcription_timeout_value">%1$d s</string>
@@ -199,8 +201,9 @@
     <string name="settings_listening">Listening</string>
     <string name="settings_processing">Preparing your text…</string>
     <string name="settings_dictation">Dictation</string>
-    <string name="settings_start">Ways to start</string>
-    <string name="settings_text_model">Text model</string>
+    <string name="settings_button">Button and menu</string>
+    <string name="settings_accounts">Accounts</string>
+    <string name="settings_search_text_model">Text model</string>
     <string name="settings_search_placeholder">Search settings</string>
     <string name="settings_search_clear">Clear search</string>
     <string name="settings_search_empty">Nothing found</string>
@@ -259,7 +262,7 @@
     <string name="replacements_delete_rule">Delete replacement for %1$s</string>
     <string name="replacements_toggle_rule">Enable replacement for %1$s</string>
     <string name="drive_sync_hint">Settings sync</string>
-    <string name="chatgpt_text_hint">Uses your plan\'s limits</string>
+    <string name="chatgpt_text_hint">Text processing on your plan\'s limits</string>
     <string name="drive_sync_provider" translatable="false">Google Drive</string>
     <string name="drive_sync_authorizing">Waiting for Google sign-in…</string>
     <string name="drive_sync_sign_in_again">Sign in again to resume synchronization.</string>
@@ -518,12 +521,12 @@
     <string name="api_key_optional_on_device">Needed only for OpenAI models</string>
     <string name="api_key_needed_or_on_device">Required for OpenAI, or choose the on-device model</string>
     <string name="dictation_model_on_device">On-device model</string>
-    <string name="text_model_needs_key">Requires an OpenAI key</string>
-    <string name="text_model_route_own">Runs on your own API</string>
-    <string name="text_model_route_chatgpt">Runs on your ChatGPT plan</string>
-    <string name="text_model_route_key">Runs on your OpenAI key</string>
-    <string name="text_model_missing">Not set up</string>
+    <string name="text_model_route_own">Processes text through your own API</string>
+    <string name="text_model_route_chatgpt">Processes text on your ChatGPT plan</string>
+    <string name="text_model_route_key">Processes and edits text</string>
+    <string name="text_model_missing">Text model not set up</string>
     <string name="text_model_missing_hint">Needs an OpenAI key or your own API</string>
+    <string name="text_model_needs_key">Requires an OpenAI key</string>
     <string name="settings_mode_on_device">On device</string>
     <string name="model_on_device_description">No key, right on the phone</string>
     <string name="model_on_device_downloading">The speech model is downloading. Dictation works once it finishes.</string>

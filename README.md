@@ -118,7 +118,7 @@ to your OpenAI API project. See [macOS documentation](apps/macos/README.md).
    service in the system accessibility settings.
 3. Open a text field and tap the overlay to dictate. Long-press for voice editing,
    the dictionary, last recording retry and paste-last actions. Choose and order the
-   menu's items in Settings → Ways to start → Actions menu.
+   menu's items in Settings → Button and menu → Actions menu.
 
 The overlay appears while the keyboard and an editable field are present.
 Tap again to finish and transcribe. Closing the keyboard cancels the active

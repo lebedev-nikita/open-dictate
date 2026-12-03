@@ -26,10 +26,10 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
 ## Shipped hierarchy and interactions
 
 - Readiness disclosure: API key, microphone, and Accessibility actions; summary reflects missing steps or connecting/listening/processing state. It starts collapsed and can reopen for setup changes.
-- Dictation: the speech model picker (the chosen model above what it does), languages, dictionary (its sheet also holds the selected-text action switch), word replacements, a Post-processing row in Accurate mode that opens its own screen, and the Voice editing switch, disabled during active dictation.
-- Ways to start / Запуск: Button above the keyboard (opens `OverlayButtonScreen.kt`: Show the button switch, Appearance, Button controls), Phone buttons and gestures, app exclusions, From other apps.
-- Text model / Текстовая модель: a plain row with the model in use above its route, then the OpenAI key, ChatGPT and the own text API.
-- Advanced / Дополнительно: Google Drive, response timeout and model refresh, with missing-key, loading, retry, and newly available model feedback.
+- Dictation: the speech model picker (the chosen model above what it does), a plain row with the text model in use above what it does, so its cost is no surprise, which names the ChatGPT plan or the own API once one takes its requests, languages, dictionary (its sheet also holds the selected-text action switch), word replacements, a Post-processing row in Accurate mode that opens its own screen, and the Voice editing switch, disabled during active dictation.
+- Button and menu / Кнопка и меню: Button above the keyboard (opens `OverlayButtonScreen.kt`: Show the button switch, Appearance, Button controls), Actions menu, app exclusions.
+- Accounts / Аккаунты: ChatGPT and Google Drive.
+- Advanced / Дополнительно: a disclosure row that starts folded, like the readiness disclosure, and names what it holds. Open, it shows Phone buttons and gestures, From other apps, the OpenAI key, the own text API, response timeout and model refresh, with missing-key, loading, retry, and newly available model feedback. A search result under it opens it.
 - Test field, privacy note, and version finish the scroll.
 
 Appearance, the button guide, languages, word replacements, and dictionary use native modal bottom sheets. Languages offer automatic detection and full-row checkbox choices. Dictionary edits save automatically; Done closes its keyboard-aware sheet. Recognition model IDs and the text-model display name open native dropdown menus; timeout opens the existing dialog. History, API key, permissions, and exclusions retain their existing destinations.
