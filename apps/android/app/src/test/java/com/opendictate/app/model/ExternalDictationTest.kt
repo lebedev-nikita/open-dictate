@@ -57,10 +57,10 @@ class ExternalDictationTest {
     }
 
     @Test
-    fun otherAppsGetAccurateWhileTheAgentCommandKeepsTheSavedMode() {
-        assertEquals(TranscriptionModel.ACCURATE, externalTranscriptionModel(TranscriptionModel.LIVE, agentCommand = false))
-        assertEquals(TranscriptionModel.ON_DEVICE, externalTranscriptionModel(TranscriptionModel.ON_DEVICE, agentCommand = false))
-        for (model in TranscriptionModel.entries) assertEquals(model, externalTranscriptionModel(model, agentCommand = true))
+    fun otherAppsGetAccurateUnlessThePhoneRecognizesSpeech() {
+        assertEquals(TranscriptionModel.ACCURATE, externalTranscriptionModel(TranscriptionModel.LIVE))
+        assertEquals(TranscriptionModel.ACCURATE, externalTranscriptionModel(TranscriptionModel.ACCURATE))
+        assertEquals(TranscriptionModel.ON_DEVICE, externalTranscriptionModel(TranscriptionModel.ON_DEVICE))
     }
 
     private fun failed(error: DictationError) = ExternalDictationOutcome.Failed(error)

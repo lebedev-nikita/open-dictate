@@ -160,15 +160,6 @@ class OpenAiTranscriptionClient(
             }
         }
 
-    /** Sends one turn of a spoken command to the text model, in the shape its route takes; see [AssistantAgent]. */
-    internal suspend fun assistantResponse(route: TextRoute, body: JSONObject): Either<DictationError, JSONObject> =
-        withTimeoutOrNull(TRANSFORMATION_TIMEOUT_MS) {
-            withContext(Dispatchers.IO) {
-                if (route is TextRoute.Own && route.api.protocol == TextApiProtocol.ANTHROPIC) ownMessages(route, body)
-                else textResponse(route, body)
-            }
-        } ?: DictationError.Timeout.left()
-
     /** A Responses request on [route]; the user's Anthropic server answers it through [AnthropicMessages]. */
     private suspend fun textResponse(route: TextRoute, body: JSONObject): Either<DictationError, JSONObject> = when (route) {
         is TextRoute.ChatGPT -> requestAttempt { requireNotNull(chatGPT).response(route.account, body) }

@@ -52,6 +52,5 @@ internal fun ButtonAction.labelRes(postProcessingEnabled: Boolean): Int = when (
     ButtonAction.ALTERNATE_DICTATION ->
         if (postProcessingEnabled) R.string.button_action_dictation_raw else R.string.button_action_dictation_processed
     ButtonAction.VOICE_EDIT -> R.string.button_action_voice_edit
-    ButtonAction.AGENT_COMMAND -> R.string.button_action_agent_command
     ButtonAction.MENU -> R.string.button_action_menu
 }

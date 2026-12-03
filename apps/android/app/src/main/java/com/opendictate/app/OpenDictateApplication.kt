@@ -9,8 +9,6 @@ import com.opendictate.app.model.ErrorContext
 import com.opendictate.app.model.FailureDetails
 import com.opendictate.app.service.ExternalDictationComponents
 import com.opendictate.app.service.LogButton
-import com.opendictate.app.service.SystemTriggers
-import java.io.Closeable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -32,15 +30,12 @@ class OpenDictateApplication : Application() {
         driveSync
         ExternalDictationComponents.sync(this)
         LogButton.attach(this)
-        val settings = com.opendictate.app.data.SettingsStore(this)
-        SystemTriggers.syncAgentShortcut(this, settings.assistantCommandsAvailable)
-        // Preferences hold listeners weakly, so the application keeps this one.
-        agentShortcutObserver = settings.observeAssistantCommandsAvailable { SystemTriggers.syncAgentShortcut(this, it) }
+        // Off the main thread: it lists files and the Keystore once, after an update from a version with the agent.
+        errorHistoryScope.launch { runCatching { com.opendictate.app.data.RetiredAgentData.remove(this@OpenDictateApplication) } }
     }
-    private var agentShortcutObserver: Closeable? = null
     val chatGPT by lazy { com.opendictate.app.chatgpt.ChatGPTSession(this) }
 
-    /** Carries every dictation and command request to OpenAI; scenario tests answer on it themselves. */
+    /** Carries every dictation request to OpenAI; scenario tests answer on it themselves. */
     internal var openAiTransport: okhttp3.OkHttpClient? = null
 
     internal fun openAiClient() = com.opendictate.app.network.OpenAiTranscriptionClient(chatGPT, openAiTransport)

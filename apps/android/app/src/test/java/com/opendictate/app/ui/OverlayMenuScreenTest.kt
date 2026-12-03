@@ -8,7 +8,6 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -20,9 +19,7 @@ import com.opendictate.app.R
 import com.opendictate.app.model.AppTheme
 import com.opendictate.app.model.MenuAction
 import com.opendictate.app.model.MenuItem
-import com.opendictate.app.model.MenuPlacement
 import com.opendictate.app.model.OverlayMenu
-import com.opendictate.app.model.PromptKind
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -42,32 +39,14 @@ class OverlayMenuScreenTest {
 
     private fun show() = compose.setContent {
         OpenDictateTheme(AppTheme.LIGHT) {
-            OverlayMenuScreen(menu, primaryPostProcessing = false, hasTextModel = true, agentAvailable = true, onBack = {},
+            OverlayMenuScreen(menu, primaryPostProcessing = false, hasTextModel = true, onBack = {},
                 onAdd = { menu = menu.add(it) }, onRemove = { menu = menu.remove(it) },
                 onMove = { from, to -> menu = menu.move(from, to) },
-                onPlace = { key, placement -> menu = menu.place(key, placement) },
-                onSavePrompt = { id, title, instruction, kind -> menu = menu.savePrompt(id, title, instruction, kind) })
+                onSavePrompt = { id, title, instruction -> menu = menu.savePrompt(id, title, instruction) })
         }
     }
 
     private val keys get() = menu.items.map { it.key }
-
-    @Test fun `the agent's command can move to the field's menu or both`() {
-        show()
-        val agent = text(R.string.button_action_agent_command)
-        compose.onNodeWithContentDescription(text(R.string.overlay_menu_placement_description, agent,
-            text(R.string.overlay_menu_placement_no_field))).performClick()
-        compose.onNodeWithText(text(R.string.overlay_menu_placement_anywhere)).performClick()
-        compose.waitForIdle()
-
-        assertEquals(MenuPlacement.ANYWHERE, menu.items.single { it.isAgent }.placement)
-        compose.onNodeWithContentDescription(text(R.string.overlay_menu_placement_description, agent,
-            text(R.string.overlay_menu_placement_anywhere))).assertExists()
-        assertEquals("Lines that type have no choice", 1,
-            compose.onAllNodesWithText(text(R.string.overlay_menu_placement_field)).fetchSemanticsNodes().size +
-                compose.onAllNodesWithText(text(R.string.overlay_menu_placement_anywhere)).fetchSemanticsNodes().size +
-                compose.onAllNodesWithText(text(R.string.overlay_menu_placement_no_field)).fetchSemanticsNodes().size)
-    }
 
     @Test fun `a removed action moves to the add list and returns at the end`() {
         show()
@@ -121,21 +100,5 @@ class OverlayMenuScreenTest {
 
         val prompt = menu.items.last() as MenuItem.Prompt
         assertEquals("Polite" to "make it polite", prompt.title to prompt.instruction)
-        assertEquals(PromptKind.TEXT, prompt.kind)
-    }
-
-    @Test fun `a written agent command is added to the end of the menu`() {
-        show()
-
-        compose.onNodeWithText(text(R.string.overlay_menu_new_agent_prompt)).performClick()
-        compose.onNodeWithText(text(R.string.overlay_menu_agent_prompt_editor_title)).assertExists()
-        compose.onNodeWithText(text(R.string.overlay_menu_prompt_name)).performTextInput("Shopping")
-        compose.onNodeWithText(text(R.string.overlay_menu_agent_prompt_instruction)).performTextInput("add this to my shopping list")
-        compose.onNodeWithText(text(R.string.action_save)).performClick()
-        compose.waitForIdle()
-
-        val prompt = menu.items.last() as MenuItem.Prompt
-        assertEquals("Shopping" to "add this to my shopping list", prompt.title to prompt.instruction)
-        assertEquals(PromptKind.AGENT, prompt.kind)
     }
 }

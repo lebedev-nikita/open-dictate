@@ -3,14 +3,11 @@ package com.opendictate.app.scenario
 import android.Manifest
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.FingerprintGestureController
-import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationManager
-import android.app.role.RoleManager
 import android.content.ClipboardManager
 import android.content.Intent
 import android.os.Looper
-import android.os.Process
 import android.os.SystemClock
 import android.speech.RecognizerIntent
 import android.view.KeyEvent
@@ -31,16 +28,12 @@ import com.opendictate.app.model.ButtonGesture
 import com.opendictate.app.model.DictationCommand
 import com.opendictate.app.model.LogButtonEdge
 import com.opendictate.app.model.LogButtonSignature
-import com.opendictate.app.model.McpServer
-import com.opendictate.app.model.McpTool
 import com.opendictate.app.model.PhoneButton
 import com.opendictate.app.model.PostProcessingSettings
 import com.opendictate.app.model.TranscriptionModel
 import com.opendictate.app.overlay.DictationOverlayMenuView
 import com.opendictate.app.overlay.DictationOverlayView
-import com.opendictate.app.overlay.MenuScrimView
 import com.opendictate.app.overlay.StatusBannerView
-import com.opendictate.app.service.AgentCommandTileService
 import com.opendictate.app.service.DictationCommandReceiver
 import com.opendictate.app.service.DictationForegroundService
 import com.opendictate.app.service.DictationPhase
@@ -50,8 +43,6 @@ import com.opendictate.app.service.ExternalDictationBus
 import com.opendictate.app.service.ExternalDictationComponents
 import com.opendictate.app.service.LogButtonEvent
 import com.opendictate.app.service.OpenDictateAccessibilityService
-import com.opendictate.app.ui.AgentCommandActivity
-import com.opendictate.app.ui.AssistantActivity
 import com.opendictate.app.ui.DictationCommandActivity
 import com.opendictate.app.ui.ExternalDictationActivity
 import java.time.Duration
@@ -66,7 +57,6 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ServiceController
 import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowAudioRecord
-import org.robolectric.shadows.ShadowRoleManager
 import org.robolectric.shadows.ShadowToast
 import org.robolectric.shadows.ShadowWindowManagerImpl
 
@@ -199,7 +189,7 @@ internal class ScenarioPhone : AutoCloseable {
     /** The accessibility label of the button above the keyboard, or null while it is hidden. */
     val buttonLabel: String? get() = button?.contentDescription?.toString()
 
-    /** What the banner at the top shows: its title, then its words; null without a banner. */
+    /** What the banner at the top shows; null without a banner. */
     val banner: String?
         get() = bannerView?.let { view ->
             view.descendants().filterIsInstance<TextView>().filter { it.isShown && it.text.isNotEmpty() }.joinToString(". ") { it.text }
@@ -264,29 +254,6 @@ internal class ScenarioPhone : AutoCloseable {
         get() = menuActions().map { it.contentDescription.toString() }
 
     fun tapMenu(label: Int) = tapMenu(text(label))
-
-    /**
-     * A tap anywhere outside the open menu: on the dimmed screen under a menu opened without a field,
-     * which also reports it to the menu's window as Android does, or on the app beside the keyboard.
-     */
-    fun touchOutsideMenu() {
-        val now = SystemClock.uptimeMillis()
-        val scrim = windows().filterIsInstance<MenuScrimView>().singleOrNull()
-        val menu = windows().filterIsInstance<DictationOverlayMenuView>().single()
-        if (scrim != null) {
-            val down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, 10f, 10f, 0)
-            scrim.dispatchTouchEvent(down)
-            down.recycle()
-        }
-        val outside = MotionEvent.obtain(now, now, MotionEvent.ACTION_OUTSIDE, 0f, 0f, 0)
-        menu.dispatchTouchEvent(outside)
-        outside.recycle()
-        settle()
-    }
-
-    /** Whether the screen is dimmed under a menu that stands alone. */
-    val screenDimmed: Boolean
-        get() = windows().any { it is MenuScrimView }
 
     /** Taps the line named [label], such as a request the user wrote. */
     fun tapMenu(label: String) {
@@ -378,22 +345,6 @@ internal class ScenarioPhone : AutoCloseable {
         settle()
     }
 
-    fun tapQuickSettingsTile() {
-        Robolectric.buildService(AgentCommandTileService::class.java).create().get().onClick()
-        settle()
-    }
-
-    fun tapLauncherShortcut() {
-        Robolectric.buildActivity(AgentCommandActivity::class.java, Intent(AgentCommandActivity.ACTION_SHORTCUT)).create()
-        settle()
-    }
-
-    /** Android's assistant gesture; it reaches the app whether or not the user chose it as the assistant. */
-    fun assistantGesture() {
-        Robolectric.buildActivity(AssistantActivity::class.java, Intent(Intent.ACTION_ASSIST)).create()
-        settle()
-    }
-
     /** Another app asks for speech with RECOGNIZE_SPEECH, after the user allowed it, and waits for the text. */
     fun requestSpeech(caller: String = "com.example.launcher"): SpeechRequest {
         ExternalDictationComponents.setEnabled(app, true)
@@ -413,22 +364,7 @@ internal class ScenarioPhone : AutoCloseable {
         val text: String? get() = shadowOf(panel).resultIntent?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.singleOrNull()
     }
 
-    fun lock() {
-        shadowOf(app.getSystemService(KeyguardManager::class.java)).setIsDeviceLocked(true)
-    }
-
-    fun chooseAsAssistant() {
-        ShadowRoleManager.addRoleHolder(RoleManager.ROLE_ASSISTANT, app.packageName, Process.myUserHandle())
-    }
-
-    /** Gives the agent a server with one tool, without which it has nothing to do. */
-    fun addAgentServer() {
-        settings.mcpServers = listOf(McpServer(id = "tasks", name = "Tasks", url = "https://mcp.invalid/mcp")
-            .withTools(listOf(McpTool("add_task", "Adds a task", """{"type":"object","properties":{"title":{"type":"string"}}}"""))))
-        settle()
-    }
-
-    /** The banner's own controls: a tap stops the recording, a swipe up or aside acts on its stage. */
+    /** The banner's own controls: a tap stops the recording, a swipe away cancels. */
     fun tapBanner() {
         requireNotNull(bannerView) { "No banner is shown" }.performClick()
         settle()

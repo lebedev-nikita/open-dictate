@@ -20,6 +20,8 @@ object ChatGPTProtocol {
     const val RESOURCE = "https://api.openai.com/v1"
     const val TOKEN = "$ISSUER/api/accounts/oauth/token"
     const val SCOPE = "openid profile email offline_access resource.invoke chatgpt.tokens.use.direct"
+    /** Models the plan route accepts; requests for any other model are refused before they leave the phone. */
+    val PLAN_MODELS = setOf("gpt-6-luna", "gpt-6.1-terra", "gpt-6.2-sol")
     fun form(values: Map<String, String>) = values.entries.joinToString("&") { encode(it.key) + "=" + encode(it.value) }
     private fun encode(value: String) = URLEncoder.encode(value, "UTF-8")
     fun authorization(host: String, redirect: String, state: String, nonce: String, challenge: String,

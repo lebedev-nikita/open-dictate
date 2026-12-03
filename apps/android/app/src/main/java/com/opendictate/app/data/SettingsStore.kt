@@ -12,7 +12,6 @@ import com.opendictate.app.model.ButtonBindings
 import com.opendictate.app.model.DictationLanguage
 import com.opendictate.app.model.DoublePressWindow
 import com.opendictate.app.model.LogButtonSignature
-import com.opendictate.app.model.McpServer
 import com.opendictate.app.model.ModelCatalog
 import com.opendictate.app.model.OverlayMenu
 import com.opendictate.app.model.PostProcessingSettings
@@ -38,17 +37,6 @@ class SettingsStore(context: Context) {
         prefs.edit { remove("custom_transcription_prompt"); remove("transcription_prompt_configured"); remove("transformation_model"); remove("transformation_model_id") }
         // Left by the removed Gemini Nano text model.
         prefs.edit { remove("on_device_text_processing") }
-        if (!prefs.contains(KEY_MCP_LONG_LISTS_ENABLED)) {
-            val servers = McpServer.listFromJson(prefs.getString(KEY_MCP_SERVERS, null))
-            val enabled = McpServer.enableLongListsLeftOff(servers)
-            prefs.edit {
-                if (enabled != servers) {
-                    putString(KEY_MCP_SERVERS, McpServer.listToJson(enabled))
-                    putBoolean(KEY_MCP_COMMANDS, enabled.any { it.activeTools.isNotEmpty() })
-                }
-                putBoolean(KEY_MCP_LONG_LISTS_ENABLED, true)
-            }
-        }
     }
 
     var theme: AppTheme
@@ -115,12 +103,6 @@ class SettingsStore(context: Context) {
         return Closeable { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
 
-    /** MCP servers for spoken commands, with the tools each last offered. Device-local, never synced. */
-    /** The model for AI agent commands; stays on this device with the MCP servers. */
-    var agentModel: com.opendictate.app.model.AgentModel
-        get() = com.opendictate.app.model.AgentModel.fromId(prefs.getString(KEY_AGENT_MODEL, null))
-        set(value) = prefs.edit { putString(KEY_AGENT_MODEL, value.id) }
-
     /** The user's own text API; its key is in [SecureApiKeyStore] under [TEXT_API_KEY_NAMESPACE]. Device-local, never synced. */
     var textApi: TextApi
         get() = TextApi(
@@ -135,25 +117,6 @@ class SettingsStore(context: Context) {
             putString(KEY_TEXT_API_PROTOCOL, value.protocol.id)
             putString(KEY_TEXT_API_MODEL, value.model)
         }
-
-    var mcpServers: List<McpServer>
-        get() = McpServer.listFromJson(prefs.getString(KEY_MCP_SERVERS, null))
-        set(value) = prefs.edit {
-            putString(KEY_MCP_SERVERS, McpServer.listToJson(value))
-            putBoolean(KEY_MCP_COMMANDS, value.any { it.activeTools.isNotEmpty() })
-        }
-
-    /** Whether a spoken command has any tool to call; read on every button press. */
-    val assistantCommandsAvailable: Boolean
-        get() = prefs.getBoolean(KEY_MCP_COMMANDS, false)
-
-    fun observeAssistantCommandsAvailable(onChange: (Boolean) -> Unit): Closeable {
-        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == null || key == KEY_MCP_COMMANDS) onChange(assistantCommandsAvailable)
-        }
-        prefs.registerOnSharedPreferenceChangeListener(listener)
-        return Closeable { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
-    }
 
     /** When false, the button above the keyboard appears only while a session runs. */
     var floatingButtonVisible: Boolean
@@ -415,7 +378,7 @@ class SettingsStore(context: Context) {
 
     companion object {
         private val SYNC_LOCK = Any()
-        private const val FILE_NAME = "opendictate_settings"
+        internal const val FILE_NAME = "opendictate_settings"
         const val TEXT_API_KEY_NAMESPACE = "_text_api"
         private const val KEY_TEXT_API_ENABLED = "text_api_enabled"
         private const val KEY_TEXT_API_URL = "text_api_url"
@@ -447,10 +410,6 @@ class SettingsStore(context: Context) {
         private const val KEY_LOG_BUTTON_RELEASE = "log_button_release"
         private const val KEY_BUTTON_BINDINGS = "button_bindings"
         private const val KEY_DOUBLE_PRESS_WINDOW = "double_press_window_ms"
-        private const val KEY_AGENT_MODEL = "agent_model"
-        private const val KEY_MCP_SERVERS = "mcp_servers"
-        private const val KEY_MCP_LONG_LISTS_ENABLED = "mcp_long_lists_enabled"
-        private const val KEY_MCP_COMMANDS = "mcp_commands_available"
         private const val KEY_EXTERNAL_DICTATION_PACKAGES = "external_dictation_packages"
         private const val KEY_TRANSCRIPTION_RESPONSE_TIMEOUT = "transcription_response_timeout_seconds"
         private const val DEFAULT_PROMPT = "OpenDictate\nDictate"

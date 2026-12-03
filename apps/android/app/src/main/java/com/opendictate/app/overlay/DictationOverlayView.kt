@@ -30,7 +30,6 @@ import com.opendictate.app.R
 import com.opendictate.app.model.DictationButtonAppearance
 import com.opendictate.app.model.MenuAction
 import com.opendictate.app.model.MenuItem
-import com.opendictate.app.model.PromptKind
 import com.opendictate.app.service.DictationOperation
 import com.opendictate.app.service.DictationPhase
 import com.opendictate.app.service.DictationProcessingStage
@@ -90,47 +89,12 @@ class DictationOverlayView(
     }
 }
 
-/**
- * Dims the screen under the menu opened without a field, which has no button beside it: a touch
- * on it, or a screen reader's tap, reaches [onDismiss] and goes no further, so it closes only the menu.
- */
-@SuppressLint("ViewConstructor")
-class MenuScrimView(context: Context, private val onDismiss: () -> Unit) : View(context) {
-    init {
-        setBackgroundColor(SCRIM_COLOR)
-        contentDescription = context.getString(R.string.overlay_menu_close)
-        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
-        setOnClickListener { onDismiss() }
-    }
-
-    /** Fades in as the menu appears. */
-    fun appear() {
-        alpha = 0f
-        animate().alpha(1f).setDuration(FADE_MS).start()
-    }
-
-    @SuppressLint("ClickableViewAccessibility")
-    override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (event.actionMasked == MotionEvent.ACTION_DOWN) onDismiss()
-        return true
-    }
-
-    private companion object {
-        val SCRIM_COLOR = Color.argb(82, 0, 0, 0)
-        const val FADE_MS = 150L
-    }
-}
-
-/**
- * The actions menu: the lines the user chose, in their order, that the focused field allows. A touch
- * elsewhere on the screen reaches [onOutsideTouch] while the window watches for it.
- */
+/** The actions menu: the lines the user chose, in their order, that the focused field allows. */
 @SuppressLint("ViewConstructor")
 class DictationOverlayMenuView(
     context: Context,
     private val onAction: (MenuAction, alternatePostProcessing: Boolean) -> Unit,
     private val onPrompt: (MenuItem.Prompt) -> Unit,
-    private val onOutsideTouch: () -> Unit = {},
 ) : ScrollView(context) {
     private val density = resources.displayMetrics.density
     private val actions = LinearLayout(context).apply {
@@ -168,7 +132,7 @@ class DictationOverlayMenuView(
         items.forEachIndexed { index, item ->
             val view = views[item.key]?.takeIf { it.item == item } ?: createView(item).also { views[item.key] = it }
             view.render(lastState)
-            // Lines fill the window: beside the button it is the menu's width, alone it is wider.
+            // Lines fill the window, which is the menu's width.
             actions.addView(view, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 OverlayMotion.actionHeightPx(density),
@@ -181,14 +145,6 @@ class DictationOverlayMenuView(
         views.values.forEach { it.render(state) }
     }
 
-    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        if (event.actionMasked == MotionEvent.ACTION_OUTSIDE) {
-            onOutsideTouch()
-            return true
-        }
-        return super.dispatchTouchEvent(event)
-    }
-
     fun setPrimaryPostProcessingEnabled(enabled: Boolean) {
         alternatePostProcessingEnabled = !enabled
         views[MenuAction.ALTERNATE_DICTATION.id]?.setLabel(context.getString(alternateLabel()))
@@ -198,8 +154,7 @@ class DictationOverlayMenuView(
         if (alternatePostProcessingEnabled) R.string.overlay_with_postprocessing else R.string.overlay_without_postprocessing
 
     private fun createView(item: MenuItem): OverlayMenuActionView = when (item) {
-        is MenuItem.Prompt -> OverlayMenuActionView(context, item, { onPrompt(item) },
-            if (item.kind == PromptKind.AGENT) R.drawable.ic_agent_command_24 else R.drawable.ic_edit_note_24, item.title, item.title)
+        is MenuItem.Prompt -> OverlayMenuActionView(context, item, { onPrompt(item) }, R.drawable.ic_edit_note_24, item.title, item.title)
         is MenuItem.Action -> {
             val action = item.action
             val (icon, label, description) = when (action) {
@@ -212,8 +167,6 @@ class DictationOverlayMenuView(
                 MenuAction.ADD_TO_DICTIONARY -> Triple(R.drawable.ic_menu_book_24, R.string.overlay_add_to_dictionary,
                     R.string.dictionary_add_action)
                 MenuAction.ALTERNATE_DICTATION -> Triple(R.drawable.ic_speech_to_text_rounded_24, alternateLabel(), alternateLabel())
-                MenuAction.AGENT_COMMAND -> Triple(R.drawable.ic_agent_command_24, R.string.button_action_agent_command,
-                    R.string.overlay_agent_command_description)
             }
             OverlayMenuActionView(context, item, { onAction(action, alternatePostProcessingEnabled) }, icon,
                 context.getString(label), context.getString(description))
@@ -300,7 +253,7 @@ private class OverlayPrimaryActionView(
     fun render(state: DictationState) {
         processingStage = state.activeProcessingStage ?: DictationProcessingStage.TRANSCRIPTION
         showProcessingIcon = state.showsProcessingIcon
-        // A spoken command or another app's session has its own indicator; the button stays idle.
+        // Another app's session has its own indicator; the button stays idle.
         if (state.isActive && !state.external) {
             phase = state.phase
             operation = state.operation

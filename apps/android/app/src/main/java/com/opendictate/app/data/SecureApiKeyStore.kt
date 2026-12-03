@@ -76,11 +76,11 @@ class SecureApiKeyStore(context: Context, private val namespace: String = "") {
     }
 
     companion object {
-        private const val FILE_NAME = "opendictate_credentials"
+        internal const val FILE_NAME = "opendictate_credentials"
         private const val KEY_CIPHERTEXT = "api_key_ciphertext"
         private const val KEY_IV = "api_key_iv"
-        private const val KEY_ALIAS = "opendictate_api_key"
-        private const val KEYSTORE = "AndroidKeyStore"
+        internal const val KEY_ALIAS = "opendictate_api_key"
+        internal const val KEYSTORE = "AndroidKeyStore"
         private const val TRANSFORMATION = "AES/GCM/NoPadding"
     }
 }

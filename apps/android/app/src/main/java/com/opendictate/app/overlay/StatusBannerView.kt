@@ -29,22 +29,18 @@ import com.opendictate.app.model.StatusBanner
 import com.opendictate.app.model.StatusBannerKind
 import com.opendictate.app.model.StatusBannerStage
 import com.opendictate.app.model.StatusBannerSwipe
-import com.opendictate.app.model.StatusBannerSwipeAction
-import com.opendictate.app.model.StatusBannerSwipeDirection
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * The banner at the top of the screen: a white card with the session's badge, its stage and, for a
- * spoken command, the command's words and then its outcome. A tap finishes the recording or opens
- * the outcome; what a swipe up or aside does depends on the stage ([StatusBanner.onSwipe]).
+ * The banner at the top of the screen: a white card with the session's badge and its stage. A tap
+ * finishes the recording; a swipe up or aside cancels the session.
  */
 @SuppressLint("ViewConstructor")
 class StatusBannerView(
     context: Context,
     private val onStop: () -> Unit,
-    private val onSwipe: (StatusBannerSwipeDirection) -> Unit,
-    private val onOpen: () -> Unit = {},
+    private val onSwipe: () -> Unit,
 ) : FrameLayout(context) {
     private val density = resources.displayMetrics.density
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
@@ -53,14 +49,9 @@ class StatusBannerView(
         maxLines = 1
         ellipsize = TextUtils.TruncateAt.END
         includeFontPadding = false
-    }
-    private val body = TextView(context).apply {
         setTextColor(INK)
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-        setLineSpacing(2f * density, 1f)
-        maxLines = 3
-        ellipsize = TextUtils.TruncateAt.END
-        visibility = GONE
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     }
     private val stopButton = ImageView(context).apply {
         setImageDrawable(icon(R.drawable.ic_stop_rounded_24).apply { setTint(INK) })
@@ -89,7 +80,7 @@ class StatusBannerView(
     /** Fading out after a dismissal: a touch must not bring the card back. */
     private var leaving = false
 
-    var content: StatusBanner = StatusBanner(StatusBannerKind.COMMAND, StatusBannerStage.LISTENING)
+    var content: StatusBanner = StatusBanner(StatusBannerKind.DICTATION, StatusBannerStage.LISTENING)
         set(value) {
             if (field == value) return
             field = value
@@ -100,21 +91,15 @@ class StatusBannerView(
         clipChildren = false
         clipToPadding = false
         setPadding(dp(SHADOW_SIDE_DP), dp(SHADOW_TOP_DP), dp(SHADOW_SIDE_DP), dp(SHADOW_BOTTOM_DP))
-        val texts = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(title)
-            addView(body, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-                .apply { topMargin = dp(2) })
-        }
         card.addView(badge, LinearLayout.LayoutParams(dp(BADGE_DP), dp(BADGE_DP)))
-        card.addView(texts, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+        card.addView(title, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
             marginStart = dp(6)
             topMargin = dp(8)
             bottomMargin = dp(8)
         })
         card.addView(stopButton, LinearLayout.LayoutParams(dp(STOP_DP), dp(STOP_DP)).apply { marginStart = dp(10) })
         addView(card, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
-        for (child in listOf(card, badge, title, body, stopButton)) child.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        for (child in listOf(card, badge, title, stopButton)) child.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         isClickable = true
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
         accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
@@ -141,33 +126,13 @@ class StatusBannerView(
     }
 
     private fun render() {
-        val text = content.text
-        title.text = titleText()
-        title.setTextColor(if (text == null) INK else MUTED)
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (text == null) 15f else 12.5f)
-        title.typeface = if (text == null) Typeface.create("sans-serif-medium", Typeface.NORMAL) else Typeface.DEFAULT
-        body.text = text
-        // An outcome reads from its start, so it gets a line more than a command's latest words.
-        body.maxLines = if (content.stage == StatusBannerStage.RESULT) 4 else 3
-        body.visibility = if (text == null) GONE else VISIBLE
+        val titleText = context.getString(titleOf(content))
+        title.text = titleText
         stopButton.visibility = if (content.acceptsStop) VISIBLE else GONE
         badge.render(content)
-        updateContentDescription()
+        val hint = if (content.acceptsStop) R.string.status_banner_hint_stop else R.string.status_banner_hint_cancel
+        contentDescription = "$titleText. ${context.getString(hint)}"
     }
-
-    private fun updateContentDescription() {
-        val hint = when {
-            content.acceptsStop -> R.string.status_banner_hint_stop
-            content.stage == StatusBannerStage.RESULT -> R.string.status_banner_hint_result
-            content.onSwipe(StatusBannerSwipeDirection.UP) == StatusBannerSwipeAction.TO_NOTIFICATION -> R.string.status_banner_hint_to_notification
-            else -> R.string.status_banner_hint_cancel
-        }
-        // Words that change while the command is spoken would interrupt TalkBack, so only final ones are read.
-        val words = content.text?.takeUnless { content.stage == StatusBannerStage.LISTENING }
-        contentDescription = listOfNotNull(titleText(), words, context.getString(hint)).joinToString(". ")
-    }
-
-    private fun titleText(): String = content.resultTitle ?: context.getString(titleOf(content))
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (leaving) return false
@@ -214,7 +179,7 @@ class StatusBannerView(
         if (StatusBannerSwipe.isSideways(dx, dy)) animation.translationX(if (dx < 0) -width.toFloat() else width.toFloat())
         else animation.translationY(-card.height.toFloat())
         animation.start()
-        onSwipe(StatusBannerSwipe.direction(dx, dy))
+        onSwipe()
     }
 
     private fun settle() {
@@ -225,35 +190,21 @@ class StatusBannerView(
 
     override fun performClick(): Boolean {
         super.performClick()
-        if (content.acceptsStop) onStop() else if (content.stage == StatusBannerStage.RESULT) onOpen()
+        if (content.acceptsStop) onStop()
         return true
     }
 
     override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
         super.onInitializeAccessibilityNodeInfo(info)
-        val clickable = content.acceptsStop || content.stage == StatusBannerStage.RESULT
-        if (!clickable) info.removeAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK)
-        info.isClickable = clickable
+        if (!content.acceptsStop) info.removeAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK)
+        info.isClickable = content.acceptsStop
         info.addAction(AccessibilityNodeInfo.AccessibilityAction(R.id.accessibility_action_dismiss_overlay,
-            context.getString(actionLabel(content.onSwipe(StatusBannerSwipeDirection.UP)))))
-        if (content.onSwipe(StatusBannerSwipeDirection.SIDEWAYS) != content.onSwipe(StatusBannerSwipeDirection.UP)) {
-            info.addAction(AccessibilityNodeInfo.AccessibilityAction(R.id.accessibility_action_close_banner,
-                context.getString(actionLabel(content.onSwipe(StatusBannerSwipeDirection.SIDEWAYS)))))
-        }
-    }
-
-    private fun actionLabel(action: StatusBannerSwipeAction): Int = when (action) {
-        StatusBannerSwipeAction.CANCEL -> R.string.status_banner_cancel
-        StatusBannerSwipeAction.TO_NOTIFICATION -> R.string.status_banner_to_notification
-        StatusBannerSwipeAction.CLOSE -> R.string.status_banner_close
+            context.getString(R.string.status_banner_cancel)))
     }
 
     override fun performAccessibilityAction(action: Int, arguments: Bundle?): Boolean {
-        when (action) {
-            R.id.accessibility_action_dismiss_overlay -> onSwipe(StatusBannerSwipeDirection.UP)
-            R.id.accessibility_action_close_banner -> onSwipe(StatusBannerSwipeDirection.SIDEWAYS)
-            else -> return super.performAccessibilityAction(action, arguments)
-        }
+        if (action != R.id.accessibility_action_dismiss_overlay) return super.performAccessibilityAction(action, arguments)
+        onSwipe()
         return true
     }
 
@@ -275,31 +226,23 @@ class StatusBannerView(
         private const val PRESSED_SCALE = 0.98f
         private const val FADED_ALPHA = 0.6f
         val INK = Color.rgb(8, 8, 8)
-        private val MUTED = Color.rgb(110, 110, 110)
         private val STOP_BACKGROUND = Color.rgb(238, 238, 238)
 
-        fun titleOf(content: StatusBanner): Int = when (content.kind) {
-            StatusBannerKind.COMMAND -> when (content.stage) {
-                StatusBannerStage.LISTENING -> R.string.status_banner_command_listening
-                StatusBannerStage.TRANSCRIBING -> R.string.status_banner_command_transcribing
-                StatusBannerStage.PROCESSING -> R.string.assistant_running
-                StatusBannerStage.RESULT -> R.string.assistant_channel
+        fun titleOf(content: StatusBanner): Int = when (content.stage) {
+            StatusBannerStage.LISTENING -> when (content.kind) {
+                StatusBannerKind.DICTATION -> R.string.status_banner_dictation_listening
+                StatusBannerKind.VOICE_EDIT -> R.string.status_banner_edit_listening
             }
-            StatusBannerKind.DICTATION -> when (content.stage) {
-                StatusBannerStage.LISTENING -> R.string.status_banner_dictation_listening
-                StatusBannerStage.TRANSCRIBING -> R.string.status_banner_transcribing
-                StatusBannerStage.PROCESSING, StatusBannerStage.RESULT -> R.string.status_banner_postprocessing
-            }
-            StatusBannerKind.VOICE_EDIT -> when (content.stage) {
-                StatusBannerStage.LISTENING -> R.string.status_banner_edit_listening
-                StatusBannerStage.TRANSCRIBING -> R.string.status_banner_transcribing
-                StatusBannerStage.PROCESSING, StatusBannerStage.RESULT -> R.string.status_banner_editing
+            StatusBannerStage.TRANSCRIBING -> R.string.status_banner_transcribing
+            StatusBannerStage.PROCESSING -> when (content.kind) {
+                StatusBannerKind.DICTATION -> R.string.status_banner_postprocessing
+                StatusBannerKind.VOICE_EDIT -> R.string.status_banner_editing
             }
         }
     }
 }
 
-/** A black disc with the session's icon: it pulses while listening, spins while working, and rests on an outcome. */
+/** A black disc with the session's icon: it pulses while listening and spins while working. */
 private class StatusBadgeView(context: Context) : View(context) {
     private val density = resources.displayMetrics.density
     private val disc = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = StatusBannerView.INK }
@@ -311,7 +254,7 @@ private class StatusBadgeView(context: Context) : View(context) {
         color = Color.WHITE
     }
     private val icons = mutableMapOf<Int, Drawable>()
-    private var iconResource = R.drawable.ic_agent_command_24
+    private var iconResource = R.drawable.ic_mic_chatgpt_24
     private var listening = true
     private var working = false
 
@@ -320,7 +263,6 @@ private class StatusBadgeView(context: Context) : View(context) {
         working = content.stage == StatusBannerStage.TRANSCRIBING || content.stage == StatusBannerStage.PROCESSING
         iconResource = when {
             content.stage == StatusBannerStage.TRANSCRIBING -> R.drawable.ic_speech_to_text_rounded_24
-            content.kind == StatusBannerKind.COMMAND -> R.drawable.ic_agent_command_24
             content.kind == StatusBannerKind.DICTATION && listening -> R.drawable.ic_mic_chatgpt_24
             else -> R.drawable.ic_auto_fix_high_rounded_24
         }

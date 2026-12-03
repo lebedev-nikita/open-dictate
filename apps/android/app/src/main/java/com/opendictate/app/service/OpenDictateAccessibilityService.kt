@@ -4,7 +4,6 @@ import android.Manifest
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.accessibilityservice.FingerprintGestureController
-import android.annotation.SuppressLint
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
@@ -13,7 +12,6 @@ import android.content.pm.PackageManager
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.media.AudioManager
-import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -43,7 +41,6 @@ import com.opendictate.app.model.ButtonGestureRecognizer
 import com.opendictate.app.model.DoublePressWindow
 import com.opendictate.app.model.ButtonSignal
 import com.opendictate.app.model.DictationCommand
-import com.opendictate.app.model.DictationCommandEffect
 import com.opendictate.app.model.DictationKeys
 import com.opendictate.app.model.FieldFocus
 import com.opendictate.app.model.FieldFocusGrace
@@ -51,13 +48,11 @@ import com.opendictate.app.model.LogButtonEdge
 import com.opendictate.app.model.MenuAction
 import com.opendictate.app.model.MenuContext
 import com.opendictate.app.model.MenuItem
-import com.opendictate.app.model.PromptKind
 import com.opendictate.app.model.OverlayMenu
 import com.opendictate.app.model.PhoneButton
 import com.opendictate.app.model.StatusBanner
 import com.opendictate.app.overlay.DictationOverlayMenuView
 import com.opendictate.app.overlay.DictationOverlayView
-import com.opendictate.app.overlay.MenuScrimView
 import com.opendictate.app.overlay.OverlayMotion
 import com.opendictate.app.overlay.OverlayPositionMotion
 import com.opendictate.app.overlay.OverlayVisibilitySession
@@ -95,8 +90,6 @@ class OpenDictateAccessibilityService : AccessibilityService() {
     private var overlayMenu: DictationOverlayMenuView? = null
     private var overlayAttached = false
     private var overlayMenuAttached = false
-    /** Dims the screen under the menu opened without a field. */
-    private var menuScrim: MenuScrimView? = null
     private var overlayMenuLayoutParams: WindowManager.LayoutParams? = null
     private var overlayWindowOffsetY: Int? = null
     private val overlayVisibleDisplayFrame = Rect()
@@ -108,8 +101,6 @@ class OpenDictateAccessibilityService : AccessibilityService() {
     private var overlayUpdateScheduled = false
     private val overlayVisibilitySession = OverlayVisibilitySession()
     private var overlayMenuExpanded = false
-    /** Whether the open menu has no field: it stands alone above the bottom of the screen with the agent's lines. */
-    private var menuWithoutField = false
     /** The menu as the user arranged it, and the lines of it the focused field allows now. */
     private var menuSettings = OverlayMenu()
     private var menuSettingsObserver: Closeable? = null
@@ -136,7 +127,6 @@ class OpenDictateAccessibilityService : AccessibilityService() {
     /** The field of a session started by an activity command, which continues without a keyboard. */
     private var keyboardFreeTarget: AccessibilityNodeInfo? = null
     private val keyboardFreeFocus = FieldFocusGrace()
-    private var commandSession: CommandSession? = null
     /** Shows a field session at the top of the screen while the button above the keyboard is off. */
     private var fieldBanner: StatusBannerWindow? = null
     /** Whether the session a command is starting edits the field instead of dictating into it. */
@@ -176,7 +166,6 @@ class OpenDictateAccessibilityService : AccessibilityService() {
         }
         fingerprintGestureController.registerFingerprintGestureCallback(fingerprintCallback, handler)
         running = this
-        commandSession = CommandSession(this, windowManager, settings, scope)
         overlay = DictationOverlayView(
             context = this,
             onDictationClick = ::onOverlayTapped,
@@ -187,8 +176,7 @@ class OpenDictateAccessibilityService : AccessibilityService() {
         overlayMenu = DictationOverlayMenuView(
             context = this,
             onAction = ::onMenuActionTapped,
-            onPrompt = ::onMenuPromptTapped,
-            onOutsideTouch = ::onMenuOutsideTouched,
+            onPrompt = ::onTextPromptTapped,
         )
         menuPrompt = MenuPromptSession(application as OpenDictateApplication, scope)
         scope.launch {
@@ -261,38 +249,20 @@ class OpenDictateAccessibilityService : AccessibilityService() {
     /** A swipe on the sensor starts its action; any bound swipe finishes a running session. */
     private fun onFingerprintSwipe(gesture: ButtonGesture) {
         val button = PhoneButton.FingerprintSensor
-        if (gesture !in availableGestures(button)) return
-        if (buttonSessionActive()) return stopButtonSession()
         val action = buttonBindings.actionFor(button, gesture) ?: return
-        startButtonAction(action, held = false, noFieldHintDelayMs = 0, systemTrigger = true)
+        if (buttonSessionActive()) return stopButtonSession()
+        startButtonAction(action, held = false, noFieldHintDelayMs = 0)
     }
 
     /** A use of Android's accessibility shortcut, passed on by [AccessibilityShortcutService]. */
     internal fun onAccessibilityShortcut() {
         val button = PhoneButton.AccessibilityShortcut
-        when {
-            button !in buttonBindings.buttons -> Toast.makeText(this, R.string.accessibility_shortcut_unbound, Toast.LENGTH_LONG).show()
-            availableGestures(button).isEmpty() -> Toast.makeText(this, R.string.agent_command_needs_server_hint, Toast.LENGTH_LONG).show()
-            else -> {
-                val channel = buttonChannel(button)
-                performButtonSignal(channel, buttonDown(channel, SystemClock.uptimeMillis()))
-            }
+        if (button !in buttonBindings.buttons) {
+            Toast.makeText(this, R.string.accessibility_shortcut_unbound, Toast.LENGTH_LONG).show()
+            return
         }
-    }
-
-    /**
-     * Runs an agent command from another app, the launcher shortcut or Android's assistant gesture.
-     * Start toggles like a button press; stop and cancel act on a command being recorded.
-     */
-    internal fun performAgentCommand(command: DictationCommand) {
-        val session = commandSession ?: return
-        when (command.effect(session.isListening)) {
-            DictationCommandEffect.START -> startButtonAction(ButtonAction.AGENT_COMMAND, held = false,
-                noFieldHintDelayMs = 0, systemTrigger = true)
-            DictationCommandEffect.STOP -> session.stop()
-            DictationCommandEffect.CANCEL -> session.cancel()
-            DictationCommandEffect.NONE -> Unit
-        }
+        val channel = buttonChannel(button)
+        performButtonSignal(channel, buttonDown(channel, SystemClock.uptimeMillis()))
     }
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
@@ -338,28 +308,25 @@ class OpenDictateAccessibilityService : AccessibilityService() {
         buttonChannels.clear()
     }
 
-    /** Gestures of [button] whose actions can run; a command needs a server tool to call. */
-    private fun availableGestures(button: PhoneButton): Set<ButtonGesture> = button.gestures.filterTo(HashSet()) { gesture ->
-        val action = buttonBindings.actionFor(button, gesture)
-        action != null && (action != ButtonAction.AGENT_COMMAND || settings.assistantCommandsAvailable)
-    }
+    /** Gestures of [button] bound to an action. */
+    private fun availableGestures(button: PhoneButton): Set<ButtonGesture> =
+        button.gestures.filterTo(HashSet()) { buttonBindings.actionFor(button, it) != null }
 
     private fun buttonDown(channel: ButtonChannel, timeMs: Long): ButtonSignal {
         val button = channel.button
         val gestures = availableGestures(button)
         val sessionActive = buttonSessionActive()
         // A key keeps its usual behavior when none of its actions can start; only a fresh press with
-        // no session queries the focused field, keeping repeats cheap.
+        // no session queries the focused field, keeping repeats cheap. An open menu can always close.
         val startable = button !is PhoneButton.Key || sessionActive ||
-            gestures.any { gesture -> buttonBindings.actionFor(button, gesture)?.let(::worksWithoutField) == true } ||
+            overlayMenuExpanded && ButtonAction.MENU in gestures.mapNotNull { buttonBindings.actionFor(button, it) } ||
             hasReadyField()
         return channel.recognizer.onDown(timeMs, gestures, button.keepsShortPress, sessionActive, startable)
     }
 
     private fun buttonSessionActive(): Boolean {
         val state = DictationStateBus.state.value
-        return state.isActive || commandStartPending || ExternalDictationBus.awaitedRequestId != null ||
-            commandSession?.isListening == true
+        return state.isActive || commandStartPending || ExternalDictationBus.awaitedRequestId != null
     }
 
     private fun performButtonSignal(channel: ButtonChannel, signal: ButtonSignal) {
@@ -377,32 +344,26 @@ class OpenDictateAccessibilityService : AccessibilityService() {
                         0L
                     }
                     if (signal.gesture == ButtonGesture.PRESS) channel.menuOpenAtPress = overlayMenuExpanded
-                    startButtonAction(action, held, hintDelay, channel.button.isSystemTrigger)
+                    startButtonAction(action, held, hintDelay)
                     return
                 }
                 handler.removeCallbacks(showNoFieldHint)
                 when (buttonBindings.actionFor(channel.button, ButtonGesture.PRESS)) {
-                    ButtonAction.AGENT_COMMAND -> commandSession?.cancel()
                     ButtonAction.MENU -> setOverlayMenuExpanded(false)
                     // A start still on its way to the service is cancelled once its session appears.
                     else -> if (!cancelFromCommand()) cancelStartingSession = commandStartPending
                 }
-                // The command itself waits for the replaced session to end.
-                val systemTrigger = channel.button.isSystemTrigger
                 when {
-                    action == ButtonAction.AGENT_COMMAND -> startButtonAction(action, held, 0, systemTrigger)
                     // The menu toggles from how it was before the replaced press, which closed it.
                     action == ButtonAction.MENU && channel.menuOpenAtPress -> setOverlayMenuExpanded(false)
-                    else -> startAfterSessionEnds { startButtonAction(action, held, 0, systemTrigger) }
+                    else -> startAfterSessionEnds { startButtonAction(action, held, 0) }
                 }
             }
             ButtonSignal.Stop -> stopButtonSession()
             ButtonSignal.Release -> {
                 val action = channel.heldAction ?: return
                 channel.heldAction = null
-                if (action == ButtonAction.AGENT_COMMAND) {
-                    commandSession?.release()
-                } else if (commandStartPending || DictationStateBus.state.value.isFieldSession()) {
+                if (commandStartPending || DictationStateBus.state.value.isFieldSession()) {
                     // The service handles a stop queued behind its start, so a quick release still ends it.
                     stopDictation()
                 }
@@ -413,34 +374,14 @@ class OpenDictateAccessibilityService : AccessibilityService() {
         }
     }
 
-    /**
-     * A [systemTrigger] also works on the lock screen, where Android's shortcuts and the assistant
-     * gesture stay available, so it does not give the agent commands there.
-     */
-    private fun startButtonAction(action: ButtonAction, held: Boolean, noFieldHintDelayMs: Long, systemTrigger: Boolean = false) {
-        if (action == ButtonAction.AGENT_COMMAND) {
-            if (!settings.assistantCommandsAvailable) {
-                return Toast.makeText(this, R.string.agent_command_needs_server_hint, Toast.LENGTH_LONG).show()
-            }
-            if (systemTrigger && SystemTriggers.isLocked(this)) {
-                return Toast.makeText(this, R.string.agent_command_locked, Toast.LENGTH_LONG).show()
-            }
-        }
+    private fun startButtonAction(action: ButtonAction, held: Boolean, noFieldHintDelayMs: Long) {
         when (action) {
             ButtonAction.DICTATION -> startFromCommand(keyboardOptional = true, noFieldHintDelayMs = noFieldHintDelayMs)
             ButtonAction.ALTERNATE_DICTATION -> startFromCommand(keyboardOptional = true, noFieldHintDelayMs = noFieldHintDelayMs,
                 postProcessingOverride = !settings.postProcessing.forMode(settings.model).enabled)
             ButtonAction.VOICE_EDIT -> startFromCommand(keyboardOptional = true, noFieldHintDelayMs = noFieldHintDelayMs, transformation = true)
-            ButtonAction.AGENT_COMMAND -> commandSession?.start(held)
             ButtonAction.MENU -> toggleMenuFromButton(noFieldHintDelayMs)
         }
-    }
-
-    /** Whether [action] does something with no field focused: the agent's command, and the menu while it holds that command. */
-    private fun worksWithoutField(action: ButtonAction): Boolean = when (action) {
-        ButtonAction.AGENT_COMMAND -> true
-        ButtonAction.MENU -> overlayMenuExpanded || !SystemTriggers.isLocked(this) && menuItemsWithoutField().isNotEmpty()
-        ButtonAction.DICTATION, ButtonAction.ALTERNATE_DICTATION, ButtonAction.VOICE_EDIT -> false
     }
 
     /**
@@ -452,23 +393,9 @@ class OpenDictateAccessibilityService : AccessibilityService() {
         when {
             overlayMenuExpanded -> setOverlayMenuExpanded(false)
             hasReadyField() -> setOverlayMenuExpanded(true)
-            else -> openMenuWithoutField(noFieldHintDelayMs)
+            else -> postNoFieldHint(R.string.menu_no_field, noFieldHintDelayMs)
         }
     }
-
-    /**
-     * Without a field the menu offers only what works anywhere, the agent's command, and stands
-     * alone in the middle of the screen. A locked phone gets no menu, as it gets no command.
-     */
-    private fun openMenuWithoutField(noFieldHintDelayMs: Long) {
-        if (menuItemsWithoutField().isEmpty()) return postNoFieldHint(R.string.menu_no_field, noFieldHintDelayMs)
-        if (SystemTriggers.isLocked(this)) return postNoFieldHint(R.string.agent_command_locked, noFieldHintDelayMs)
-        menuWithoutField = true
-        setOverlayMenuExpanded(true)
-    }
-
-    private fun menuItemsWithoutField(): List<MenuItem> =
-        menuSettings.visible(MenuContext.withoutField(agentAvailable = settings.assistantCommandsAvailable))
 
     private fun postNoFieldHint(message: Int, delayMs: Long) {
         handler.removeCallbacks(showNoFieldHint)
@@ -488,12 +415,10 @@ class OpenDictateAccessibilityService : AccessibilityService() {
         }
     }
 
-    /** Finishes the running session: in the field, a spoken command, or for another app's panel. */
+    /** Finishes the running session: in the field, or for another app's panel. */
     private fun stopButtonSession() {
         val state = DictationStateBus.state.value
-        val command = commandSession?.takeIf { it.isListening }
         when {
-            command != null -> command.stop()
             !state.isFieldSession() && ExternalDictationBus.awaitedRequestId != null ->
                 DictationCommands.perform(this, DictationCommand.STOP, keyboardOptional = true)
             // The service handles a stop queued behind its start.
@@ -544,7 +469,6 @@ class OpenDictateAccessibilityService : AccessibilityService() {
         removeOverlay()
         fieldBanner?.removeNow()
         fieldBanner = null
-        commandSession?.close()
         scope.coroutineContext[Job]?.cancel()
         super.onDestroy()
     }
@@ -569,11 +493,6 @@ class OpenDictateAccessibilityService : AccessibilityService() {
             keyboardFreeFocus.check(held, SystemClock.elapsedRealtime())
         }
         val hasTarget = hasEligibleTarget || keyboardFreeState == FieldFocus.Held
-        if (overlayMenuExpanded && menuWithoutField) {
-            // A field, a session or a locked screen closes the menu opened without a field.
-            if (!hasTarget && !fieldSessionActive && showMenuWithoutField()) return@Runnable
-            setOverlayMenuExpanded(false)
-        }
         if (overlayVisibilitySession.shouldShow(hasTarget, settings.floatingButtonVisible, fieldSessionActive || overlayMenuExpanded)) {
             showSessionIndicator(ime, requireNotNull(focused))
         } else if (keyboardFreeState is FieldFocus.Waiting) {
@@ -644,8 +563,7 @@ class OpenDictateAccessibilityService : AccessibilityService() {
         }
         val captured = focused.captureEditableText()
         menuItems = menuSettings.visible(MenuContext(hasText = captured.hasText,
-            hasSelection = !focused.isPassword && captured.selectedText() != null,
-            agentAvailable = settings.assistantCommandsAvailable))
+            hasSelection = !focused.isPassword && captured.selectedText() != null))
         if (menuItems.isEmpty()) overlayMenuExpanded = false
         overlayTargetPackage = focused.packageName
         val showMenu = overlayMenuExpanded
@@ -693,53 +611,24 @@ class OpenDictateAccessibilityService : AccessibilityService() {
         }
     }
 
-    /** Shows the menu opened without a field, with what it offers now; false when it offers nothing. */
-    private fun showMenuWithoutField(): Boolean {
-        if (SystemTriggers.isLocked(this)) return false
-        menuItems = menuItemsWithoutField()
-        if (menuItems.isEmpty()) return false
-        // The button of a field that has just gone leaves; the menu stands alone.
-        if (overlayAttached) removeOverlay()
-        showOrMoveMenuOverlay(primaryOffsetY = null)
-        return true
-    }
-
-    /**
-     * Places the menu beside the button at [primaryOffsetY], or, without one, in the middle of a
-     * dimmed screen.
-     */
-    private fun showOrMoveMenuOverlay(primaryOffsetY: Int?) {
+    /** Places the menu beside the button at [primaryOffsetY]. */
+    private fun showOrMoveMenuOverlay(primaryOffsetY: Int) {
         val view = overlayMenu ?: return
         view.setPrimaryPostProcessingEnabled(settings.postProcessing.forMode(settings.model).enabled)
         view.setItems(menuItems)
         val density = resources.displayMetrics.density
-        val displayWidth = resources.displayMetrics.widthPixels
-        val displayHeight = resources.displayMetrics.heightPixels
-        val width: Int
-        val height: Int
-        val x: Int
-        val y: Int
-        if (primaryOffsetY == null) {
-            val layout = OverlayMotion.standaloneMenuWindowLayout(displayWidth, displayHeight, density, menuItems.size, overlayTopInsetPx)
-            width = layout.width
-            height = layout.height
-            x = layout.x
-            y = layout.offsetY
-            if (!overlayMenuAttached) showMenuScrim()
-        } else {
-            val layout = OverlayMotion.menuWindowLayout(
-                primaryOffsetY = primaryOffsetY,
-                displayHeightPx = displayHeight,
-                density = density,
-                actions = menuItems.size,
-                appearance = settings.dictationButtonAppearance,
-                topInsetPx = overlayTopInsetPx,
-            )
-            width = OverlayMotion.windowWidthPx(density, showMenu = true)
-            height = layout.height
-            x = OverlayMotion.windowLeftPx(displayWidth, width, settings.dictationButtonAppearance.position)
-            y = layout.offsetY
-        }
+        val layout = OverlayMotion.menuWindowLayout(
+            primaryOffsetY = primaryOffsetY,
+            displayHeightPx = resources.displayMetrics.heightPixels,
+            density = density,
+            actions = menuItems.size,
+            appearance = settings.dictationButtonAppearance,
+            topInsetPx = overlayTopInsetPx,
+        )
+        val width = OverlayMotion.windowWidthPx(density, showMenu = true)
+        val height = layout.height
+        val x = OverlayMotion.windowLeftPx(resources.displayMetrics.widthPixels, width, settings.dictationButtonAppearance.position)
+        val y = layout.offsetY
         val currentParams = overlayMenuLayoutParams
         if (overlayMenuAttached && currentParams != null) {
             if (currentParams.width == width && currentParams.height == height &&
@@ -758,9 +647,7 @@ class OpenDictateAccessibilityService : AccessibilityService() {
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                     WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                    // The menu without a field has no button to close it; a touch elsewhere does.
-                    (if (primaryOffsetY == null) WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH else 0),
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT,
             ).apply {
                 gravity = Gravity.LEFT or Gravity.BOTTOM
@@ -775,36 +662,7 @@ class OpenDictateAccessibilityService : AccessibilityService() {
         }
     }
 
-    /** Dims the whole screen, system bars too, under the menu that is about to be added above it. */
-    private fun showMenuScrim() {
-        if (menuScrim != null) return
-        val scrim = MenuScrimView(this, onDismiss = ::onMenuOutsideTouched)
-        val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-            PixelFormat.TRANSLUCENT,
-        )
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) params.fitInsetsTypes = 0
-        runCatching {
-            windowManager.addView(scrim, params)
-            menuScrim = scrim
-            scrim.appear()
-        }.onFailure { Log.w(TAG, "Could not add the menu scrim", it) }
-    }
-
-    private fun removeMenuScrim() {
-        val scrim = menuScrim ?: return
-        menuScrim = null
-        runCatching { windowManager.removeView(scrim) }
-            .onFailure { Log.w(TAG, "Could not remove the menu scrim", it) }
-    }
-
     private fun removeMenuOverlay() {
-        removeMenuScrim()
         if (!overlayMenuAttached) return
         overlayMenu?.let { view ->
             runCatching { windowManager.removeView(view) }
@@ -858,7 +716,7 @@ class OpenDictateAccessibilityService : AccessibilityService() {
             }
         }
 
-        if (overlayMenuExpanded && !menuWithoutField) {
+        if (overlayMenuExpanded) {
             showOrMoveMenuOverlay(nextOffsetY)
         }
 
@@ -926,7 +784,7 @@ class OpenDictateAccessibilityService : AccessibilityService() {
     }
 
     private fun onOverlayTapped() {
-        // A spoken command or another app's session has its own indicator, not this button.
+        // Another app's session has its own indicator, not this button.
         if (DictationStateBus.state.value.let { it.isActive && it.external }) return
         if (DictationStateBus.state.value.isActive) {
             stopDictation()
@@ -990,37 +848,6 @@ class OpenDictateAccessibilityService : AccessibilityService() {
     private fun onAlternateDictationTapped(postProcessingEnabled: Boolean) {
         if (DictationStateBus.state.value.isActive) return
         startOrdinaryDictation(postProcessingEnabled)
-    }
-
-    /** The menu starts a spoken command; its banner at the top takes the second tap. */
-    private fun onAgentCommandTapped() {
-        if (DictationStateBus.state.value.isActive) return
-        setOverlayMenuExpanded(false)
-        commandSession?.start(held = false)
-    }
-
-    /**
-     * The Quick Settings tile starts a spoken command, or finishes the one it is listening to. The
-     * shade covers the command's banner, so it closes first.
-     */
-    internal fun toggleAgentCommandFromTile() {
-        dismissNotificationShade()
-        val session = commandSession ?: return
-        if (session.isListening) session.stop() else session.start(held = false)
-    }
-
-    internal val agentCommandListening: Boolean
-        get() = commandSession?.isListening == true
-
-    @SuppressLint("MissingPermission")
-    private fun dismissNotificationShade() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
-        } else {
-            // Android 12 restricted this broadcast; before it, any app could send it without a permission.
-            @Suppress("DEPRECATION")
-            sendBroadcast(Intent(Intent.ACTION_CLOSE_SYSTEM_DIALOGS))
-        }
     }
 
     private fun startOrdinaryDictation(postProcessingOverride: Boolean? = null): Boolean {
@@ -1090,28 +917,6 @@ class OpenDictateAccessibilityService : AccessibilityService() {
         MenuAction.VOICE_EDIT -> onTransformationTapped()
         MenuAction.ADD_TO_DICTIONARY -> onAddToDictionaryTapped()
         MenuAction.ALTERNATE_DICTATION -> onAlternateDictationTapped(alternatePostProcessing)
-        MenuAction.AGENT_COMMAND -> onAgentCommandTapped()
-    }
-
-    private fun onMenuPromptTapped(prompt: MenuItem.Prompt) = when (prompt.kind) {
-        PromptKind.TEXT -> onTextPromptTapped(prompt)
-        PromptKind.AGENT -> onAgentPromptTapped(prompt)
-    }
-
-    /**
-     * Gives the agent the user's own command, with the selection or the field's text when the menu
-     * opened from a field; nothing is recorded, and the outcome shows in the banner, not the field.
-     */
-    private fun onAgentPromptTapped(prompt: MenuItem.Prompt) {
-        if (DictationStateBus.state.value.isActive) return
-        val fromField = !menuWithoutField
-        setOverlayMenuExpanded(false)
-        val focused = findFocusedEditable()?.takeIf {
-            fromField && it.isTextInput() && it.isFocused && !it.isPassword && appFilter.allows(it.packageName)
-        }
-        val text = focused?.captureEditableText()?.transformationTarget()?.sourceText
-        if (text != null && text.length > MAX_TRANSFORMATION_CHARS) return showOverlayError(R.string.error_text_too_long)
-        commandSession?.startWritten(prompt.title, prompt.agentCommand(text))
     }
 
     /** Rewrites the selection, or the whole text, by the user's own request; nothing is recorded. */
@@ -1305,15 +1110,9 @@ class OpenDictateAccessibilityService : AccessibilityService() {
         setOverlayMenuExpanded(!overlayMenuExpanded)
     }
 
-    /** A touch elsewhere closes the menu opened without a field; beside the keyboard the menu stays. */
-    private fun onMenuOutsideTouched() {
-        if (menuWithoutField) setOverlayMenuExpanded(false)
-    }
-
     private fun setOverlayMenuExpanded(expanded: Boolean) {
         if (overlayMenuExpanded == expanded) return
         overlayMenuExpanded = expanded
-        if (!expanded) menuWithoutField = false
         if (expanded) overlayMenu?.scrollTo(0, 0)
         overlay?.setMenuState(available = menuItems.isNotEmpty(), expanded = overlayMenuExpanded)
         if (!expanded) removeMenuOverlay()

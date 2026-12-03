@@ -43,8 +43,6 @@ internal class FakeOpenAi : AutoCloseable {
     val postProcessed = CopyOnWriteArrayList<String>()
     /** Voice edits, as the text to change and the spoken instruction. */
     val edits = CopyOnWriteArrayList<Pair<String, String>>()
-    /** The agent model's requests, each with the spoken command in it. */
-    val agentRequests = CopyOnWriteArrayList<String>()
 
     /** How the text model punctuates a transcript. */
     @Volatile var postProcess: (String) -> String = { it }
@@ -52,8 +50,6 @@ internal class FakeOpenAi : AutoCloseable {
     @Volatile var edit: (text: String, instruction: String) -> String = { text, _ -> text }
     /** What the text model says instead of editing, as it does for a request it cannot carry out. */
     @Volatile var editMessage: String? = null
-    /** What the agent's model answers to a command. */
-    @Volatile var agentReply = "Done."
     /** A status other than 200 fails the transcription or the text model with it. */
     @Volatile var transcriptionStatus = 200
     @Volatile var textStatus = 200
@@ -171,7 +167,7 @@ internal class FakeOpenAi : AutoCloseable {
         }
     }
 
-    /** Post-processing and voice edits ask for one JSON object; a command has tools and gets plain words. */
+    /** Post-processing and voice edits ask for one JSON object; the app sends the text model nothing else. */
     private fun textModel(request: JSONObject): MockResponse {
         val format = request.optJSONObject("text")?.optJSONObject("format")?.optString("name")
         val output = when (format) {
@@ -190,10 +186,7 @@ internal class FakeOpenAi : AutoCloseable {
                 if (message != null) JSONObject().put("transformed_text", text).put("message", message).toString()
                 else JSONObject().put("transformed_text", edit(text, instruction)).put("message", JSONObject.NULL).toString()
             }
-            else -> {
-                agentRequests += request.toString()
-                agentReply
-            }
+            else -> return MockResponse.Builder().code(400).build()
         }
         if (textStatus != 200) return MockResponse.Builder().code(textStatus).build()
         val message = JSONObject().put("type", "message").put("id", "msg").put("role", "assistant").put("status", "completed")

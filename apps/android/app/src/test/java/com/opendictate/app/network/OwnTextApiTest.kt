@@ -108,16 +108,6 @@ class OwnTextApiTest {
     }
 
     @Test
-    fun anAgentTurnReachesAnAnthropicServerAsWritten() = runBlocking {
-        val server = Server(200 to messages("готово"))
-        val body = JSONObject().put("model", "claude-haiku-5-5").put("messages", org.json.JSONArray())
-        val answer = OpenAiTranscriptionClient(httpClient = server.http).assistantResponse(TextRoute.Own(anthropic, "k"), body)
-        assertEquals("end_turn", answer.getOrNull()?.getString("stop_reason"))
-        assertEquals("http://cliproxy.home.arpa/v1/messages", server.requests.single().first.url.toString())
-        assertEquals(body.toString(), server.requests.single().second)
-    }
-
-    @Test
     fun modelsAreListedWithTheProtocolsHeaders() = runBlocking {
         val server = Server(200 to """{"data":[{"id":"claude-sonnet-5-5"},{"id":"claude-haiku-5-5"}]}""", 200 to """{"data":[{"id":"gpt-6-luna"}]}""")
         val client = OpenAiTranscriptionClient(httpClient = server.http)

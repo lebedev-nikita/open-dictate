@@ -10,7 +10,6 @@ import android.view.Gravity
 import android.view.WindowInsets
 import android.view.WindowManager
 import com.opendictate.app.model.StatusBanner
-import com.opendictate.app.model.StatusBannerSwipeDirection
 import kotlin.math.roundToInt
 
 /**
@@ -21,10 +20,9 @@ class StatusBannerWindow(
     private val context: Context,
     private val windowManager: WindowManager,
     onStop: () -> Unit,
-    onSwipe: (StatusBannerSwipeDirection) -> Unit,
-    onOpen: () -> Unit = {},
+    onSwipe: () -> Unit,
 ) {
-    private val view = StatusBannerView(context, onStop, onSwipe, onOpen)
+    private val view = StatusBannerView(context, onStop, onSwipe)
     private val handler = Handler(Looper.getMainLooper())
     private var params: WindowManager.LayoutParams? = null
     /** Shown, as opposed to fading out after [dismiss]. */

@@ -208,15 +208,14 @@ See [setup and protocol references](docs/chatgpt-plan.md).
 
 ## Android own text API
 
-The user may route text processing, voice editing and agent commands to their own
+The user may route text processing and voice editing to their own
 server: OpenAI Responses (`/responses`) or Anthropic Messages (`/messages`), at an
 address, model and optional key they enter. While it is on, it replaces the OpenAI
 key and the ChatGPT plan for text; transcription still uses the OpenAI key, and
 no request falls back from one route to another. Text processing builds the same
 Responses request on both protocols; for Anthropic it is translated to Messages
 with the JSON schema in `output_config.format` and a low effort, retried once
-without effort when an older model answers HTTP 400. Agent commands use Koog's
-OpenAI or Anthropic client, the tools' own schemas, and no hosted tool search.
+without effort when an older model answers HTTP 400.
 
 Android cannot limit cleartext to address ranges, so the network security config
 permits it and the app enforces the boundary: the own text API accepts `http://`
@@ -225,7 +224,7 @@ only for IP literals in loopback, private, link-local, `100.64.0.0/10` and
 `.lan`, `.home`, `.home.arpa`, `.internal`, `.ts.net`), checked on save and before
 every request, without DNS lookups. Its client follows no redirects, so the key
 never reaches another host or scheme. All other connections use fixed `https://`
-or `wss://` endpoints, MCP and Drive addresses must be `https://`, and no client
+or `wss://` endpoints, Drive addresses must be `https://`, and no client
 follows a redirect from HTTPS to plain HTTP. The key is
 encrypted in its own Keystore namespace; the address, protocol and model stay in
 app-private preferences outside Drive sync. Keys, payloads and server answers are
@@ -245,8 +244,6 @@ Model discovery calls OpenAI directly and stores only model IDs in app-private
 preferences. The model list API does not supply endpoint capabilities or prices,
 so recognition pickers keep only the transcription aliases. Text model offers
 GPT-6 Luna using the standard service tier for post-processing and voice editing.
-Android's AI agent commands use GPT-6 Luna, GPT-6.1 Terra or GPT-6.2 Sol; that
-choice stays on the device.
 Saved and synchronized Fast selections resolve to standard mode; history keeps
 the model and tier captured for each earlier request.
 The app picker queries launchable apps only. The filter mode and separate allowed
@@ -289,60 +286,18 @@ on the sensor and performs none of its own sensor gestures. Swipes carry only a
 direction; the app neither authenticates nor reads fingerprints. The gesture API
 requires `USE_FINGERPRINT`, an install-time permission the manifest declares.
 
-OpenDictate can be chosen as Android's digital assistant through an exported
-`ACTION_ASSIST` activity, which starts an agent command only while the app holds
-the assistant role. The launcher shortcut opens an unexported activity. Agent
-commands from the assistant, the shortcut, the accessibility shortcut, fingerprint
-swipes and other apps are refused while the phone is locked with a PIN, pattern
-or password, since these triggers stay available on the lock screen.
-
-Spoken commands send a transcript and the enabled tools of the user's MCP servers
-to the text model chosen for them (GPT-6 Luna by default, GPT-6.1 Terra or
-GPT-6.2 Sol) with `store: false`. The app adds a required `then` argument to
-every tool and removes it before the call reaches a server. The phone makes the
-calls the model chose, in parallel. A call marked `finish` keeps its answer on the
-phone; when every call finishes, the command is one request. A call marked
-`continue` sends its answer, cut to 8000 characters, back to the model, at most
-4 times per command and 12 calls in all; of the other calls of that turn the model
-learns only whether they worked. An answer the model reads can steer its next
-calls among the enabled tools: the model is told to treat answers as data, but
-tools should be enabled together only when the user trusts them with each other's
-data. A server's tools are all enabled when it is added. Past about 300 000
-characters of tool definitions, the request defers their schemas to OpenAI's
-hosted tool search, which loads them within the same response from the request
-itself; no server is contacted by OpenAI. Koog, which runs the agent, logs through SLF4J; `slf4j-simple` is excluded, so
-SLF4J has no provider and discards those lines.
-The banner and the notification open only an `https://` link from the tool's answer. A double
-press records only while the app's own accessibility overlay shows the
-command's banner at the top; it takes no focus. The command's words and outcome
-appear in that banner and, once it is put away, in the agent's notification,
-which is private on the lock screen. Only `https://` server addresses are
-accepted. Adding a server can search the official MCP Registry
-(`registry.modelcontextprotocol.io`); only the typed words are sent. The app
-offers only Streamable HTTP addresses over `https://` and fills the form, which
-the user saves. Icons that publishers list are fetched over `https://` from their
-own addresses and capped at 1 MB; the icon of a server added from the registry
-is saved as a PNG in app-private storage, outside Drive sync, and deleted with
-the server or when its address changes. Registry entries are not
-vetted, so each shows the domain the registry verified for its publisher, which
-tells a service's own server from proxies of it. A server may opt in to certificate authorities the
-user installed on the device; that trust is built per server from the platform's
-trust manager and never applies to OpenAI or other connections. Tokens are
-encrypted per server with Android Keystore and stay out of logs, notifications
-and Drive sync. Browser sign-in follows MCP authorization: discovery (RFC 9728,
-RFC 8414), client registration, and an authorization code with PKCE and a state
-check through AppAuth, returning to a listener bound to `127.0.0.1` on a random
-port for the duration of the sign-in. Tool descriptions come from the server and
-reach the model as data; a server the user added can therefore steer which of
-its own tools is called, and should be one the user trusts.
+Earlier versions ran AI agent commands against the user's MCP servers. On the
+first start after an update, the app deletes what they left: the server list and
+agent model in preferences, each server's Keystore-encrypted token with its key
+alias, saved server icons, the agent's notification channel and its launcher
+shortcut. The app no longer declares an assistant activity or a Quick Settings
+tile, and no longer includes Koog, the MCP SDK or AppAuth.
 
 Control from other apps is off by default. Its exported `RECOGNIZE_SPEECH`
 activity, command receiver and windowless command activity are disabled
 components until the user enables it. Commands carry no sender identity, so they
 only start, stop or cancel dictation into the focused field under the usual
-focus, package, app-filter and keyboard guards, or an agent command the user
-speaks under its banner; they never return text. A sender cannot choose the
-agent's words, but a command it starts records whatever is said near the phone. Opening
+focus, package, app-filter and keyboard guards; they never return text. Opening
 the command activity closes the keyboard, so its sessions instead require the
 focused field to keep focus and are cancelled a second after it loses focus. Starting requires the accessibility
 service, which shows the session before the microphone starts. Text reaches another

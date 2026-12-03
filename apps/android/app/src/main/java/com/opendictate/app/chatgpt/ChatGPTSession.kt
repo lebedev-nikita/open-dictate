@@ -218,7 +218,7 @@ class ChatGPTSession(context: Context, httpClient: OkHttpClient? = null) {
     }
     suspend fun response(id: String, body: JSONObject): JSONObject {
         try {
-            require(com.opendictate.app.model.AgentModel.entries.any { it.id == body.optString("model") })
+            require(body.optString("model") in ChatGPTProtocol.PLAN_MODELS)
             val response = request("${ChatGPTProtocol.RESOURCE}/responses", bearer = token(id), body = ChatGPTProtocol.planRequest(body))
             mutableState.value = mutableState.value.copy(failed = false)
             return response

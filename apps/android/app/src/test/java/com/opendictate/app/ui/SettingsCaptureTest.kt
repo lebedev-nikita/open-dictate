@@ -23,13 +23,9 @@ import com.opendictate.app.model.LogButtonSignature
 import com.opendictate.app.model.ButtonBindings
 import com.opendictate.app.model.ButtonGesture
 import com.opendictate.app.model.DictationKeys
-import com.opendictate.app.model.McpServer
-import com.opendictate.app.model.McpTool
 import com.opendictate.app.model.MenuAction
 import com.opendictate.app.model.MenuItem
-import com.opendictate.app.model.MenuPlacement
 import com.opendictate.app.model.OverlayMenu
-import com.opendictate.app.model.PromptKind
 import com.opendictate.app.model.PhoneButton
 import com.opendictate.app.scenario.FakeAndroidKeyStore
 import com.opendictate.app.service.DictationState
@@ -54,12 +50,9 @@ import org.robolectric.annotation.GraphicsMode
 class SettingsCaptureTest {
     private val directory = System.getenv("OPENDICTATE_VIEW_CAPTURES")?.takeIf(String::isNotBlank)?.let(::File)
 
-    private val server = McpServer("tasks", "Todoist", "https://ai.todoist.net/mcp",
-        tools = listOf(McpTool("add_task", "Adds a task", "{}")), enabledTools = setOf("add_task"))
     private val configured = MainUiState(
-        hasApiKey = true, microphoneGranted = true, accessibilityEnabled = true, mcpServers = listOf(server),
-        mcpSignedIn = setOf(server.id), buttonBindings = ButtonBindings()
-            .bind(ButtonAction.AGENT_COMMAND, PhoneButton.Key(DictationKeys.VOLUME_DOWN), ButtonGesture.HOLD),
+        hasApiKey = true, microphoneGranted = true, accessibilityEnabled = true, buttonBindings = ButtonBindings()
+            .bind(ButtonAction.VOICE_EDIT, PhoneButton.Key(DictationKeys.VOLUME_DOWN), ButtonGesture.HOLD),
     )
 
     @Before fun requireDirectory() {
@@ -74,47 +67,37 @@ class SettingsCaptureTest {
             val query = if (language == "ru") "меню" else "menu"
             capture(language, "settings-search", 900) { model -> Settings(configured, model, query) }
             capture(language, "settings-search-empty", 400) { model -> Settings(configured, model, "zzzz") }
-            capture(language, "agent-empty", 560) { Agent(MainUiState(hasApiKey = true)) }
-            capture(language, "agent-configured", 1380) { Agent(configured) }
             capture(language, "overlay-button", 420) {
                 OverlayButtonScreen(visible = true, appearance = configured.dictationButtonAppearance, onBack = {},
                     onVisibleChange = {}, onAppearanceChange = {})
             }
-            val customMenu = OverlayMenu().remove(MenuAction.PASTE_LAST.id).remove(MenuAction.AGENT_COMMAND.id)
+            val customMenu = OverlayMenu().remove(MenuAction.PASTE_LAST.id)
                 .savePrompt("polite", "Вежливее", "Сделай текст вежливее, сохрани смысл и язык")
-                .savePrompt("shopping", "В покупки", "Добавь это в список покупок", PromptKind.AGENT)
-                .place("prompt:shopping", MenuPlacement.ANYWHERE)
-                .savePrompt("lights", "Свет", "Включи свет в гостиной", PromptKind.AGENT)
+                .savePrompt("short", "Короче", "Сократи текст вдвое, сохрани главное")
             capture(language, "overlay-menu-default", 900) { Menu(OverlayMenu(), hasTextModel = true) }
             capture(language, "overlay-menu-custom", 1000) { Menu(customMenu, hasTextModel = true) }
             capture(language, "overlay-menu-empty", 700) { Menu(OverlayMenu(emptyList()), hasTextModel = false) }
-            capture(language, "overlay-menu-no-agent", 1000) { Menu(customMenu, hasTextModel = true, agentAvailable = false) }
-            capture(language, "overlay-menu-prompt-new", 520) { Sheet { MenuPromptEditor(null, PromptKind.TEXT, { _, _ -> }, null, {}) } }
+            capture(language, "overlay-menu-prompt-new", 520) { Sheet { MenuPromptEditor(null, { _, _ -> }, null, {}) } }
             capture(language, "overlay-menu-prompt-edit", 560) {
                 val prompt = customMenu.items.first { it.key == "prompt:polite" } as MenuItem.Prompt
-                Sheet { MenuPromptEditor(prompt, prompt.kind, { _, _ -> }, {}, {}) }
-            }
-            capture(language, "overlay-menu-agent-prompt-new", 560) { Sheet { MenuPromptEditor(null, PromptKind.AGENT, { _, _ -> }, null, {}) } }
-            capture(language, "overlay-menu-agent-prompt-edit", 580) {
-                val prompt = customMenu.items.last() as MenuItem.Prompt
-                Sheet { MenuPromptEditor(prompt, prompt.kind, { _, _ -> }, {}, {}) }
+                Sheet { MenuPromptEditor(prompt, { _, _ -> }, {}, {}) }
             }
             capture(language, "post-processing", 460) {
                 PostProcessingScreen(configured.postProcessing, emptySet(), onChange = {}, onBack = {})
             }
             capture(language, "phone-buttons", 600) {
                 HardwareButtonScreen(configured, onBack = {}, onBind = { _, _, _ -> }, onUnbind = {},
-                    onRenameLogButton = { _, _ -> }, onRemoveButton = {}, onAgent = {})
+                    onRenameLogButton = { _, _ -> }, onRemoveButton = {})
             }
             capture(language, "phone-buttons-double-press", 760) {
                 val doublePress = configured.copy(doublePressWindowMs = 800, buttonBindings = configured.buttonBindings
                     .bind(ButtonAction.DICTATION, PhoneButton.AccessibilityShortcut, ButtonGesture.PRESS)
                     .bind(ButtonAction.ALTERNATE_DICTATION, PhoneButton.AccessibilityShortcut, ButtonGesture.DOUBLE_PRESS))
                 HardwareButtonScreen(doublePress, onBack = {}, onBind = { _, _, _ -> }, onUnbind = {},
-                    onRenameLogButton = { _, _ -> }, onRemoveButton = {}, onAgent = {})
+                    onRenameLogButton = { _, _ -> }, onRemoveButton = {})
             }
             // The sheet's content without its window, which the JVM cannot draw.
-            val shortcut = configured.buttonBindings.bind(ButtonAction.AGENT_COMMAND, PhoneButton.AccessibilityShortcut, ButtonGesture.PRESS)
+            val shortcut = configured.buttonBindings.bind(ButtonAction.VOICE_EDIT, PhoneButton.AccessibilityShortcut, ButtonGesture.PRESS)
             capture(language, "binding-shortcut-off", 640) { Binding(configured) }
             capture(language, "binding-shortcut-on", 640) { Binding(configured.copy(accessibilityShortcutEnabled = true)) }
             capture(language, "binding-shortcut-chosen", 760) {
@@ -130,20 +113,20 @@ class SettingsCaptureTest {
                 .bind(ButtonAction.MENU, plusKey, ButtonGesture.DOUBLE_PRESS))
             capture(language, "phone-buttons-menu", 680) {
                 HardwareButtonScreen(menu, onBack = {}, onBind = { _, _, _ -> }, onUnbind = {},
-                    onRenameLogButton = { _, _ -> }, onRemoveButton = {}, onAgent = {})
+                    onRenameLogButton = { _, _ -> }, onRemoveButton = {})
             }
             capture(language, "binding-menu", 760) { Binding(menu, ButtonAction.MENU) }
             capture(language, "shortcut-setup", 520) { Sheet { AccessibilityShortcutSetup(onDismiss = {}) } }
         }
     }
 
-    @Composable private fun Menu(menu: OverlayMenu, hasTextModel: Boolean, agentAvailable: Boolean = true) = OverlayMenuScreen(menu,
-        primaryPostProcessing = false, hasTextModel = hasTextModel, agentAvailable = agentAvailable, onBack = {}, onAdd = {},
-        onRemove = {}, onMove = { _, _ -> }, onPlace = { _, _ -> }, onSavePrompt = { _, _, _, _ -> })
+    @Composable private fun Menu(menu: OverlayMenu, hasTextModel: Boolean) = OverlayMenuScreen(menu,
+        primaryPostProcessing = false, hasTextModel = hasTextModel, onBack = {}, onAdd = {},
+        onRemove = {}, onMove = { _, _ -> }, onSavePrompt = { _, _, _ -> })
 
-    @Composable private fun Binding(state: MainUiState, action: ButtonAction = ButtonAction.AGENT_COMMAND) = Sheet {
+    @Composable private fun Binding(state: MainUiState, action: ButtonAction = ButtonAction.VOICE_EDIT) = Sheet {
         ActionBinding(action, stringResource(action.labelRes(postProcessingEnabled = false)), state,
-            commandsAvailable = true, onBind = { _, _ -> }, onUnbind = {}, onAgent = {}, onDismiss = {})
+            onBind = { _, _ -> }, onUnbind = {}, onDismiss = {})
     }
 
     @Composable private fun Sheet(content: @Composable () -> Unit) =
@@ -152,11 +135,7 @@ class SettingsCaptureTest {
     @Composable private fun Settings(state: MainUiState, model: MainViewModel, query: String = "") = SettingsScreen(
         state = state, dictation = DictationState(), scrollState = rememberScrollState(), maximumDisplayRefreshRate = 0f,
         onHistory = {}, onApiKey = {}, onMicrophone = {}, onAccessibility = {}, onAppFilter = {}, onHardwareButton = {},
-        onOverlayButton = {}, onPostProcessing = {}, onAgent = {}, viewModel = model, searchQuery = query)
-
-    @Composable private fun Agent(state: MainUiState) = AgentScreen(state, onBack = {}, onSave = { _, _, _ -> }, onDelete = {},
-        onSignIn = {}, onRefresh = {}, onToolEnabled = { _, _, _ -> }, onAllToolsEnabled = { _, _ -> }, onTryCommand = {},
-        onAgentModel = {}, onBind = { _, _ -> }, onUnbind = {}, onApiKey = {})
+        onOverlayButton = {}, onPostProcessing = {}, viewModel = model, searchQuery = query)
 
     /** Draws [content] on a phone-wide screen tall enough to show the whole list without scrolling. */
     private fun capture(language: String, name: String, heightDp: Int, content: @Composable (MainViewModel) -> Unit) {

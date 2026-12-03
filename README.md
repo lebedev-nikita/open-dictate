@@ -38,16 +38,12 @@ no backend, analytics or account to create.
   using the shared text model (GPT-6 Luna by default).
 - Android: an editable actions menu, opened by holding the button above the keyboard or
   by a phone button. Remove, re-add and reorder its actions, and add your own written
-  requests that rewrite the selection or the field with the text model. Opened by a
-  phone button without a text field, it offers only the agent command.
+  requests that rewrite the selection or the field with the text model.
 - Configurable Accurate post-processing with punctuation and editable value-format examples, a transcription dictionary, local history with request durations and on-device search.
-- Android AI agent commands: a spoken command calls one tool of your MCP servers. Start it
-  from a phone button, Android's accessibility button, a fingerprint swipe, the digital
-  assistant gesture, a launcher shortcut, the actions menu or a Quick Settings tile.
 - English/Russian settings, automatic speech language detection and language hints.
 - Focus guards prevent delayed text from being inserted in another field or app.
 - Optional [ChatGPT plan usage](docs/chatgpt-plan.md) for Luna text processing; transcription still requires an API key.
-- Android: an optional own text API for text processing, voice editing and agent commands —
+- Android: an optional own text API for text processing and voice editing —
   OpenAI or Anthropic with your key, or a compatible proxy at home (plain HTTP only on a
   local network). With On device recognition, no OpenAI key is needed at all.
 - macOS meeting transcripts: the microphone is "Me", the call app's audio is "Other speaker".
@@ -168,8 +164,7 @@ Android requires JDK 17+ and Android SDK 37. The root wrapper forwards to
 
 `testDebugUnitTest` includes scenario tests: they run the app's own services on
 the JVM against a local stand-in for OpenAI and check each way to start
-dictation, voice editing and agent commands, from the trigger to the text in the
-field.
+dictation and voice editing, from the trigger to the text in the field.
 
 Run the dictation settings and native Accessibility delivery checks on a fresh
 emulator debug installation (without an API key):

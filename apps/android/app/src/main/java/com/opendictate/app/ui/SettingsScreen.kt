@@ -50,7 +50,6 @@ import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.FindReplace
 import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.SmartButton
-import androidx.compose.material.icons.outlined.SmartToy
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MicNone
@@ -146,7 +145,6 @@ internal fun SettingsScreen(
     onOverlayButton: () -> Unit,
     onOverlayMenu: () -> Unit = {},
     onPostProcessing: () -> Unit,
-    onAgent: () -> Unit,
     viewModel: MainViewModel,
     modifier: Modifier = Modifier,
     searchQuery: String = "",
@@ -192,7 +190,6 @@ internal fun SettingsScreen(
         SettingsPlace.DICTIONARY -> { viewModel.sortPrompt(); dictionaryOpen = true }
         SettingsPlace.REPLACEMENTS -> replacementsOpen = true
         SettingsPlace.POST_PROCESSING -> onPostProcessing()
-        SettingsPlace.AGENT -> onAgent()
         SettingsPlace.OVERLAY_BUTTON -> onOverlayButton()
         SettingsPlace.OVERLAY_MENU -> onOverlayMenu()
         SettingsPlace.PHONE_BUTTONS -> onHardwareButton()
@@ -342,12 +339,6 @@ internal fun SettingsScreen(
                                     stringResource(if (state.postProcessing.enabled) R.string.postprocessing_summary_on
                                         else R.string.postprocessing_summary_off), onPostProcessing)
                             }
-                        }
-
-                        // The agent's servers, model and triggers live on its own screen; this row is the way there.
-                        SectionTitle(stringResource(R.string.agent_title))
-                        SettingsGroup {
-                            ActionRow(Icons.Outlined.SmartToy, stringResource(R.string.agent_commands_title), agentSummary(state), onAgent)
                         }
 
                         SectionTitle(stringResource(R.string.settings_start))

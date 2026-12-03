@@ -19,10 +19,6 @@ internal object OverlayMotion {
     private const val FIELD_CLEARANCE_DP = 8f
     private const val KEYBOARD_CLEARANCE_DP = 72f
     private const val TOP_MARGIN_DP = 32f
-    private const val STANDALONE_SIDE_MARGIN_DP = 16f
-    private const val STANDALONE_MAX_WIDTH_DP = 400f
-    private const val STANDALONE_BOTTOM_MARGIN_DP = 16f
-    private const val STANDALONE_MAX_HEIGHT_FRACTION = 0.6f
 
     fun primaryWindowWidthPx(density: Float, appearance: DictationButtonAppearance): Int =
         appearance.touchDiameterPx(density) + 2 * horizontalShadowInsetPx(density)
@@ -123,30 +119,6 @@ internal object OverlayMotion {
         val height = min(fullHeight, if (above) aboveSpace else belowSpace)
         return MenuWindowLayout(height, if (above) aboveOffset else
             primaryOffset - height + 2 * verticalShadowInsetPx(density) - gapPx(density))
-    }
-
-    data class StandaloneMenuLayout(val width: Int, val height: Int, val x: Int, val offsetY: Int)
-
-    /**
-     * The menu opened without a field, with no button to stand beside: centred on the screen, under
-     * the thumb of a hand holding the phone, as wide as the screen allows up to a phone's width. It
-     * takes at most [STANDALONE_MAX_HEIGHT_FRACTION] of the screen and scrolls beyond that.
-     */
-    fun standaloneMenuWindowLayout(
-        displayWidthPx: Int, displayHeightPx: Int, density: Float, actions: Int, topInsetPx: Int = 0,
-    ): StandaloneMenuLayout {
-        val horizontalInset = horizontalShadowInsetPx(density)
-        val contentWidth = min(displayWidthPx - 2 * dpToPx(STANDALONE_SIDE_MARGIN_DP, density),
-            dpToPx(STANDALONE_MAX_WIDTH_DP, density)).coerceAtLeast(min(widthPx(density, showMenu = true), displayWidthPx))
-        val width = min(contentWidth + 2 * horizontalInset, displayWidthPx.coerceAtLeast(1))
-        val minimumOffset = dpToPx(STANDALONE_BOTTOM_MARGIN_DP, density) - verticalShadowInsetPx(density)
-        val minimumTop = maxOf(dpToPx(TOP_MARGIN_DP, density), topInsetPx)
-        val space = min(displayHeightPx - minimumOffset - minimumTop,
-            (displayHeightPx * STANDALONE_MAX_HEIGHT_FRACTION).toInt() + 2 * verticalShadowInsetPx(density)).coerceAtLeast(1)
-        val height = min(menuWindowHeightPx(density, actions), space)
-        val offsetY = ((displayHeightPx - height) / 2)
-            .coerceAtMost(displayHeightPx - height - minimumTop).coerceAtLeast(minimumOffset)
-        return StandaloneMenuLayout(width, height, ((displayWidthPx - width) / 2).coerceAtLeast(0), offsetY)
     }
 
     /** Places the menu beside the fixed button, above it when there is room. */

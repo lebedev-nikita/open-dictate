@@ -76,7 +76,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.core.os.LocaleListCompat
 import com.opendictate.app.R
 import com.opendictate.app.model.AppLanguage
-import com.opendictate.app.model.ButtonAction
 import com.opendictate.app.model.TranscriptionResponseTimeout
 import com.opendictate.app.service.DictationStateBus
 
@@ -94,7 +93,6 @@ fun OpenDictateApp(viewModel: MainViewModel = viewModel()) {
     var showErrorHistory by rememberSaveable { mutableStateOf(false) }
     var showAppFilter by rememberSaveable { mutableStateOf(false) }
     var showHardwareButton by rememberSaveable { mutableStateOf(false) }
-    var showAgent by rememberSaveable { mutableStateOf(false) }
     var showOverlayButton by rememberSaveable { mutableStateOf(false) }
     var showOverlayMenu by rememberSaveable { mutableStateOf(false) }
     var showPostProcessing by rememberSaveable { mutableStateOf(false) }
@@ -119,11 +117,9 @@ fun OpenDictateApp(viewModel: MainViewModel = viewModel()) {
     LaunchedEffect(showAppFilter) {
         if (showAppFilter) viewModel.loadInstalledApps()
     }
-    BackHandler(enabled = showHistory || showAppFilter || showErrorHistory || showHardwareButton || showAgent ||
+    BackHandler(enabled = showHistory || showAppFilter || showErrorHistory || showHardwareButton ||
         showOverlayButton || showOverlayMenu || showPostProcessing) {
         when {
-            // The agent can be opened from the phone buttons, and returns there.
-            showAgent -> showAgent = false
             showHardwareButton -> showHardwareButton = false
             showErrorHistory -> showErrorHistory = false
             showAppFilter -> showAppFilter = false
@@ -165,23 +161,6 @@ fun OpenDictateApp(viewModel: MainViewModel = viewModel()) {
                     },
                     modifier = Modifier.padding(padding),
                 )
-            } else if (showAgent) {
-                AgentScreen(
-                    state = state,
-                    onBack = { showAgent = false },
-                    onSave = viewModel::saveMcpServer,
-                    onDelete = viewModel::deleteMcpServer,
-                    onSignIn = viewModel::signInMcpServer,
-                    onRefresh = viewModel::refreshMcpTools,
-                    onToolEnabled = viewModel::setMcpToolEnabled,
-                    onAllToolsEnabled = viewModel::setAllMcpToolsEnabled,
-                    onTryCommand = viewModel::runAssistantCommand,
-                    onAgentModel = viewModel::selectAgentModel,
-                    onBind = { button, gesture -> viewModel.bindButton(ButtonAction.AGENT_COMMAND, button, gesture) },
-                    onUnbind = { viewModel.unbindButton(ButtonAction.AGENT_COMMAND) },
-                    onApiKey = { showKeyDialog = true },
-                    modifier = Modifier.padding(padding),
-                )
             } else if (showHardwareButton) {
                 HardwareButtonScreen(
                     state = state,
@@ -190,7 +169,6 @@ fun OpenDictateApp(viewModel: MainViewModel = viewModel()) {
                     onUnbind = viewModel::unbindButton,
                     onRenameLogButton = viewModel::renameLogButton,
                     onRemoveButton = viewModel::removeButton,
-                    onAgent = { showAgent = true },
                     onDoublePressWindow = viewModel::setDoublePressWindow,
                     modifier = Modifier.padding(padding),
                 )
@@ -209,12 +187,10 @@ fun OpenDictateApp(viewModel: MainViewModel = viewModel()) {
                     menu = state.overlayMenu,
                     primaryPostProcessing = state.postProcessing.forMode(state.model).enabled,
                     hasTextModel = state.hasTextModel,
-                    agentAvailable = state.mcpServers.any { it.activeTools.isNotEmpty() },
                     onBack = { showOverlayMenu = false },
                     onAdd = viewModel::addMenuAction,
                     onRemove = viewModel::removeMenuItem,
                     onMove = viewModel::moveMenuItem,
-                    onPlace = viewModel::placeMenuItem,
                     onSavePrompt = viewModel::saveMenuPrompt,
                     modifier = Modifier.padding(padding),
                 )
@@ -275,7 +251,6 @@ fun OpenDictateApp(viewModel: MainViewModel = viewModel()) {
                     onOverlayButton = { showOverlayButton = true },
                     onOverlayMenu = { showOverlayMenu = true },
                     onPostProcessing = { showPostProcessing = true },
-                    onAgent = { showAgent = true },
                     viewModel = viewModel,
                     modifier = Modifier.padding(padding),
                     searchQuery = settingsQuery,
