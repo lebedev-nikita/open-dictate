@@ -215,6 +215,7 @@ class OpenDictateAccessibilityService : AccessibilityService() {
             DictationStateBus.state.collectLatest { state ->
                 overlay?.render(state)
                 overlayMenu?.render(state)
+                overlayMenuLayoutParams?.let { moveMenuBackdrops(it.x, it.y, it.width, it.height) }
                 if (state.isFieldSession()) fieldBanner?.content = fieldBannerContent(state)
                 handleTranscriptState(state)
                 val fieldSession = state.isFieldSession()
@@ -529,7 +530,8 @@ class OpenDictateAccessibilityService : AccessibilityService() {
     }
 
     private fun menuGlassFrames(x: Int, y: Int, width: Int, height: Int): List<GlassFrame> = OverlayMotion.menuGlassFrames(
-        x, y, width, height, resources.displayMetrics.density, menuItems.size, overlayMenu?.scrollY ?: 0)
+        x, y, width, height, resources.displayMetrics.density, menuItems.size, overlayMenu?.scrollY ?: 0,
+        disabled = DictationStateBus.state.value.isActive)
 
     private fun moveMenuBackdrops(x: Int, y: Int, width: Int, height: Int) {
         menuGlassFrames(x, y, width, height).zip(menuBackdrops).forEach { (frame, backdrop) -> backdrop.move(frame) }
