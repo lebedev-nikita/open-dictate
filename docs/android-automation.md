@@ -34,6 +34,11 @@ that line. Reading the log needs a permission that only adb can grant:
 adb shell pm grant com.opendictate.app android.permission.READ_LOGS
 ```
 
+The app shows these steps itself: while **Another button** waits for a press,
+**Button not responding?** opens them with the command to share to your
+computer. Android may close
+OpenDictate when the permission is granted; open it again.
+
 ## Phone buttons and gestures
 
 **Settings → Advanced → Phone buttons and gestures** lists the actions a
