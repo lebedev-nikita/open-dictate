@@ -102,7 +102,8 @@ internal class OverlaySurfacePainter(private val density: Float) {
         const val SHADOW_RADIUS_DP = 8f
         const val SHADOW_OFFSET_DP = 2f
         val SHADOW_COLOR = Color.argb(60, 0, 0, 0)
-        const val GLOW_DP = 7f
+        // Narrow: a wide glow inside dark glass reads as a shadow cast inward.
+        const val GLOW_DP = 2.5f
         /** How far down the glass the light on its upper half reaches. */
         const val SHEEN_HEIGHT = 0.55f
     }
