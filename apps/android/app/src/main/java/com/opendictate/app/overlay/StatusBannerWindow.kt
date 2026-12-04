@@ -14,7 +14,8 @@ import kotlin.math.roundToInt
 
 /**
  * The accessibility overlay window that holds one [StatusBannerView] below the status bar. It
- * never takes focus, so the app underneath keeps its keyboard and field.
+ * never takes focus, so the app underneath keeps its keyboard and field. A banner of translucent
+ * glass has a [GlassBackdrop] under its card.
  */
 class StatusBannerWindow(
     private val context: Context,
@@ -23,6 +24,7 @@ class StatusBannerWindow(
     onSwipe: () -> Unit,
 ) {
     private val view = StatusBannerView(context, onStop, onSwipe)
+    private var backdrop: GlassBackdrop? = null
     private val handler = Handler(Looper.getMainLooper())
     private var params: WindowManager.LayoutParams? = null
     /** Shown, as opposed to fading out after [dismiss]. */
@@ -37,6 +39,7 @@ class StatusBannerWindow(
             view.content = value
         }
 
+    /** Set before [show]: glass that turns translucent later needs the window added again, over a blur. */
     var palette: OverlayPalette
         get() = view.palette
         set(value) {
@@ -62,14 +65,45 @@ class StatusBannerWindow(
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
             y = topInsetPx() + ((TOP_MARGIN_DP - StatusBannerView.SHADOW_TOP_DP) * density).roundToInt()
         }
+        if (view.palette.translucent) {
+            // Under the banner's window, so before it. The card fades in, and the blur with it.
+            val cardHeight = view.cardHeightPx(params.width)
+            val frame = { alpha: Float -> glassFrame(params, cardHeight, density, alpha) }
+            val blur = GlassBackdrop(context, easedMoves = false)
+            if (blur.show(frame(0f))) {
+                backdrop = blur
+                view.onCardChange = { blur.move(frame(view.cardAlpha)) }
+            } else {
+                view.palette = view.palette.withoutBlur()
+            }
+        }
         return runCatching { windowManager.addView(view, params) }
-            .onFailure { Log.w(TAG, "Could not add the status banner", it) }
+            .onFailure {
+                Log.w(TAG, "Could not add the status banner", it)
+                removeBackdrop()
+            }
             .onSuccess {
                 this.params = params
                 attached = true
                 added = true
                 view.appear()
             }.isSuccess
+    }
+
+    private fun glassFrame(params: WindowManager.LayoutParams, cardHeight: Int, density: Float, alpha: Float) = GlassFrame(
+        gravity = params.gravity,
+        x = params.x + view.cardOffsetX,
+        y = params.y + (StatusBannerView.SHADOW_TOP_DP * density).roundToInt() + view.cardOffsetY,
+        width = params.width - 2 * (StatusBannerView.SHADOW_SIDE_DP * density).roundToInt(),
+        height = cardHeight,
+        cornerRadiusPx = view.cardCornerRadiusPx,
+        alpha = alpha,
+    )
+
+    private fun removeBackdrop() {
+        view.onCardChange = null
+        backdrop?.hide()
+        backdrop = null
     }
 
     /**
@@ -94,6 +128,7 @@ class StatusBannerWindow(
 
     private fun remove(immediate: Boolean) {
         handler.removeCallbacks(removal)
+        removeBackdrop()
         if (!added) return
         added = false
         view.stopAnimations()

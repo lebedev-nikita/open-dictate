@@ -77,6 +77,7 @@ data class MainUiState(
     val postProcessing: com.opendictate.app.model.PostProcessingSettings = com.opendictate.app.model.PostProcessingSettings(),
     val selectionDictionaryActionEnabled: Boolean = true,
     val floatingButtonVisible: Boolean = true,
+    val liquidGlass: Boolean = false,
     val buttonBindings: ButtonBindings = ButtonBindings(),
     val doublePressWindowMs: Long = com.opendictate.app.model.DoublePressWindow.DEFAULT_MS,
     /** READ_LOGS was granted through adb; until then the log button is not offered at all. */
@@ -524,6 +525,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         mutableState.update { it.copy(floatingButtonVisible = visible) }
     }
 
+    fun setLiquidGlass(enabled: Boolean) {
+        settings.liquidGlass = enabled
+        mutableState.update { it.copy(liquidGlass = enabled) }
+    }
+
     fun refreshExternalDictation() {
         mutableState.update {
             it.copy(externalDictationEnabled = ExternalDictationComponents.isEnabled(getApplication()),
@@ -625,6 +631,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         textApiHasKey = SecureApiKeyStore(getApplication(), SettingsStore.TEXT_API_KEY_NAMESPACE).hasKey(),
         selectionDictionaryActionEnabled = isSelectionDictionaryActionEnabled(),
         floatingButtonVisible = settings.floatingButtonVisible,
+        liquidGlass = settings.liquidGlass,
         buttonBindings = settings.buttonBindings,
         doublePressWindowMs = settings.doublePressWindowMs,
         logButtonPermitted = LogButton.isPermitted(getApplication()),

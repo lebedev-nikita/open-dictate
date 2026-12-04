@@ -416,6 +416,10 @@
     <string name="floating_button_hidden">Hidden</string>
     <string name="floating_button_shown_left">Shown on the left</string>
     <string name="floating_button_shown_right">Shown on the right</string>
+    <string name="liquid_glass_title">Liquid Glass</string>
+    <string name="liquid_glass_subtitle">Translucent button, menu and banner</string>
+    <string name="liquid_glass_blur_off">Window blur is off on this phone now, so the glass is opaque</string>
+    <string name="settings_search_terms_liquid_glass">glass, blur, transparent, opaque, appearance</string>
     <string name="command_no_field">Focus a text field to dictate</string>
     <string name="menu_no_field">Focus a text field to open the menu</string>
     <string name="command_microphone_unavailable">Android did not allow the microphone to start</string>

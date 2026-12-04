@@ -60,6 +60,7 @@ import com.opendictate.app.model.SettingsEntry
 import com.opendictate.app.model.SettingsPlace
 import com.opendictate.app.model.SettingsPlace.*
 import com.opendictate.app.model.TranscriptionModel
+import com.opendictate.app.overlay.OverlayPalette
 
 /**
  * Every setting the search finds, in the order the settings screen shows them. Settings on the
@@ -116,6 +117,10 @@ internal fun settingsEntries(state: MainUiState): List<SettingsEntry> {
         add(SettingsEntry(OVERLAY_BUTTON, s(R.string.dictation_button_appearance), listOf(button, overlay),
             "${s(R.string.dictation_button_size)} ${s(R.string.dictation_button_position)}"))
         add(SettingsEntry(OVERLAY_BUTTON, s(R.string.gestures_title), listOf(button, overlay), s(R.string.gestures_summary)))
+        if (android.os.Build.VERSION.SDK_INT >= OverlayPalette.MIN_GLASS_SDK) {
+            add(SettingsEntry(OVERLAY_BUTTON, s(R.string.liquid_glass_title), listOf(button, overlay),
+                "${s(R.string.liquid_glass_subtitle)} ${s(R.string.settings_search_terms_liquid_glass)}"))
+        }
         add(SettingsEntry(OVERLAY_MENU, menu, listOf(button),
             "${s(R.string.settings_search_terms_overlay_menu)} ${s(R.string.overlay_menu_intro)}"))
         val inMenu = listOf(button, menu)

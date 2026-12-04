@@ -91,6 +91,16 @@ editing does, but records nothing, so `MenuPromptSession` runs it in the
 accessibility service, without the microphone's foreground service, under the
 same session states, cancellation and insertion guards.
 
+The button, its menu and the banner take their colors from `OverlayPalette`,
+light or dark with the app's theme: opaque or, with Liquid Glass on
+(device-local, Android 12+), a tint over the blurred app underneath. Android
+blurs only behind a window the framework builds, so each translucent surface has
+a `GlassBackdrop`: a bare dialog window of its shape that takes no touches and
+no focus. The service's windows stack in the order they are added, so the
+backdrop is added before the window drawn over it. While Android has its blur
+off (`WindowBlur`: battery saver, older phones) glass is opaque. Never build the
+blur from a screenshot of the screen.
+
 The AI agent and its MCP servers were removed. `RetiredAgentData` deletes what
 they left on the phone once; stored menus, button bindings and broadcast actions
 of the agent are skipped when read. Do not bring back an agent, MCP client, Koog
@@ -206,10 +216,11 @@ the button, the banner, and what reached OpenAI. The suite runs with
 `ScenarioPhone` runs the real accessibility service, foreground service, overlay,
 recorder and OpenAI client on the JVM under Robolectric. Fakes stand only for
 what lies outside the app: the screen and its focused field, the microphone, the
-Android Keystore, ML Kit and OpenAI (`FakeOpenAi`, a local server for file
-transcription, the Realtime socket and the text model). The app reaches the last
-two through `OpenDictateApplication.openAiClient()` and `onDeviceTranscriber`;
-send a session's new OpenAI calls through them.
+Android Keystore, Android's window blur, ML Kit and OpenAI (`FakeOpenAi`, a local
+server for file transcription, the Realtime socket and the text model). The app
+reaches the last three through `OpenDictateApplication.windowBlur`,
+`onDeviceTranscriber` and `openAiClient()`; send a session's new OpenAI calls
+through them.
 
 A scenario is a product contract. Add one with every new way to start, finish or
 cancel a session, every mode and every menu action. A scenario that turns red
@@ -220,8 +231,8 @@ classes stay real.
 
 Scenarios call the service's entry points themselves, so they are blind to what
 Android does around the app: whether keys, log lines and the accessibility shortcut
-reach the service, real editors and keyboards, overlay windows, microphone start
-rules and ML Kit. `DictationDeliveryTest` covers those on an emulator.
+reach the service, real editors and keyboards, overlay windows and the blur under
+glass, microphone start rules and ML Kit. `DictationDeliveryTest` covers those on an emulator.
 
 ## Change workflow
 
