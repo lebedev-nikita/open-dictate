@@ -40,19 +40,19 @@ data class OverlayPalette(
         )
 
         /**
-         * The settings' dark scheme at its raised surface: dark, yet still apart from dark apps and
-         * keyboards, which sit near #121212 to #202124. Darker surfaces merge with the keyboard.
+         * [LIGHT] inverted: the app's white microphone on black. A hairline parts the black surface
+         * from dark apps and keyboards, where a shadow does not show.
          */
         val DARK = OverlayPalette(
-            surface = 0xFF282B32.toInt(),
-            pressedSurface = 0xFF3A3F48.toInt(),
-            ink = 0xFFF2F3F5.toInt(),
-            outline = 0x1FFFFFFF,
-            stopSurface = 0xFF3A3F48.toInt(),
-            badge = 0xFFF2F3F5.toInt(),
-            badgeInk = 0xFF16181C.toInt(),
-            cancelSurface = 0xFFF2F3F5.toInt(),
-            cancelInk = 0xFF16181C.toInt(),
+            surface = 0xFF080808.toInt(),
+            pressedSurface = 0xFF1C1C1C.toInt(),
+            ink = 0xFFFFFFFF.toInt(),
+            outline = 0x29FFFFFF,
+            stopSurface = 0xFF1F1F1F.toInt(),
+            badge = 0xFFFFFFFF.toInt(),
+            badgeInk = 0xFF080808.toInt(),
+            cancelSurface = 0xFFD9D9D9.toInt(),
+            cancelInk = 0xFF080808.toInt(),
         )
 
         fun of(dark: Boolean): OverlayPalette = if (dark) DARK else LIGHT
