@@ -1,0 +1,139 @@
+package com.opendictate.app.overlay
+
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.ColorFilter
+import android.graphics.LinearGradient
+import android.graphics.Outline
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.PixelFormat
+import android.graphics.Rect
+import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.drawable.Drawable
+import androidx.core.graphics.withSave
+
+/**
+ * Paints one rounded surface of the overlay: its fill and the palette's hairline. An opaque
+ * surface casts its view's elevation shadow. Translucent glass cannot use that shadow, which would
+ * show through it, so it gets a soft one drawn around the shape, and a lit rim inside the hairline.
+ * The blur itself comes from a [GlassBackdrop] under the window.
+ */
+internal class OverlaySurfacePainter(private val density: Float) {
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.TRANSPARENT
+        setShadowLayer(SHADOW_RADIUS_DP * density, 0f, SHADOW_OFFSET_DP * density, SHADOW_COLOR)
+    }
+    private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = density
+    }
+    private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = density
+    }
+    private val shape = Path()
+    private val inner = RectF()
+    private var rimTop = 0f
+    private var rimBottom = 0f
+    private var rimPalette: OverlayPalette? = null
+
+    /** [fillColor] replaces the palette's surface while the button turns into its cancel color, [outlined] off. */
+    fun draw(canvas: Canvas, bounds: RectF, radius: Float, palette: OverlayPalette,
+             fillColor: Int = palette.surface, outlined: Boolean = true) {
+        if (palette.translucent) {
+            shape.rewind()
+            shape.addRoundRect(bounds, radius, radius, Path.Direction.CW)
+            // Only the part of the shadow outside the glass: under it, the app would look dirty.
+            canvas.withSave {
+                clipOutPath(shape)
+                drawPath(shape, shadow)
+            }
+        }
+        fill.color = fillColor
+        canvas.drawRoundRect(bounds, radius, radius, fill)
+        if (!outlined) return
+        if (Color.alpha(palette.outline) != 0) {
+            stroke.color = palette.outline
+            strokeInside(canvas, bounds, radius, stroke.strokeWidth / 2f, stroke)
+        }
+        if (Color.alpha(palette.rimTop) != 0) {
+            if (rimPalette != palette || rimTop != bounds.top || rimBottom != bounds.bottom) {
+                rim.shader = LinearGradient(0f, bounds.top, 0f, bounds.bottom, palette.rimTop, palette.rimBottom, Shader.TileMode.CLAMP)
+                rimPalette = palette
+                rimTop = bounds.top
+                rimBottom = bounds.bottom
+            }
+            strokeInside(canvas, bounds, radius, stroke.strokeWidth + rim.strokeWidth / 2f, rim)
+        }
+    }
+
+    private fun strokeInside(canvas: Canvas, bounds: RectF, radius: Float, inset: Float, paint: Paint) {
+        inner.set(bounds.left + inset, bounds.top + inset, bounds.right - inset, bounds.bottom - inset)
+        canvas.drawRoundRect(inner, radius - inset, radius - inset, paint)
+    }
+
+    private companion object {
+        const val SHADOW_RADIUS_DP = 7f
+        const val SHADOW_OFFSET_DP = 2f
+        val SHADOW_COLOR = Color.argb(46, 0, 0, 0)
+    }
+}
+
+/** A view background that is one overlay surface, inset from the view by the room left for its shadow. */
+internal class OverlaySurfaceDrawable(
+    density: Float,
+    private val cornerRadiusPx: Float,
+    private val insetLeft: Int = 0,
+    private val insetTop: Int = 0,
+    private val insetRight: Int = 0,
+    private val insetBottom: Int = 0,
+) : Drawable() {
+    private val painter = OverlaySurfacePainter(density)
+    private val surfaceBounds = RectF()
+
+    var palette: OverlayPalette = OverlayPalette.LIGHT
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidateSelf()
+        }
+
+    /** Nothing is drawn while false: without glass, the menu's lines are surfaces of their own. */
+    var visible: Boolean = true
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidateSelf()
+        }
+
+    override fun onBoundsChange(bounds: Rect) {
+        surfaceBounds.set(
+            (bounds.left + insetLeft).toFloat(),
+            (bounds.top + insetTop).toFloat(),
+            (bounds.right - insetRight).toFloat(),
+            (bounds.bottom - insetBottom).toFloat(),
+        )
+    }
+
+    override fun draw(canvas: Canvas) {
+        if (visible) painter.draw(canvas, surfaceBounds, cornerRadiusPx, palette)
+    }
+
+    /** The shape whose elevation shadow an opaque surface casts. */
+    override fun getOutline(outline: Outline) {
+        outline.setRoundRect(
+            surfaceBounds.left.toInt(), surfaceBounds.top.toInt(), surfaceBounds.right.toInt(), surfaceBounds.bottom.toInt(),
+            cornerRadiusPx,
+        )
+    }
+
+    override fun setAlpha(alpha: Int) = Unit
+
+    override fun setColorFilter(colorFilter: ColorFilter?) = Unit
+
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+}

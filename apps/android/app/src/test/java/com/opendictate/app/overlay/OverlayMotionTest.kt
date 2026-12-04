@@ -8,6 +8,30 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OverlayMotionTest {
+    @Test fun `the blur under the glass button is the visible disc inside its window`() {
+        val density = 3f
+        // 52 dp: the window is the disc and the room for its shadow, 14 dp to the sides and 8 dp above and below.
+        val standard = OverlayMotion.buttonGlassFrame(windowX = 924, windowY = 600, density, DictationButtonAppearance())
+        assertEquals(GlassFrame(OverlayMotion.OVERLAY_GRAVITY, 924 + 42, 600 + 24, 156, 156, 78f), standard)
+        assertEquals(OverlayMotion.primaryWindowWidthPx(density, DictationButtonAppearance()), standard.width + 2 * 42)
+
+        // A 24 dp disc sits in the middle of its 48 dp touch target.
+        val small = OverlayMotion.buttonGlassFrame(windowX = 0, windowY = 600, density, DictationButtonAppearance(24))
+        assertEquals(GlassFrame(OverlayMotion.OVERLAY_GRAVITY, 42 + 36, 600 + 24 + 36, 72, 72, 36f), small)
+
+        // A swipe that hides the button carries the blur with it.
+        assertEquals(standard.copy(x = standard.x + 90), OverlayMotion.buttonGlassFrame(924, 600, density, DictationButtonAppearance(), offsetPx = 90))
+    }
+
+    @Test fun `the blur under the glass menu is its window without the room for shadows`() {
+        val density = 3f
+        val width = OverlayMotion.windowWidthPx(density, showMenu = true)
+        val height = OverlayMotion.menuWindowHeightPx(density, actions = 3)
+        val frame = OverlayMotion.menuGlassFrame(windowX = 408, windowY = 900, width, height, density)
+        assertEquals(GlassFrame(OverlayMotion.OVERLAY_GRAVITY, 408 + 42, 900 + 24, OverlayMotion.widthPx(density, showMenu = true),
+            OverlayMotion.menuHeightPx(density, actions = 3), 60f), frame)
+    }
+
     @Test fun `five-action menu scrolls within the larger available side on short screens`() {
         for (offset in listOf(0, 90, 260, 330)) {
             val layout = OverlayMotion.menuWindowLayout(offset, 500, 2f, 5)

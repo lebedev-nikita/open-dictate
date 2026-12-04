@@ -33,6 +33,7 @@ import com.opendictate.app.model.PostProcessingSettings
 import com.opendictate.app.model.TranscriptionModel
 import com.opendictate.app.overlay.DictationOverlayMenuView
 import com.opendictate.app.overlay.DictationOverlayView
+import com.opendictate.app.overlay.GlassBackdrop
 import com.opendictate.app.overlay.StatusBannerView
 import com.opendictate.app.service.DictationCommandReceiver
 import com.opendictate.app.service.DictationForegroundService
@@ -75,6 +76,8 @@ internal class ScenarioPhone : AutoCloseable {
     val openAi = FakeOpenAi()
     val microphone = FakeMicrophone()
     val onDevice = FakeOnDeviceSpeech()
+    /** Android's switch for blurring behind windows, which battery saver turns off. */
+    val windowBlur = FakeWindowBlur()
     private val looper = shadowOf(Looper.getMainLooper())
     private val accessibilityController: ServiceController<OpenDictateAccessibilityService>
     private var dictation: ServiceController<DictationForegroundService>? = null
@@ -95,6 +98,7 @@ internal class ScenarioPhone : AutoCloseable {
         ShadowAudioRecord.setSourceProvider(microphone)
         app.openAiTransport = openAi.transport
         app.onDeviceTranscriber = onDevice
+        app.windowBlur = windowBlur
         SecureApiKeyStore(app).save(API_KEY)
         settings.model = TranscriptionModel.ACCURATE
         settings.postProcessing = PostProcessingSettings(enabled = false)
@@ -379,6 +383,28 @@ internal class ScenarioPhone : AutoCloseable {
 
     private fun windows(): List<View> =
         Shadow.extract<ShadowWindowManagerImpl>(accessibility.getSystemService(WindowManager::class.java)).views
+
+    /**
+     * The overlay's windows from the bottom of the stack to its top, as Android stacks the windows
+     * of one accessibility service: "blur" under a glass surface, "button", "menu" and "banner".
+     */
+    val overlayWindows: List<String>
+        get() = windows().map {
+            when (it) {
+                is DictationOverlayView -> "button"
+                is DictationOverlayMenuView -> "menu"
+                is StatusBannerView -> "banner"
+                else -> "blur"
+            }
+        }
+
+    /** The windows that blur the app under glass surfaces. */
+    val blurs: List<WindowManager.LayoutParams>
+        get() = windows().filterNot { it is DictationOverlayView || it is DictationOverlayMenuView || it is StatusBannerView }
+            .map { it.layoutParams as WindowManager.LayoutParams }
+
+    /** Whether [window] can take the user's touches or the keyboard's focus from the app underneath. */
+    fun interferes(window: WindowManager.LayoutParams): Boolean = window.flags and GlassBackdrop.FLAGS != GlassBackdrop.FLAGS
 
     private val button: View?
         get() = windows().filterIsInstance<DictationOverlayView>().firstOrNull()?.getChildAt(0)

@@ -42,6 +42,9 @@ class OpenDictateApplication : Application() {
 
     /** Recognizes speech on the phone. ML Kit needs a real phone, so scenario tests recognize in its place. */
     internal var onDeviceTranscriber = com.opendictate.app.ondevice.OnDeviceTranscriber(com.opendictate.app.ondevice.OnDeviceSpeech::transcribe)
+
+    /** Whether Android blurs behind windows now, for glass surfaces. Scenario tests answer in the system's place. */
+    internal var windowBlur: com.opendictate.app.overlay.WindowBlur = com.opendictate.app.overlay.WindowBlur.System
     val transcriptHistoryStore by lazy { TranscriptHistoryStore(this) }
     val errorHistoryStore by lazy { com.opendictate.app.data.ErrorHistoryStore(this) }
     val lastDictationAudioStore by lazy { LastDictationAudioStore(filesDir) }
