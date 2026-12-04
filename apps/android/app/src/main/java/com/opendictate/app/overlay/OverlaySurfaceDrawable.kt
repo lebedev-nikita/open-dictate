@@ -18,8 +18,9 @@ import androidx.core.graphics.withSave
  * Paints one rounded surface of the overlay: its fill and the palette's hairline. An opaque
  * surface casts its view's elevation shadow. Translucent glass cannot use that shadow, which would
  * show through it, so it gets a faint one drawn around the shape. What makes it glass is drawn on
- * top: light on its upper half, the thickness of its edge and a lit rim. The blur itself comes from
- * a [GlassBackdrop] under the window; Android offers no way to bend the app's picture at the edge.
+ * top: light on its upper half, a lit rim, and a glow that fades inward from the rim as light does
+ * in the thickness of an edge. The blur itself comes from a [GlassBackdrop] under the window;
+ * Android offers no way to bend the app's picture at the edge.
  */
 internal class OverlaySurfacePainter(private val density: Float) {
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -35,9 +36,10 @@ internal class OverlaySurfacePainter(private val density: Float) {
         style = Paint.Style.STROKE
         strokeWidth = density
     }
-    private val bevel = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = BEVEL_DP * density
+        // Each line overlaps its neighbours, or the gaps between them show as ripples on a curve.
+        strokeWidth = 2f
     }
     private val sheen = Paint(Paint.ANTI_ALIAS_FLAG)
     private val shape = Path()
@@ -77,8 +79,14 @@ internal class OverlaySurfacePainter(private val density: Float) {
         }
         canvas.drawRoundRect(bounds, radius, radius, sheen)
         val edge = if (Color.alpha(palette.outline) != 0) stroke.strokeWidth else 0f
-        bevel.color = palette.bevel
-        strokeInside(canvas, bounds, radius, edge + rim.strokeWidth + bevel.strokeWidth / 2f, bevel)
+        // One pixel at a time, so the glow has no step: a band of one strength reads as a second border.
+        val steps = (GLOW_DP * density).toInt()
+        val peak = Color.alpha(palette.edgeGlow)
+        for (step in 0 until steps) {
+            val fade = 1f - step / steps.toFloat()
+            glow.color = palette.edgeGlow and 0x00FFFFFF or ((peak * fade * fade / 2f).toInt() shl 24)
+            strokeInside(canvas, bounds, radius, edge + rim.strokeWidth + step + 0.5f, glow)
+        }
         strokeInside(canvas, bounds, radius, edge + rim.strokeWidth / 2f, rim)
     }
 
@@ -92,7 +100,7 @@ internal class OverlaySurfacePainter(private val density: Float) {
         const val SHADOW_RADIUS_DP = 8f
         const val SHADOW_OFFSET_DP = 2f
         val SHADOW_COLOR = Color.argb(26, 0, 0, 0)
-        const val BEVEL_DP = 2.5f
+        const val GLOW_DP = 7f
         /** How far down the glass the light on its upper half reaches. */
         const val SHEEN_HEIGHT = 0.55f
     }
