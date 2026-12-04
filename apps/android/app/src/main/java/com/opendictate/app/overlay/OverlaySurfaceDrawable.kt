@@ -17,8 +17,9 @@ import androidx.core.graphics.withSave
 /**
  * Paints one rounded surface of the overlay: its fill and the palette's hairline. An opaque
  * surface casts its view's elevation shadow. Translucent glass cannot use that shadow, which would
- * show through it, so it gets a soft one drawn around the shape, and a lit rim inside the hairline.
- * The blur itself comes from a [GlassBackdrop] under the window.
+ * show through it, so it gets a faint one drawn around the shape. What makes it glass is drawn on
+ * top: light on its upper half, the thickness of its edge and a lit rim. The blur itself comes from
+ * a [GlassBackdrop] under the window; Android offers no way to bend the app's picture at the edge.
  */
 internal class OverlaySurfacePainter(private val density: Float) {
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -34,11 +35,15 @@ internal class OverlaySurfacePainter(private val density: Float) {
         style = Paint.Style.STROKE
         strokeWidth = density
     }
+    private val bevel = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = BEVEL_DP * density
+    }
+    private val sheen = Paint(Paint.ANTI_ALIAS_FLAG)
     private val shape = Path()
     private val inner = RectF()
-    private var rimTop = 0f
-    private var rimBottom = 0f
-    private var rimPalette: OverlayPalette? = null
+    private val lit = RectF()
+    private var litPalette: OverlayPalette? = null
 
     /** [fillColor] replaces the palette's surface while the button turns into its cancel color, [outlined] off. */
     fun draw(canvas: Canvas, bounds: RectF, radius: Float, palette: OverlayPalette,
@@ -59,15 +64,22 @@ internal class OverlaySurfacePainter(private val density: Float) {
             stroke.color = palette.outline
             strokeInside(canvas, bounds, radius, stroke.strokeWidth / 2f, stroke)
         }
-        if (Color.alpha(palette.rimTop) != 0) {
-            if (rimPalette != palette || rimTop != bounds.top || rimBottom != bounds.bottom) {
-                rim.shader = LinearGradient(0f, bounds.top, 0f, bounds.bottom, palette.rimTop, palette.rimBottom, Shader.TileMode.CLAMP)
-                rimPalette = palette
-                rimTop = bounds.top
-                rimBottom = bounds.bottom
-            }
-            strokeInside(canvas, bounds, radius, stroke.strokeWidth + rim.strokeWidth / 2f, rim)
+        if (Color.alpha(palette.rimTop) == 0) return
+        if (litPalette != palette || lit != bounds) {
+            sheen.shader = LinearGradient(0f, bounds.top, 0f, bounds.top + bounds.height() * SHEEN_HEIGHT,
+                palette.sheen, palette.sheen and 0x00FFFFFF, Shader.TileMode.CLAMP)
+            // Light falls from the top left; the far edge catches it again.
+            rim.shader = LinearGradient(bounds.left, bounds.top, bounds.right, bounds.bottom,
+                intArrayOf(palette.rimTop, palette.rimBottom and 0x00FFFFFF or (Color.alpha(palette.rimBottom) / 3 shl 24), palette.rimBottom),
+                floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
+            litPalette = palette
+            lit.set(bounds)
         }
+        canvas.drawRoundRect(bounds, radius, radius, sheen)
+        val edge = if (Color.alpha(palette.outline) != 0) stroke.strokeWidth else 0f
+        bevel.color = palette.bevel
+        strokeInside(canvas, bounds, radius, edge + rim.strokeWidth + bevel.strokeWidth / 2f, bevel)
+        strokeInside(canvas, bounds, radius, edge + rim.strokeWidth / 2f, rim)
     }
 
     private fun strokeInside(canvas: Canvas, bounds: RectF, radius: Float, inset: Float, paint: Paint) {
@@ -76,9 +88,13 @@ internal class OverlaySurfacePainter(private val density: Float) {
     }
 
     private companion object {
-        const val SHADOW_RADIUS_DP = 7f
+        // Faint and wide: a tight dark shadow rings the glass like the edge of a coin.
+        const val SHADOW_RADIUS_DP = 8f
         const val SHADOW_OFFSET_DP = 2f
-        val SHADOW_COLOR = Color.argb(46, 0, 0, 0)
+        val SHADOW_COLOR = Color.argb(26, 0, 0, 0)
+        const val BEVEL_DP = 2.5f
+        /** How far down the glass the light on its upper half reaches. */
+        const val SHEEN_HEIGHT = 0.55f
     }
 }
 

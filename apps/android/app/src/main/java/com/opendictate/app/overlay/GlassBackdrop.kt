@@ -102,7 +102,8 @@ internal class GlassBackdrop(private val context: Context, private val easedMove
 
     companion object {
         private const val TAG = "OpenDictateGlass"
-        private const val BLUR_RADIUS_DP = 24f
+        // Enough to keep text on the glass readable, and little enough for the app to show through as shapes.
+        private const val BLUR_RADIUS_DP = 14f
         // Android asks to stay under 150 px for the blur to remain cheap.
         private const val MAX_BLUR_RADIUS_PX = 120
         const val FLAGS = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
