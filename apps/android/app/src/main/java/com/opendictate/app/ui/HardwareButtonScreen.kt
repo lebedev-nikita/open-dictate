@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -115,6 +116,7 @@ internal fun HardwareButtonScreen(
     onRenameLogButton: (PhoneButton.Log, String) -> Unit,
     onRemoveButton: (PhoneButton) -> Unit,
     onDoublePressWindow: (Long) -> Unit = {},
+    onLogAccess: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var openAction by rememberSaveable { mutableStateOf<ButtonAction?>(null) }
@@ -185,6 +187,7 @@ internal fun HardwareButtonScreen(
             onBind = { button, gesture -> onBind(action, button, gesture) },
             onUnbind = { onUnbind(action) },
             onDismiss = { openAction = null },
+            onLogAccess = onLogAccess,
         )
     }
 }
@@ -226,13 +229,14 @@ internal fun ActionBindingSheet(
     onBind: (PhoneButton, ButtonGesture) -> Unit,
     onUnbind: () -> Unit,
     onDismiss: () -> Unit,
+    onLogAccess: () -> Unit = {},
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = SettingsSurface,
     ) {
-        ActionBinding(action, title, state, onBind, onUnbind, onDismiss)
+        ActionBinding(action, title, state, onBind, onUnbind, onDismiss, onLogAccess)
     }
 }
 
@@ -249,6 +253,7 @@ internal fun ActionBinding(
     onBind: (PhoneButton, ButtonGesture) -> Unit,
     onUnbind: () -> Unit,
     onDismiss: () -> Unit,
+    onLogAccess: () -> Unit = {},
 ) {
     val resources = LocalContext.current.resources
     val bindings = state.buttonBindings
@@ -396,6 +401,7 @@ internal fun ActionBinding(
             actionNames = actionNames,
             doublePressWindowMs = state.doublePressWindowMs,
             onBound = choose,
+            onLogAccess = onLogAccess,
         ) { bindOpen = false }
     }
     if (shortcutSetupOpen && !shortcutEnabled) AccessibilityShortcutSetupSheet { shortcutSetupOpen = false }
@@ -468,9 +474,9 @@ internal fun AccessibilityShortcutSetup(onDismiss: () -> Unit) {
     }
 }
 
-/** A step the user takes in Android's settings, where the app cannot see how far they are. */
+/** A step the user takes outside the app, where it cannot see how far they are. */
 @Composable
-private fun SetupStep(number: Int, title: String, note: String) {
+internal fun SetupStep(number: Int, title: String, note: String, content: @Composable ColumnScope.() -> Unit = {}) {
     Row(Modifier.fillMaxWidth().padding(vertical = 14.dp)) {
         Box(Modifier.size(28.dp).clip(CircleShape).background(SettingsInset), contentAlignment = Alignment.Center) {
             Text(number.toString(), style = MaterialTheme.typography.labelLarge, color = SettingsText)
@@ -478,6 +484,7 @@ private fun SetupStep(number: Int, title: String, note: String) {
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(title, Modifier.padding(top = 3.dp), style = MaterialTheme.typography.bodyLarge)
+            content()
             Spacer(Modifier.height(4.dp))
             Text(note, style = MaterialTheme.typography.bodySmall, color = SettingsMuted)
         }

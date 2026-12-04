@@ -39,6 +39,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowChoreographer
 
 /**
  * Pictures of the settings screens, drawn on the JVM for review without a phone. Set
@@ -118,6 +119,8 @@ class SettingsCaptureTest {
             }
             capture(language, "binding-menu", 760) { Binding(menu, ButtonAction.MENU) }
             capture(language, "shortcut-setup", 520) { Sheet { AccessibilityShortcutSetup(onDismiss = {}) } }
+            capture(language, "button-bind", 300) { Sheet { Bind() } }
+            capture(language, "hidden-button-setup", 720) { Sheet { HiddenButtonSetup(onDismiss = {}) } }
         }
     }
 
@@ -130,6 +133,10 @@ class SettingsCaptureTest {
             onBind = { _, _ -> }, onUnbind = {}, onDismiss = {})
     }
 
+    @Composable private fun Bind() = ButtonBind(accessibilityEnabled = true, logPermitted = false,
+        bindings = configured.buttonBindings, actionNames = emptyMap(), doublePressWindowMs = configured.doublePressWindowMs,
+        onBound = {}, onHiddenButtonSetup = {}, onDismiss = {})
+
     @Composable private fun Sheet(content: @Composable () -> Unit) =
         Box(Modifier.fillMaxSize().background(SettingsSurface).padding(top = 24.dp)) { content() }
 
@@ -138,14 +145,18 @@ class SettingsCaptureTest {
         onHistory = {}, onApiKey = {}, onMicrophone = {}, onAccessibility = {}, onAppFilter = {}, onHardwareButton = {},
         onOverlayButton = {}, onPostProcessing = {}, viewModel = model, searchQuery = query, advancedOpen = advancedOpen)
 
-    /** Draws [content] on a phone-wide screen tall enough to show the whole list without scrolling. */
+    /**
+     * Draws [content] on a phone-wide screen tall enough to show the whole list without scrolling.
+     * A screen with a progress ring never comes to rest, so each one is drawn after a few frames.
+     */
     private fun capture(language: String, name: String, heightDp: Int, content: @Composable (MainViewModel) -> Unit) {
         RuntimeEnvironment.setQualifiers("$language-w412dp-h${heightDp}dp-xhdpi")
+        ShadowChoreographer.setPaused(true)
         val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
         val activity = controller.get()
         val model = ViewModelProvider(activity)[MainViewModel::class.java]
         activity.setContent { OpenDictateTheme(AppTheme.LIGHT) { content(model) } }
-        shadowOf(Looper.getMainLooper()).idle()
+        repeat(FRAMES) { shadowOf(Looper.getMainLooper()).idleFor(ShadowChoreographer.getFrameDelay()) }
         val view: View = activity.window.decorView
         val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
         view.draw(Canvas(bitmap))
@@ -153,5 +164,9 @@ class SettingsCaptureTest {
         file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         bitmap.recycle()
         controller.pause().stop().destroy()
+    }
+
+    private companion object {
+        const val FRAMES = 4
     }
 }

@@ -493,6 +493,17 @@
     <string name="button_bind_press_hint">Waiting for a press…</string>
     <string name="button_bind_key_done">%1$s is bound</string>
     <string name="button_bind_key_hint">Choose its gesture below. When its actions cannot start, it works as usual.</string>
+    <string name="hidden_button_setup_how">Button not responding?</string>
+    <string name="hidden_button_setup_title">Hidden buttons</string>
+    <string name="hidden_button_setup_intro">Android hides some buttons from apps, such as the Plus Key on OnePlus phones. OpenDictate finds such a button by the line it leaves in the system log. Log access is granted once, from a computer.</string>
+    <string name="hidden_button_step_debugging">Turn on USB debugging</string>
+    <string name="hidden_button_step_debugging_hint">In the phone’s settings, under Developer options</string>
+    <string name="hidden_button_step_connect">Connect the phone to a computer</string>
+    <string name="hidden_button_step_connect_hint">The computer needs adb from Android SDK Platform-Tools</string>
+    <string name="hidden_button_step_command">Run this command on the computer</string>
+    <string name="hidden_button_step_command_hint">Android may close OpenDictate. Open it again and choose “Another button”.</string>
+    <string name="hidden_button_setup_privacy">The log is read for a few seconds while you bind a button. After that, only lines with the button’s tag reach the app.</string>
+    <string name="hidden_button_setup_share">Share command</string>
     <string name="log_button_needs_access">Waiting for access to device logs</string>
     <string name="log_button_needs_access_notification">Open OpenDictate and allow access to device logs so the button works again.</string>
     <string name="log_button_learn_title">Bind a button</string>

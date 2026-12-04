@@ -265,7 +265,8 @@ A volume key's short press is replayed through `AudioManager`.
 
 A button from the system log serves buttons whose key events Android withholds
 from apps. It needs `READ_LOGS`, which the manifest declares but only adb can
-grant; the setting stays hidden until then and is off by default. Learning reads
+grant; until then the app only shows how to grant it, and nothing is bound by
+default. Learning reads
 the whole log in memory for a few seconds and keeps only the tag and text of the
 button's line; it also receives key events until two other buttons are pressed,
 to drop lines that every hardware button leaves. Afterwards logcat runs with that tag as its filter, so no other

@@ -118,6 +118,9 @@ internal object LogButton {
     fun isPermitted(context: Context): Boolean =
         context.checkSelfPermission(READ_LOGS) == PackageManager.PERMISSION_GRANTED
 
+    /** What the user runs on a computer to give this app log access; nothing on the phone can grant it. */
+    fun grantCommand(context: Context): String = "adb shell pm grant ${context.packageName} $READ_LOGS"
+
     fun attach(application: Application) {
         if (this.application != null) return
         this.application = application

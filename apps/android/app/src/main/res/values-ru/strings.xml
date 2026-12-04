@@ -490,6 +490,17 @@
     <string name="button_bind_press_hint">Жду нажатия…</string>
     <string name="button_bind_key_done">Кнопка «%1$s» привязана</string>
     <string name="button_bind_key_hint">Выберите для неё жест ниже. Когда её действия запустить нельзя, она работает как обычно.</string>
+    <string name="hidden_button_setup_how">Кнопка не отзывается?</string>
+    <string name="hidden_button_setup_title">Скрытые кнопки</string>
+    <string name="hidden_button_setup_intro">Некоторые кнопки, например Plus Key на OnePlus, Android скрывает от приложений. OpenDictate находит такую кнопку по её строке в системном журнале. Доступ к журналу выдаётся один раз, с компьютера.</string>
+    <string name="hidden_button_step_debugging">Включите отладку по USB</string>
+    <string name="hidden_button_step_debugging_hint">В настройках телефона, в разделе «Для разработчиков»</string>
+    <string name="hidden_button_step_connect">Подключите телефон к компьютеру</string>
+    <string name="hidden_button_step_connect_hint">На компьютере нужен adb из Android SDK Platform-Tools</string>
+    <string name="hidden_button_step_command">Выполните команду на компьютере</string>
+    <string name="hidden_button_step_command_hint">Android может закрыть OpenDictate. Откройте его снова и выберите «Другая кнопка».</string>
+    <string name="hidden_button_setup_privacy">Журнал читается несколько секунд, пока вы привязываете кнопку. Потом в приложение попадают только строки с тегом этой кнопки.</string>
+    <string name="hidden_button_setup_share">Поделиться командой</string>
     <string name="log_button_needs_access">Ждёт доступа к журналам устройства</string>
     <string name="log_button_needs_access_notification">Откройте OpenDictate и разрешите доступ к журналам устройства, чтобы кнопка снова работала.</string>
     <string name="log_button_learn_title">Привязка кнопки</string>

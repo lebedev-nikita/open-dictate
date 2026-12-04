@@ -1,5 +1,6 @@
 package com.opendictate.app.ui
 
+import android.content.Intent
 import android.os.Process
 import android.os.SystemClock
 import androidx.compose.foundation.layout.Column
@@ -7,9 +8,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.SmartButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
@@ -57,6 +60,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
@@ -74,6 +78,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import com.opendictate.app.model.LogButtonEdge
 import kotlinx.coroutines.Job
@@ -87,7 +92,8 @@ private enum class StepStatus { PENDING, ACTIVE, DONE }
  * Binds one hardware button. A button Android reports as a key is bound by its first press. With
  * adb-granted log access, a button Android hides is found in three visible steps: press it three
  * times, press both volume buttons so the app can tell it from them, then try it. The accessibility
- * service reports the keys and keeps the volume from changing meanwhile.
+ * service reports the keys and keeps the volume from changing meanwhile. Without log access the
+ * sheet offers the steps that grant it, and goes on by itself once they are done.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -98,7 +104,38 @@ internal fun ButtonBindSheet(
     actionNames: Map<ButtonAction, String>,
     doublePressWindowMs: Long,
     onBound: (PhoneButton) -> Unit,
+    onLogAccess: () -> Unit = {},
     onDismiss: () -> Unit,
+) {
+    var setupOpen by remember { mutableStateOf(false) }
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = SettingsSurface,
+    ) {
+        ButtonBind(accessibilityEnabled, logPermitted, bindings, actionNames, doublePressWindowMs, onBound,
+            onHiddenButtonSetup = { setupOpen = true }, onDismiss = onDismiss, paused = setupOpen)
+    }
+    if (setupOpen) {
+        HiddenButtonSetupSheet(onLogAccess = {
+            onLogAccess()
+            setupOpen = false
+        }) { setupOpen = false }
+    }
+}
+
+/** What [ButtonBindSheet] shows. While [paused], under the steps for a hidden button, no key is taken for the button. */
+@Composable
+internal fun ButtonBind(
+    accessibilityEnabled: Boolean,
+    logPermitted: Boolean,
+    bindings: ButtonBindings,
+    actionNames: Map<ButtonAction, String>,
+    doublePressWindowMs: Long,
+    onBound: (PhoneButton) -> Unit,
+    onHiddenButtonSetup: () -> Unit,
+    onDismiss: () -> Unit,
+    paused: Boolean = false,
 ) {
     var attempt by remember { mutableIntStateOf(0) }
     var state by remember { mutableStateOf<LogButtonLearner.State>(LogButtonLearner.State.AwaitingAccess) }
@@ -113,7 +150,8 @@ internal fun ButtonBindSheet(
         LogButton.learning = true
         onDispose { LogButton.learning = false }
     }
-    LaunchedEffect(attempt) {
+    LaunchedEffect(attempt, logPermitted, paused) {
+        if (paused) return@LaunchedEffect
         heard = 0
         otherKeys = emptySet()
         boundKey = null
@@ -200,82 +238,87 @@ internal fun ButtonBindSheet(
         state = LogButtonLearner.State.AwaitingAccess
         attempt++
     }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = SettingsSurface,
-    ) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.log_button_learn_title), Modifier.weight(1f).semantics { heading() },
-                    style = MaterialTheme.typography.headlineSmall)
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Outlined.Close, stringResource(R.string.action_cancel), tint = SettingsMuted)
-                }
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.log_button_learn_title), Modifier.weight(1f).semantics { heading() },
+                style = MaterialTheme.typography.headlineSmall)
+            IconButton(onClick = onDismiss) {
+                Icon(Icons.Outlined.Close, stringResource(R.string.action_cancel), tint = SettingsMuted)
             }
-            Spacer(Modifier.height(8.dp))
-            when {
-                key != null -> BoundKey(dictationKeyName(LocalContext.current.resources, key))
-                !logPermitted -> Column(Modifier.padding(vertical = 14.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
+        }
+        Spacer(Modifier.height(8.dp))
+        when {
+            key != null -> BoundKey(dictationKeyName(LocalContext.current.resources, key))
+            !logPermitted -> Column(Modifier.padding(top = 14.dp, bottom = if (accessibilityEnabled) 0.dp else 14.dp)) {
+                Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
                     Text(stringResource(R.string.button_bind_press), style = MaterialTheme.typography.bodyLarge)
                     Spacer(Modifier.height(6.dp))
                     if (accessibilityEnabled) StepNote(stringResource(R.string.button_bind_press_hint), busy = true)
                     else StepNote(stringResource(R.string.accessibility_enable_hint), error = true)
                 }
-                else -> {
-                    Step(1, if (othersReached) StepStatus.DONE else StepStatus.ACTIVE,
-                        stringResource(if (othersReached) R.string.log_button_step_press_done else R.string.log_button_step_press)) {
-                        when (state) {
-                            LogButtonLearner.State.AwaitingAccess -> StepNote(stringResource(R.string.log_button_learn_access), busy = true)
-                            LogButtonLearner.State.Calibrating -> StepNote(stringResource(R.string.log_button_learn_wait), busy = true)
-                            LogButtonLearner.State.Failed -> StepNote(stringResource(R.string.log_button_learn_failed), error = true)
-                            else -> PressDots(heard)
-                        }
-                    }
-                    SettingsDivider(startInset = 42.dp)
-                    Step(2, when {
-                        learned -> StepStatus.DONE
-                        othersReached -> StepStatus.ACTIVE
-                        else -> StepStatus.PENDING
-                    }, stringResource(if (learned) R.string.log_button_step_others_done else R.string.log_button_step_others)) {
-                        when {
-                            state == LogButtonLearner.State.Indistinct -> StepNote(stringResource(R.string.log_button_learn_indistinct), error = true)
-                            !accessibilityEnabled -> StepNote(stringResource(R.string.accessibility_enable_hint), error = true)
-                            else -> {
-                                StepNote(stringResource(R.string.log_button_step_others_hint))
-                                Spacer(Modifier.height(12.dp))
-                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    VolumeChip(stringResource(R.string.log_button_volume_up), DictationKeys.VOLUME_UP in otherKeys)
-                                    VolumeChip(stringResource(R.string.log_button_volume_down), DictationKeys.VOLUME_DOWN in otherKeys)
-                                }
-                            }
-                        }
-                    }
-                    SettingsDivider(startInset = 42.dp)
-                    Step(3, if (learned) StepStatus.ACTIVE else StepStatus.PENDING,
-                        stringResource(if (learned) R.string.log_button_step_try_active else R.string.log_button_step_try)) {
-                        learnedButton?.let { button ->
-                            TryPad(lastGesture, pressCount, button.gestures.associateWith { gesture ->
-                                bindings.actionFor(button, gesture)?.let(actionNames::getValue)
-                            })
-                        }
+                // A hidden button leaves this wait unanswered, so the way to bind one is offered beside it.
+                if (accessibilityEnabled) {
+                    Spacer(Modifier.height(8.dp))
+                    TextButton(onHiddenButtonSetup, Modifier.offset(x = (-12).dp)) {
+                        Icon(Icons.AutoMirrored.Outlined.HelpOutline, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.hidden_button_setup_how))
                     }
                 }
             }
-            Spacer(Modifier.height(16.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                verticalAlignment = Alignment.CenterVertically) {
-                when {
-                    key != null || learned -> {
-                        TextButton(restart) { Text(stringResource(R.string.log_button_rebind)) }
-                        Button(onDismiss) { Text(stringResource(R.string.settings_done)) }
+            else -> {
+                Step(1, if (othersReached) StepStatus.DONE else StepStatus.ACTIVE,
+                    stringResource(if (othersReached) R.string.log_button_step_press_done else R.string.log_button_step_press)) {
+                    when (state) {
+                        LogButtonLearner.State.AwaitingAccess -> StepNote(stringResource(R.string.log_button_learn_access), busy = true)
+                        LogButtonLearner.State.Calibrating -> StepNote(stringResource(R.string.log_button_learn_wait), busy = true)
+                        LogButtonLearner.State.Failed -> StepNote(stringResource(R.string.log_button_learn_failed), error = true)
+                        else -> PressDots(heard)
                     }
-                    failed -> {
-                        TextButton(onDismiss) { Text(stringResource(R.string.action_cancel)) }
-                        Button(restart) { Text(stringResource(R.string.log_button_retry)) }
-                    }
-                    else -> TextButton(onDismiss) { Text(stringResource(R.string.action_cancel)) }
                 }
+                SettingsDivider(startInset = 42.dp)
+                Step(2, when {
+                    learned -> StepStatus.DONE
+                    othersReached -> StepStatus.ACTIVE
+                    else -> StepStatus.PENDING
+                }, stringResource(if (learned) R.string.log_button_step_others_done else R.string.log_button_step_others)) {
+                    when {
+                        state == LogButtonLearner.State.Indistinct -> StepNote(stringResource(R.string.log_button_learn_indistinct), error = true)
+                        !accessibilityEnabled -> StepNote(stringResource(R.string.accessibility_enable_hint), error = true)
+                        else -> {
+                            StepNote(stringResource(R.string.log_button_step_others_hint))
+                            Spacer(Modifier.height(12.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                VolumeChip(stringResource(R.string.log_button_volume_up), DictationKeys.VOLUME_UP in otherKeys)
+                                VolumeChip(stringResource(R.string.log_button_volume_down), DictationKeys.VOLUME_DOWN in otherKeys)
+                            }
+                        }
+                    }
+                }
+                SettingsDivider(startInset = 42.dp)
+                Step(3, if (learned) StepStatus.ACTIVE else StepStatus.PENDING,
+                    stringResource(if (learned) R.string.log_button_step_try_active else R.string.log_button_step_try)) {
+                    learnedButton?.let { button ->
+                        TryPad(lastGesture, pressCount, button.gestures.associateWith { gesture ->
+                            bindings.actionFor(button, gesture)?.let(actionNames::getValue)
+                        })
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+            verticalAlignment = Alignment.CenterVertically) {
+            when {
+                key != null || learned -> {
+                    TextButton(restart) { Text(stringResource(R.string.log_button_rebind)) }
+                    Button(onDismiss) { Text(stringResource(R.string.settings_done)) }
+                }
+                failed -> {
+                    TextButton(onDismiss) { Text(stringResource(R.string.action_cancel)) }
+                    Button(restart) { Text(stringResource(R.string.log_button_retry)) }
+                }
+                else -> TextButton(onDismiss) { Text(stringResource(R.string.action_cancel)) }
             }
         }
     }
@@ -434,3 +477,68 @@ private fun GestureEffect(gesture: String, effect: String, current: Boolean) {
 private const val RECENT_LOG_LINES = 5_000
 private const val POLL_MS = 100L
 private const val READER_HANDOVER_MS = 1_000L
+
+/** The steps that give the app log access, which only adb grants, for a button Android hides. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HiddenButtonSetupSheet(onLogAccess: () -> Unit, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val currentOnLogAccess by rememberUpdatedState(onLogAccess)
+    // Where Android leaves the app running after the grant, binding goes on without reopening anything.
+    LaunchedEffect(Unit) {
+        while (!LogButton.isPermitted(context)) delay(ACCESS_POLL_MS)
+        currentOnLogAccess()
+    }
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = SettingsSurface,
+    ) {
+        HiddenButtonSetup(onDismiss)
+    }
+}
+
+/** What [HiddenButtonSetupSheet] shows: why a button stays silent and the adb command that lets the app find it. */
+@Composable
+internal fun HiddenButtonSetup(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val command = LogButton.grantCommand(context)
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.hidden_button_setup_title), Modifier.weight(1f).semantics { heading() },
+                style = MaterialTheme.typography.headlineSmall)
+            IconButton(onClick = onDismiss) {
+                Icon(Icons.Outlined.Close, stringResource(R.string.action_cancel), tint = SettingsMuted)
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(stringResource(R.string.hidden_button_setup_intro), style = MaterialTheme.typography.bodyMedium, color = SettingsMuted)
+        Spacer(Modifier.height(8.dp))
+        SetupStep(1, stringResource(R.string.hidden_button_step_debugging), stringResource(R.string.hidden_button_step_debugging_hint))
+        SettingsDivider(startInset = 42.dp)
+        SetupStep(2, stringResource(R.string.hidden_button_step_connect), stringResource(R.string.hidden_button_step_connect_hint))
+        SettingsDivider(startInset = 42.dp)
+        SetupStep(3, stringResource(R.string.hidden_button_step_command), stringResource(R.string.hidden_button_step_command_hint)) {
+            Spacer(Modifier.height(10.dp))
+            Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = SettingsInset) {
+                SelectionContainer {
+                    Text(command, Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, color = SettingsText)
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(stringResource(R.string.hidden_button_setup_privacy), style = MaterialTheme.typography.bodySmall, color = SettingsMuted)
+        Spacer(Modifier.height(16.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+            TextButton(onDismiss) { Text(stringResource(R.string.action_cancel)) }
+            Button({
+                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, command)
+                context.startActivity(Intent.createChooser(send, null))
+            }) { Text(stringResource(R.string.hidden_button_setup_share)) }
+        }
+    }
+}
+
+private const val ACCESS_POLL_MS = 1_000L
