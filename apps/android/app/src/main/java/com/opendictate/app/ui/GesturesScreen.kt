@@ -52,36 +52,42 @@ internal fun GesturesSheet(onDismiss: () -> Unit, mirrorGestures: Boolean = fals
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = SettingsSurface,
     ) {
-        Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-                .padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
-        ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.gestures_title),
-                    Modifier.weight(1f).semantics { heading() },
-                    style = MaterialTheme.typography.headlineSmall)
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Outlined.Close, stringResource(R.string.gestures_close), tint = SettingsMuted)
-                }
+        GesturesContent(onDismiss, mirrorGestures)
+    }
+}
+
+/** The sheet's content, apart from its window for pictures drawn on the JVM. */
+@Composable
+internal fun GesturesContent(onDismiss: () -> Unit, mirrorGestures: Boolean = false) {
+    Column(
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+            .padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.gestures_title),
+                Modifier.weight(1f).semantics { heading() },
+                style = MaterialTheme.typography.headlineSmall)
+            IconButton(onClick = onDismiss) {
+                Icon(Icons.Outlined.Close, stringResource(R.string.gestures_close), tint = SettingsMuted)
             }
-            Spacer(Modifier.height(12.dp))
-            GestureRow(ButtonGesture.HOLD, R.string.gestures_menu_action,
-                R.string.gestures_hold_hint, R.string.gestures_hold_description)
-            GuideDivider()
-            GestureRow(if (mirrorGestures) ButtonGesture.SWIPE_RIGHT else ButtonGesture.SWIPE_LEFT,
-                R.string.gestures_cancel_action,
-                if (mirrorGestures) R.string.gestures_cancel_right_hint else R.string.gestures_cancel_left_hint,
-                if (mirrorGestures) R.string.gestures_cancel_right_description else R.string.gestures_left_description,
-                active = true)
-            GuideDivider()
-            GestureRow(if (mirrorGestures) ButtonGesture.SWIPE_LEFT else ButtonGesture.SWIPE_RIGHT,
-                R.string.gestures_hide_action,
-                if (mirrorGestures) R.string.gestures_hide_left_hint else R.string.gestures_hide_right_hint,
-                if (mirrorGestures) R.string.gestures_dismiss_left_description else R.string.gestures_right_description)
-            Spacer(Modifier.height(20.dp))
-            Text(stringResource(R.string.gestures_keyboard_recovery),
-                style = MaterialTheme.typography.bodySmall, color = SettingsMuted)
         }
+        Spacer(Modifier.height(12.dp))
+        GestureRow(ButtonGesture.HOLD, R.string.gestures_menu_action,
+            R.string.gestures_hold_hint, R.string.gestures_hold_description)
+        GuideDivider()
+        GestureRow(if (mirrorGestures) ButtonGesture.SWIPE_RIGHT else ButtonGesture.SWIPE_LEFT,
+            R.string.gestures_cancel_action,
+            if (mirrorGestures) R.string.gestures_cancel_right_hint else R.string.gestures_cancel_left_hint,
+            if (mirrorGestures) R.string.gestures_cancel_right_description else R.string.gestures_left_description,
+            active = true)
+        GuideDivider()
+        GestureRow(if (mirrorGestures) ButtonGesture.SWIPE_LEFT else ButtonGesture.SWIPE_RIGHT,
+            R.string.gestures_hide_action,
+            if (mirrorGestures) R.string.gestures_hide_left_hint else R.string.gestures_hide_right_hint,
+            if (mirrorGestures) R.string.gestures_dismiss_left_description else R.string.gestures_right_description)
+        Spacer(Modifier.height(20.dp))
+        Text(stringResource(R.string.gestures_keyboard_recovery),
+            style = MaterialTheme.typography.bodySmall, color = SettingsMuted)
     }
 }
 
@@ -159,11 +165,11 @@ private fun SwipeChevrons(pointsLeft: Boolean) {
 
 @Composable
 private fun FloatingButtonPicture(drawable: Int) {
-    Surface(Modifier.size(52.dp * ILLUSTRATION_SCALE), shape = CircleShape, color = Color.White,
-        shadowElevation = 5.dp * ILLUSTRATION_SCALE) {
+    Surface(Modifier.size(52.dp * ILLUSTRATION_SCALE), shape = CircleShape, color = Color(SettingsOverlay.surface),
+        border = SettingsOverlayBorder, shadowElevation = 5.dp * ILLUSTRATION_SCALE) {
         Box(contentAlignment = Alignment.Center) {
             Image(painterResource(drawable), contentDescription = null, modifier = Modifier.size(24.dp * ILLUSTRATION_SCALE),
-                colorFilter = ColorFilter.tint(Color(0xFF080808)))
+                colorFilter = ColorFilter.tint(Color(SettingsOverlay.ink)))
         }
     }
 }

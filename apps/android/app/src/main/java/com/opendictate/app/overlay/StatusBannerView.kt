@@ -33,7 +33,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * The banner at the top of the screen: a white card with the session's badge and its stage. A tap
+ * The banner at the top of the screen: a card in the app's theme with the session's badge and its stage. A tap
  * finishes the recording; a swipe up or aside cancels the session.
  */
 @SuppressLint("ViewConstructor")
@@ -49,26 +49,22 @@ class StatusBannerView(
         maxLines = 1
         ellipsize = TextUtils.TruncateAt.END
         includeFontPadding = false
-        setTextColor(INK)
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     }
+    private val stopIcon = icon(R.drawable.ic_stop_rounded_24)
+    private val stopBackground = GradientDrawable().apply { shape = GradientDrawable.OVAL }
     private val stopButton = ImageView(context).apply {
-        setImageDrawable(icon(R.drawable.ic_stop_rounded_24).apply { setTint(INK) })
-        background = GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            setColor(STOP_BACKGROUND)
-        }
+        setImageDrawable(stopIcon)
+        background = stopBackground
         val inset = dp(7)
         setPadding(inset, inset, inset, inset)
     }
+    private val cardBackground = GradientDrawable().apply { cornerRadius = CORNER_DP * density }
     private val card = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        background = GradientDrawable().apply {
-            setColor(Color.WHITE)
-            cornerRadius = CORNER_DP * density
-        }
+        background = cardBackground
         elevation = 6f * density
         minimumHeight = dp(MIN_HEIGHT_DP)
         setPadding(dp(4), dp(4), dp(12), dp(4))
@@ -79,6 +75,13 @@ class StatusBannerView(
     private var swipeArmed = false
     /** Fading out after a dismissal: a touch must not bring the card back. */
     private var leaving = false
+
+    var palette: OverlayPalette = OverlayPalette.LIGHT
+        set(value) {
+            if (field == value) return
+            field = value
+            applyPalette()
+        }
 
     var content: StatusBanner = StatusBanner(StatusBannerKind.DICTATION, StatusBannerStage.LISTENING)
         set(value) {
@@ -103,7 +106,17 @@ class StatusBannerView(
         isClickable = true
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
         accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
+        applyPalette()
         render()
+    }
+
+    private fun applyPalette() {
+        cardBackground.setColor(palette.surface)
+        cardBackground.setStroke(if (Color.alpha(palette.outline) == 0) 0 else dp(1), palette.outline)
+        title.setTextColor(palette.ink)
+        stopIcon.setTint(palette.ink)
+        stopBackground.setColor(palette.stopSurface)
+        badge.palette = palette
     }
 
     fun appear() {
@@ -225,8 +238,6 @@ class StatusBannerView(
         private const val STOP_DP = 32
         private const val PRESSED_SCALE = 0.98f
         private const val FADED_ALPHA = 0.6f
-        val INK = Color.rgb(8, 8, 8)
-        private val STOP_BACKGROUND = Color.rgb(238, 238, 238)
 
         fun titleOf(content: StatusBanner): Int = when (content.stage) {
             StatusBannerStage.LISTENING -> when (content.kind) {
@@ -242,17 +253,24 @@ class StatusBannerView(
     }
 }
 
-/** A black disc with the session's icon: it pulses while listening and spins while working. */
+/** A disc in the card's ink with the session's icon: it pulses while listening and spins while working. */
 private class StatusBadgeView(context: Context) : View(context) {
     private val density = resources.displayMetrics.density
-    private val disc = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = StatusBannerView.INK }
-    private val halo = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = StatusBannerView.INK }
+    private val disc = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val halo = Paint(Paint.ANTI_ALIAS_FLAG)
     private val spinner = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
         strokeWidth = 2f * density
-        color = Color.WHITE
     }
+    var palette: OverlayPalette = OverlayPalette.LIGHT
+        set(value) {
+            field = value
+            disc.color = value.badge
+            halo.color = value.badge
+            spinner.color = value.badgeInk
+            invalidate()
+        }
     private val icons = mutableMapOf<Int, Drawable>()
     private var iconResource = R.drawable.ic_mic_chatgpt_24
     private var listening = true
@@ -283,7 +301,7 @@ private class StatusBadgeView(context: Context) : View(context) {
         canvas.drawCircle(centerX, centerY, radius, disc)
         val iconSize = ((if (working) 14 else 18) * density).roundToInt()
         val icon = icons.getOrPut(iconResource) { requireNotNull(ContextCompat.getDrawable(context, iconResource)).mutate() }
-        icon.setTint(Color.WHITE)
+        icon.setTint(palette.badgeInk)
         val left = (centerX - iconSize / 2f).roundToInt()
         val top = (centerY - iconSize / 2f).roundToInt()
         icon.setBounds(left, top, left + iconSize, top + iconSize)

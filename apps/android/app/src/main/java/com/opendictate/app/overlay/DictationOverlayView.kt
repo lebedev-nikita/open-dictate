@@ -83,6 +83,10 @@ class DictationOverlayView(
 
     fun render(state: DictationState) = dictationButton.render(state)
 
+    fun setPalette(palette: OverlayPalette) {
+        dictationButton.palette = palette
+    }
+
     /** Without a line for the focused field, a long press opens nothing. */
     fun setMenuState(available: Boolean, expanded: Boolean) {
         dictationButton.setMenuState(available = available, expanded = expanded)
@@ -106,6 +110,7 @@ class DictationOverlayMenuView(
     private val views = mutableMapOf<String, OverlayMenuActionView>()
     private var alternatePostProcessingEnabled = true
     private var lastState = DictationState()
+    private var palette = OverlayPalette.LIGHT
 
     init {
         isHorizontalScrollBarEnabled = false
@@ -131,6 +136,7 @@ class DictationOverlayMenuView(
         views.keys.retainAll(items.map { it.key }.toSet())
         items.forEachIndexed { index, item ->
             val view = views[item.key]?.takeIf { it.item == item } ?: createView(item).also { views[item.key] = it }
+            view.palette = palette
             view.render(lastState)
             // Lines fill the window, which is the menu's width.
             actions.addView(view, LinearLayout.LayoutParams(
@@ -143,6 +149,12 @@ class DictationOverlayMenuView(
     fun render(state: DictationState) {
         lastState = state
         views.values.forEach { it.render(state) }
+    }
+
+    fun setPalette(palette: OverlayPalette) {
+        if (this.palette == palette) return
+        this.palette = palette
+        views.values.forEach { it.palette = palette }
     }
 
     fun setPrimaryPostProcessingEnabled(enabled: Boolean) {
@@ -195,17 +207,25 @@ private class OverlayPrimaryActionView(
             field = value
             updateContentDescription()
         }
+    var palette: OverlayPalette = OverlayPalette.LIGHT
+        set(value) {
+            if (field == value) return
+            field = value
+            outline.color = value.outline
+            invalidate()
+        }
     private val density = resources.displayMetrics.density
     private val idleIcon = icon(R.drawable.ic_mic_chatgpt_24)
     private val stopIcon = icon(R.drawable.ic_stop_rounded_24)
     private val closeIcon = icon(R.drawable.ic_close_rounded_24)
     private val transcriptionIcon = icon(R.drawable.ic_speech_to_text_rounded_24)
     private val textProcessingIcon = icon(R.drawable.ic_auto_fix_high_rounded_24)
-    private val dictationColor = Color.rgb(8, 8, 8)
-    private val transformationColor = Color.rgb(8, 8, 8)
-    private val idleBackgroundColor = Color.WHITE
-    private val cancelBackgroundColor = Color.rgb(38, 38, 38)
-    private val background = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = idleBackgroundColor }
+    private val background = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val outline = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = density
+        color = palette.outline
+    }
     private val spinner = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
@@ -312,17 +332,21 @@ private class OverlayPrimaryActionView(
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val cancelProgress = OverlaySwipeToCancel.progress(cancelDragOffsetPx, density)
-        background.color = blendColor(idleBackgroundColor, cancelBackgroundColor, cancelProgress)
+        background.color = blendColor(palette.surface, palette.cancelSurface, cancelProgress)
         val inset = (width - visibleDiameterPx) / 2f
         bounds.set(inset, inset, inset + visibleDiameterPx, inset + visibleDiameterPx)
         canvas.drawRoundRect(bounds, visibleDiameterPx / 2f, visibleDiameterPx / 2f, background)
+        if (Color.alpha(palette.outline) != 0 && cancelProgress == 0f) {
+            bounds.inset(outline.strokeWidth / 2f, outline.strokeWidth / 2f)
+            canvas.drawOval(bounds, outline)
+        }
         val active = isActionActive()
         val isDraggingToCancel = active && cancelDragOffsetPx > touchSlop
         when {
             isDraggingToCancel -> drawIcon(
                 canvas,
                 closeIcon,
-                if (cancelArmed) Color.WHITE else Color.rgb(8, 8, 8),
+                if (cancelArmed) palette.cancelInk else palette.ink,
             )
             phase.isProcessing -> {
                 drawSpinner(canvas)
@@ -331,8 +355,8 @@ private class OverlayPrimaryActionView(
                 } else textProcessingIcon, activeColor())
             }
             active -> drawIcon(canvas, stopIcon, activeColor())
-            menuExpanded -> drawIcon(canvas, closeIcon, dictationColor)
-            else -> drawIcon(canvas, idleIcon, dictationColor)
+            menuExpanded -> drawIcon(canvas, closeIcon, palette.ink)
+            else -> drawIcon(canvas, idleIcon, palette.ink)
         }
     }
 
@@ -561,11 +585,7 @@ private class OverlayPrimaryActionView(
 
     private fun isActionActive(): Boolean = phase.isActive
 
-    private fun activeColor(): Int = if (operation == DictationOperation.TRANSFORMATION) {
-        transformationColor
-    } else {
-        dictationColor
-    }
+    private fun activeColor(): Int = palette.ink
 
     private fun setCancelDragOffset(value: Float) {
         if (cancelDragOffsetPx == value) return
@@ -639,8 +659,21 @@ private class OverlayMenuActionView(
         ContextCompat.getDrawable(context, iconResource),
     ).mutate()
     private val background = Paint(Paint.ANTI_ALIAS_FLAG)
+    var palette: OverlayPalette = OverlayPalette.LIGHT
+        set(value) {
+            if (field == value) return
+            field = value
+            labelPaint.color = value.ink
+            outline.color = value.outline
+            invalidate()
+        }
+    private val outline = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = density
+        color = palette.outline
+    }
     private val labelPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.rgb(8, 8, 8)
+        color = palette.ink
         textSize = TypedValue.applyDimension(
             TypedValue.COMPLEX_UNIT_SP,
             14f,
@@ -697,18 +730,19 @@ private class OverlayMenuActionView(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        background.color = if (isPressed) {
-            Color.rgb(227, 227, 227)
-        } else {
-            Color.WHITE
-        }
+        background.color = if (isPressed) palette.pressedSurface else palette.surface
         bounds.set(0f, 0f, width.toFloat(), height.toFloat())
         canvas.drawRoundRect(bounds, 14f * density, 14f * density, background)
+        if (Color.alpha(palette.outline) != 0) {
+            val half = outline.strokeWidth / 2f
+            bounds.inset(half, half)
+            canvas.drawRoundRect(bounds, 14f * density - half, 14f * density - half, outline)
+        }
 
         val iconSize = (ICON_SIZE_DP * density).roundToInt()
         val iconLeft = (MENU_START_PADDING_DP * density).roundToInt()
         val iconTop = (height - iconSize) / 2
-        icon.setTint(Color.rgb(8, 8, 8))
+        icon.setTint(palette.ink)
         icon.setBounds(iconLeft, iconTop, iconLeft + iconSize, iconTop + iconSize)
         icon.draw(canvas)
 

@@ -65,94 +65,105 @@ internal fun DictationButtonAppearanceSheet(
     onChange: (DictationButtonAppearance) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val diameter = stringResource(R.string.dictation_button_pixels,
-        appearance.diameterPx(LocalDensity.current.density))
-    val sizeLabel = stringResource(R.string.dictation_button_size)
-    val previewLabel = stringResource(R.string.dictation_button_preview)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = SettingsSurface,
     ) {
-        Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-                .padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-        ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.dictation_button_appearance_title),
-                    Modifier.weight(1f).semantics { heading() },
-                    style = MaterialTheme.typography.headlineSmall)
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Outlined.Close, stringResource(R.string.dictation_button_appearance_close),
-                        tint = SettingsMuted)
-                }
+        DictationButtonAppearanceContent(appearance, onChange, onDismiss)
+    }
+}
+
+/** The sheet's content, apart from its window for pictures drawn on the JVM. */
+@Composable
+internal fun DictationButtonAppearanceContent(
+    appearance: DictationButtonAppearance,
+    onChange: (DictationButtonAppearance) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val diameter = stringResource(R.string.dictation_button_pixels,
+        appearance.diameterPx(LocalDensity.current.density))
+    val sizeLabel = stringResource(R.string.dictation_button_size)
+    val previewLabel = stringResource(R.string.dictation_button_preview)
+    Column(
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+            .padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.dictation_button_appearance_title),
+                Modifier.weight(1f).semantics { heading() },
+                style = MaterialTheme.typography.headlineSmall)
+            IconButton(onClick = onDismiss) {
+                Icon(Icons.Outlined.Close, stringResource(R.string.dictation_button_appearance_close),
+                    tint = SettingsMuted)
             }
-            Surface(shape = RoundedCornerShape(12.dp), color = SettingsInset) {
-                Box(Modifier.fillMaxWidth().height(112.dp).padding(horizontal = 14.dp)
-                    .semantics { contentDescription = previewLabel; stateDescription = diameter },
-                    contentAlignment = when (appearance.position) {
-                        DictationButtonPosition.LEFT -> AbsoluteAlignment.CenterLeft
-                        DictationButtonPosition.RIGHT -> AbsoluteAlignment.CenterRight
-                    }) {
-                    Surface(Modifier.size(appearance.diameterDp.dp), shape = CircleShape,
-                        color = Color.White, shadowElevation = 5.dp) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(painterResource(R.drawable.ic_mic_chatgpt_24), null,
-                                Modifier.size((appearance.diameterDp * 24f / DictationButtonAppearance.DEFAULT_DIAMETER_DP).dp),
-                                tint = Color(0xFF080808))
-                        }
+        }
+        // A dark app's screen in the dark theme: the button floats over apps, not over the sheet.
+        Surface(shape = RoundedCornerShape(12.dp), color = if (SettingsOverlayBorder != null) SettingsCanvas else SettingsInset) {
+            Box(Modifier.fillMaxWidth().height(112.dp).padding(horizontal = 14.dp)
+                .semantics { contentDescription = previewLabel; stateDescription = diameter },
+                contentAlignment = when (appearance.position) {
+                    DictationButtonPosition.LEFT -> AbsoluteAlignment.CenterLeft
+                    DictationButtonPosition.RIGHT -> AbsoluteAlignment.CenterRight
+                }) {
+                Surface(Modifier.size(appearance.diameterDp.dp), shape = CircleShape,
+                    color = Color(SettingsOverlay.surface), border = SettingsOverlayBorder, shadowElevation = 5.dp) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(painterResource(R.drawable.ic_mic_chatgpt_24), null,
+                            Modifier.size((appearance.diameterDp * 24f / DictationButtonAppearance.DEFAULT_DIAMETER_DP).dp),
+                            tint = Color(SettingsOverlay.ink))
                     }
                 }
             }
-            Column {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(sizeLabel, style = MaterialTheme.typography.bodyMedium)
-                    Text(diameter, style = MaterialTheme.typography.bodyMedium)
-                }
-                Slider(
-                    value = appearance.diameterDp.toFloat(),
-                    onValueChange = { onChange(appearance.copy(diameterDp = it.roundToInt())) },
-                    valueRange = DictationButtonAppearance.MIN_DIAMETER_DP.toFloat()..
-                        DictationButtonAppearance.MAX_DIAMETER_DP.toFloat(),
-                    modifier = Modifier.fillMaxWidth().semantics {
-                        contentDescription = sizeLabel
-                        stateDescription = diameter
-                    },
-                )
+        }
+        Column {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(sizeLabel, style = MaterialTheme.typography.bodyMedium)
+                Text(diameter, style = MaterialTheme.typography.bodyMedium)
             }
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val positionLabel = stringResource(R.string.dictation_button_position)
-                if (maxWidth < (300 * LocalDensity.current.fontScale).dp) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(positionLabel, style = MaterialTheme.typography.bodyMedium)
-                        PositionChoices(appearance, onChange, Modifier.fillMaxWidth())
-                    }
-                } else {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(positionLabel, style = MaterialTheme.typography.bodyMedium)
-                        PositionChoices(appearance, onChange, Modifier.width(192.dp))
-                    }
+            Slider(
+                value = appearance.diameterDp.toFloat(),
+                onValueChange = { onChange(appearance.copy(diameterDp = it.roundToInt())) },
+                valueRange = DictationButtonAppearance.MIN_DIAMETER_DP.toFloat()..
+                    DictationButtonAppearance.MAX_DIAMETER_DP.toFloat(),
+                modifier = Modifier.fillMaxWidth().semantics {
+                    contentDescription = sizeLabel
+                    stateDescription = diameter
+                },
+            )
+        }
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val positionLabel = stringResource(R.string.dictation_button_position)
+            if (maxWidth < (300 * LocalDensity.current.fontScale).dp) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(positionLabel, style = MaterialTheme.typography.bodyMedium)
+                    PositionChoices(appearance, onChange, Modifier.fillMaxWidth())
+                }
+            } else {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(positionLabel, style = MaterialTheme.typography.bodyMedium)
+                    PositionChoices(appearance, onChange, Modifier.width(192.dp))
                 }
             }
-            Text(stringResource(R.string.settings_saved_automatically),
-                style = MaterialTheme.typography.bodySmall, color = SettingsMuted)
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 0.5.dp)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(
-                    onClick = { onChange(DictationButtonAppearance()) },
-                    enabled = appearance != DictationButtonAppearance(),
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) {
-                    Icon(Icons.Outlined.Replay, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.dictation_button_reset))
-                }
-                Button(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text(stringResource(R.string.settings_done))
-                }
+        }
+        Text(stringResource(R.string.settings_saved_automatically),
+            style = MaterialTheme.typography.bodySmall, color = SettingsMuted)
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 0.5.dp)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween) {
+            TextButton(
+                onClick = { onChange(DictationButtonAppearance()) },
+                enabled = appearance != DictationButtonAppearance(),
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) {
+                Icon(Icons.Outlined.Replay, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.dictation_button_reset))
+            }
+            Button(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.settings_done))
             }
         }
     }
