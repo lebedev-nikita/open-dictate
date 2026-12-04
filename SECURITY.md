@@ -19,7 +19,9 @@ instructions plus configured value-format examples directly to OpenAI through Re
 Only the session’s selected speech languages contribute bundled language-specific
 examples; automatic detection sends no such examples. Generated prompts remain
 request-only and never enter synchronization or history. It is
-available after ordinary Accurate dictation and Accurate retranscription on both platforms;
+available after ordinary Accurate dictation and Accurate retranscription on both platforms,
+and after Android On device dictation, whose recognized text (never its audio) then
+leaves the phone; without a text route that text is kept unprocessed;
 voice-edit commands skip it. Settings are captured at session start. Disabled
 post-processing or no enabled rules makes no additional request. Failures retain
 the original transcript and display a curated warning; cancellation still prevents
@@ -313,7 +315,8 @@ The On device mode uses ML Kit GenAI speech recognition
 package visibility for AICore and Google Text-to-Speech. Microphone PCM reaches
 the recognizer through an in-memory pipe; the only file is the existing retry
 recording. Recognizer failures become fixed error reasons, and their messages are
-not kept. Text requests go to the OpenAI text model, or to the own text API when it is on. ML Kit's datatransport
+not kept. Text requests, including post-processing of On device dictation, go to the
+OpenAI text model, or to the own text API when it is on. ML Kit's datatransport
 backend (`TransportBackendDiscovery`) is removed from the merged manifest, so its
 usage statistics are dropped instead of uploaded; recheck this after every ML Kit
 update.

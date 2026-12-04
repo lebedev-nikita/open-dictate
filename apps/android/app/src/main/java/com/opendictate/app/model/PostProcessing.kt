@@ -13,7 +13,7 @@ data class PostProcessingSettings(
     val formatValues: Boolean = false,
     val formats: ValueFormatting? = null,
 ) {
-    fun forMode(mode: TranscriptionModel): PostProcessingSettings = if (mode == TranscriptionModel.ACCURATE) this else copy(enabled = false)
+    fun forMode(mode: TranscriptionModel): PostProcessingSettings = if (mode.postProcesses) this else copy(enabled = false)
     val hasValueFormatting: Boolean get() = formatValues && formats?.hasEnabledTypes == true
     val effectivePrompt: String get() = prompt(emptyList())
     fun prompt(languages: Collection<String>): String = buildList {

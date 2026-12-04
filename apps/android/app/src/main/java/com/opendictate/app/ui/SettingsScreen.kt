@@ -335,8 +335,22 @@ internal fun SettingsScreen(
                                     style = MaterialTheme.typography.bodySmall, color = SettingsMuted)
                             }
                             SettingsDivider()
-                            // The two models the user pays for sit together, so neither one's cost is a surprise. The row names
-                            // the plan or the own API once one takes the requests; the key, the default, goes unnamed.
+                            ActionRow(Icons.Outlined.Language, stringResource(R.string.dictation_languages_title),
+                                state.languages.summary(), { languagesOpen = true })
+                            SettingsDivider()
+                            ActionRow(Icons.AutoMirrored.Outlined.MenuBook, stringResource(R.string.settings_dictionary),
+                                if (state.prompt.isBlank()) stringResource(R.string.settings_dictionary_empty)
+                                else stringResource(R.string.settings_dictionary_count, state.prompt.lineSequence().count { it.isNotBlank() }),
+                                { viewModel.sortPrompt(); dictionaryOpen = true })
+                            SettingsDivider()
+                            ActionRow(Icons.Outlined.FindReplace, stringResource(R.string.replacements_title),
+                                stringResource(R.string.replacements_summary, replacements.document.rules.size), { replacementsOpen = true })
+                        }
+
+                        // The text model and what it does to dictated text. The row names the plan or the own API once one
+                        // takes the requests; the key, the default, goes unnamed.
+                        SectionTitle(stringResource(R.string.settings_text_processing))
+                        SettingsGroup {
                             val route = state.textRoute(chatGPT.connected)
                             Box(Modifier.target(SettingsPlace.TEXT_MODEL)) {
                                 InfoRow(Icons.Outlined.AutoAwesome,
@@ -349,18 +363,8 @@ internal fun SettingsScreen(
                                         null -> R.string.text_model_missing_hint
                                     }))
                             }
-                            SettingsDivider()
-                            ActionRow(Icons.Outlined.Language, stringResource(R.string.dictation_languages_title),
-                                state.languages.summary(), { languagesOpen = true })
-                            SettingsDivider()
-                            ActionRow(Icons.AutoMirrored.Outlined.MenuBook, stringResource(R.string.settings_dictionary),
-                                if (state.prompt.isBlank()) stringResource(R.string.settings_dictionary_empty)
-                                else stringResource(R.string.settings_dictionary_count, state.prompt.lineSequence().count { it.isNotBlank() }),
-                                { viewModel.sortPrompt(); dictionaryOpen = true })
-                            SettingsDivider()
-                            ActionRow(Icons.Outlined.FindReplace, stringResource(R.string.replacements_title),
-                                stringResource(R.string.replacements_summary, replacements.document.rules.size), { replacementsOpen = true })
-                            if (state.model == TranscriptionModel.ACCURATE) {
+                            // Live has no final pass to post-process.
+                            if (state.model.postProcesses) {
                                 SettingsDivider()
                                 ActionRow(Icons.Outlined.Spellcheck, stringResource(R.string.postprocessing_title),
                                     stringResource(if (state.postProcessing.enabled) R.string.postprocessing_summary_on

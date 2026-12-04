@@ -198,6 +198,7 @@
     <string name="settings_listening">Слушаю</string>
     <string name="settings_processing">Подготовка текста…</string>
     <string name="settings_dictation">Диктовка</string>
+    <string name="settings_text_processing">Обработка текста</string>
     <string name="settings_button">Кнопка и меню</string>
     <string name="settings_accounts">Аккаунты</string>
     <string name="settings_search_text_model">Текстовая модель</string>

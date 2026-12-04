@@ -11,6 +11,12 @@ enum class TranscriptionModel(val apiName: String) {
     /** Text appears while the user speaks, so cancelling must restore the field. */
     val streamsPartials: Boolean get() = this != ACCURATE
 
+    /**
+     * Post-processing rewrites the final text after the user stops. Live sends its text to OpenAI as
+     * it is spoken and has no final pass; the phone's recognizer has one, like Accurate.
+     */
+    val postProcesses: Boolean get() = this != LIVE
+
     companion object {
         /** Reads the synced Live/Accurate choice, which never holds the local on-device mode. */
         fun fromStored(value: String?): TranscriptionModel =

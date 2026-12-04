@@ -322,10 +322,13 @@ class DictationForegroundService : Service() {
                             publishProcessingStage(sessionId, operation, model, DictationProcessingStage.POST_PROCESSING)
                         }
                         diagnostics.stage(ErrorStage.POST_PROCESSING, textErrorRoute, textProcessingModel)
-                        // Only the Accurate path post-processes, and it always has a key, so a text route.
+                        // Accurate always has a key, so a text route; on-device dictation may have none and keeps its words.
                         val timed = measureRequest(SystemClock::elapsedRealtime) {
-                            if (!postProcessing.shouldProcess) PostProcessingResult(transcript)
-                            else apiClient.postProcess(requireNotNull(textRoute), transcript, postProcessing, languages, textProcessingModel, textProcessingServiceTier)
+                            when {
+                                !postProcessing.shouldProcess -> PostProcessingResult(transcript)
+                                textRoute == null -> PostProcessingResult(transcript, DictationError.MissingApiKey)
+                                else -> apiClient.postProcess(textRoute, transcript, postProcessing, languages, textProcessingModel, textProcessingServiceTier)
+                            }
                         }
                         if (postProcessing.shouldProcess) postProcessingMillis = timed.milliseconds
                         val processed = timed.value

@@ -59,19 +59,19 @@ import com.opendictate.app.model.ButtonGesture
 import com.opendictate.app.model.SettingsEntry
 import com.opendictate.app.model.SettingsPlace
 import com.opendictate.app.model.SettingsPlace.*
-import com.opendictate.app.model.TranscriptionModel
 import com.opendictate.app.overlay.OverlayPalette
 
 /**
  * Every setting the search finds, in the order the settings screen shows them. Settings on the
  * screens behind a row carry that row in their path and open its screen. A setting the screen hides
- * in the current state, such as post-processing outside the accurate mode, is left out too.
+ * in the current state, such as post-processing in the Live mode, is left out too.
  */
 @Composable
 internal fun settingsEntries(state: MainUiState): List<SettingsEntry> {
     @Composable fun s(id: Int) = stringResource(id)
     val setup = s(R.string.settings_search_getting_started)
     val dictation = s(R.string.settings_dictation)
+    val textProcessing = s(R.string.settings_text_processing)
     val button = s(R.string.settings_button)
     val overlay = s(R.string.floating_button_title)
     val phoneButtons = s(R.string.dictation_key_title)
@@ -91,9 +91,6 @@ internal fun settingsEntries(state: MainUiState): List<SettingsEntry> {
             s(R.string.settings_search_terms_dictation_model), s(R.string.dictation_model_on_device),
             s(R.string.model_accurate_description), s(R.string.model_live_description),
             s(R.string.model_on_device_description)).joinToString(" ")))
-        // The plan and the own API decide how text requests travel, so words about the text model find them too.
-        val textTerms = s(R.string.settings_search_terms_text_model)
-        add(SettingsEntry(TEXT_MODEL, s(R.string.settings_search_text_model), listOf(dictation), textTerms))
         add(SettingsEntry(LANGUAGES, s(R.string.dictation_languages_title), listOf(dictation),
             s(R.string.dictation_languages_automatic)))
         add(SettingsEntry(DICTIONARY, dictionary, listOf(dictation),
@@ -102,9 +99,13 @@ internal fun settingsEntries(state: MainUiState): List<SettingsEntry> {
             s(R.string.dictionary_selection_action_subtitle)))
         add(SettingsEntry(REPLACEMENTS, s(R.string.replacements_title), listOf(dictation),
             s(R.string.settings_search_terms_replacements)))
-        if (state.model == TranscriptionModel.ACCURATE) {
-            add(SettingsEntry(POST_PROCESSING, postProcessing, listOf(dictation)))
-            val inPostProcessing = listOf(dictation, postProcessing)
+
+        // The plan and the own API decide how text requests travel, so words about the text model find them too.
+        val textTerms = s(R.string.settings_search_terms_text_model)
+        add(SettingsEntry(TEXT_MODEL, s(R.string.settings_search_text_model), listOf(textProcessing), textTerms))
+        if (state.model.postProcesses) {
+            add(SettingsEntry(POST_PROCESSING, postProcessing, listOf(textProcessing)))
+            val inPostProcessing = listOf(textProcessing, postProcessing)
             add(SettingsEntry(POST_PROCESSING, s(R.string.postprocessing_default_enabled), inPostProcessing))
             add(SettingsEntry(POST_PROCESSING, s(R.string.postprocessing_punctuation), inPostProcessing))
             add(SettingsEntry(POST_PROCESSING, s(R.string.postprocessing_values), inPostProcessing))

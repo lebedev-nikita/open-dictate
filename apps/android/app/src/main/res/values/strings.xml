@@ -201,6 +201,7 @@
     <string name="settings_listening">Listening</string>
     <string name="settings_processing">Preparing your text…</string>
     <string name="settings_dictation">Dictation</string>
+    <string name="settings_text_processing">Text processing</string>
     <string name="settings_button">Button and menu</string>
     <string name="settings_accounts">Accounts</string>
     <string name="settings_search_text_model">Text model</string>
