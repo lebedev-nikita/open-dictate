@@ -106,14 +106,13 @@ data class OverlayPalette(
             edgeGlow = 0x47FFFFFF,
         )
 
+        /** Dark glass has no lit rim: a bright line around black glass frames it; the glow alone shapes its edge. */
         private val GLASS_DARK = DARK.copy(
             surface = 0x8C080808.toInt(),
             pressedSurface = 0x1FFFFFFF,
             outline = 0,
             stopSurface = 0x2EFFFFFF,
             glass = true,
-            rimTop = 0x70FFFFFF,
-            rimBottom = 0x2EFFFFFF,
             sheen = 0x12FFFFFF,
             edgeGlow = 0x24FFFFFF,
         )

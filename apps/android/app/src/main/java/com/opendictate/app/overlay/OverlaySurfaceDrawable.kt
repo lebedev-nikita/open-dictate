@@ -66,7 +66,7 @@ internal class OverlaySurfacePainter(private val density: Float) {
             stroke.color = palette.outline
             strokeInside(canvas, bounds, radius, stroke.strokeWidth / 2f, stroke)
         }
-        if (Color.alpha(palette.rimTop) == 0) return
+        if (!palette.translucent) return
         if (litPalette != palette || lit != bounds) {
             sheen.shader = LinearGradient(0f, bounds.top, 0f, bounds.top + bounds.height() * SHEEN_HEIGHT,
                 palette.sheen, palette.sheen and 0x00FFFFFF, Shader.TileMode.CLAMP)
@@ -78,16 +78,17 @@ internal class OverlaySurfacePainter(private val density: Float) {
             lit.set(bounds)
         }
         canvas.drawRoundRect(bounds, radius, radius, sheen)
-        val edge = if (Color.alpha(palette.outline) != 0) stroke.strokeWidth else 0f
+        val rimmed = Color.alpha(palette.rimTop) != 0
+        val edge = (if (Color.alpha(palette.outline) != 0) stroke.strokeWidth else 0f) + (if (rimmed) rim.strokeWidth else 0f)
         // One pixel at a time, so the glow has no step: a band of one strength reads as a second border.
         val steps = (GLOW_DP * density).toInt()
         val peak = Color.alpha(palette.edgeGlow)
         for (step in 0 until steps) {
             val fade = 1f - step / steps.toFloat()
             glow.color = palette.edgeGlow and 0x00FFFFFF or ((peak * fade * fade / 2f).toInt() shl 24)
-            strokeInside(canvas, bounds, radius, edge + rim.strokeWidth + step + 0.5f, glow)
+            strokeInside(canvas, bounds, radius, edge + step + 0.5f, glow)
         }
-        strokeInside(canvas, bounds, radius, edge + rim.strokeWidth / 2f, rim)
+        if (rimmed) strokeInside(canvas, bounds, radius, edge - rim.strokeWidth / 2f, rim)
     }
 
     private fun strokeInside(canvas: Canvas, bounds: RectF, radius: Float, inset: Float, paint: Paint) {
@@ -96,10 +97,11 @@ internal class OverlaySurfacePainter(private val density: Float) {
     }
 
     private companion object {
-        // Faint and wide: a tight dark shadow rings the glass like the edge of a coin.
+        // Wide, so it does not ring the glass like the edge of a coin, and dense enough to lift light
+        // glass off a light app, where its white rim does not show.
         const val SHADOW_RADIUS_DP = 8f
         const val SHADOW_OFFSET_DP = 2f
-        val SHADOW_COLOR = Color.argb(26, 0, 0, 0)
+        val SHADOW_COLOR = Color.argb(60, 0, 0, 0)
         const val GLOW_DP = 7f
         /** How far down the glass the light on its upper half reaches. */
         const val SHEEN_HEIGHT = 0.55f
