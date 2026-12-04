@@ -5,7 +5,9 @@ package com.opendictate.app.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -13,10 +15,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.BlurOn
 import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -32,6 +34,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.opendictate.app.R
 import com.opendictate.app.OpenDictateApplication
+import com.opendictate.app.model.AppFilter
+import com.opendictate.app.model.AppFilterMode
 import com.opendictate.app.model.DictationButtonAppearance
 import com.opendictate.app.overlay.OverlayPalette
 
@@ -64,7 +68,21 @@ internal fun rememberGlassSupport(sdk: Int = android.os.Build.VERSION.SDK_INT): 
     return if (blurEnabled) GlassSupport.TRANSLUCENT else GlassSupport.OPAQUE
 }
 
-/** The button above the keyboard: whether it shows, how it looks and what its gestures do. */
+/** In how many apps dictation is offered, for the row that leads to the choice of apps. */
+@Composable
+internal fun appFilterSummary(appFilter: AppFilter): String {
+    val apps = appFilter.selectedPackages.size
+    return when {
+        appFilter.mode == AppFilterMode.ONLY_SELECTED -> stringResource(R.string.app_filter_allowed_summary, apps)
+        apps == 0 -> stringResource(R.string.app_filter_all_summary)
+        else -> stringResource(R.string.app_filter_excluded_summary, apps)
+    }
+}
+
+/**
+ * The button above the keyboard. Both ways to hide it come first, everywhere and in chosen apps;
+ * then how it looks and what its gestures do.
+ */
 @Composable
 internal fun OverlayButtonScreen(
     visible: Boolean,
@@ -73,9 +91,8 @@ internal fun OverlayButtonScreen(
     onVisibleChange: (Boolean) -> Unit,
     onAppearanceChange: (DictationButtonAppearance) -> Unit,
     modifier: Modifier = Modifier,
-    liquidGlass: Boolean = false,
-    glassSupport: GlassSupport = GlassSupport.NONE,
-    onLiquidGlassChange: (Boolean) -> Unit = {},
+    appFilter: AppFilter = AppFilter(),
+    onAppFilter: () -> Unit = {},
 ) {
     var appearanceOpen by rememberSaveable { mutableStateOf(false) }
     var gesturesOpen by rememberSaveable { mutableStateOf(false) }
@@ -87,17 +104,16 @@ internal fun OverlayButtonScreen(
                     ToggleRow(Icons.Outlined.Visibility, stringResource(R.string.floating_button_show),
                         stringResource(R.string.floating_button_subtitle), visible, onVisibleChange)
                     SettingsDivider()
+                    ActionRow(Icons.Outlined.VisibilityOff, stringResource(R.string.app_filter_title),
+                        appFilterSummary(appFilter), onAppFilter)
+                }
+                Spacer(Modifier.height(16.dp))
+                SettingsGroup {
                     ActionRow(Icons.Outlined.Tune, stringResource(R.string.dictation_button_appearance),
                         dictationButtonAppearanceSummary(appearance), { appearanceOpen = true })
                     SettingsDivider()
                     ActionRow(Icons.Outlined.TouchApp, stringResource(R.string.gestures_title),
                         stringResource(R.string.gestures_summary), { gesturesOpen = true })
-                    if (glassSupport != GlassSupport.NONE) {
-                        SettingsDivider()
-                        ToggleRow(Icons.Outlined.BlurOn, stringResource(R.string.liquid_glass_title),
-                            stringResource(if (liquidGlass && glassSupport == GlassSupport.OPAQUE) R.string.liquid_glass_blur_off
-                                else R.string.liquid_glass_subtitle), liquidGlass, onLiquidGlassChange)
-                    }
                 }
             }
         }

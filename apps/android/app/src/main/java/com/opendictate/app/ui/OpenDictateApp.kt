@@ -205,9 +205,8 @@ fun OpenDictateApp(viewModel: MainViewModel = viewModel()) {
                     onVisibleChange = viewModel::setFloatingButtonVisible,
                     onAppearanceChange = viewModel::setDictationButtonAppearance,
                     modifier = Modifier.padding(padding),
-                    liquidGlass = state.liquidGlass,
-                    glassSupport = rememberGlassSupport(),
-                    onLiquidGlassChange = viewModel::setLiquidGlass,
+                    appFilter = state.appFilter,
+                    onAppFilter = { showAppFilter = true },
                 )
             } else if (showPostProcessing) {
                 PostProcessingScreen(

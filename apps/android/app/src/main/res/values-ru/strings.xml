@@ -414,7 +414,7 @@
     <string name="floating_button_shown_right">Показана справа</string>
     <string name="liquid_glass_title">Liquid Glass</string>
     <string name="liquid_glass_subtitle">Полупрозрачные кнопка, меню и баннер</string>
-    <string name="liquid_glass_blur_off">Размытие окон на телефоне сейчас выключено, поэтому стекло непрозрачное</string>
+    <string name="liquid_glass_blur_off">Размытие окон сейчас выключено, стекло непрозрачное</string>
     <string name="settings_search_terms_liquid_glass">стекло, размытие, прозрачность, непрозрачный, внешний вид</string>
     <string name="command_no_field">Откройте поле ввода, чтобы диктовать</string>
     <string name="menu_no_field">Откройте поле ввода, чтобы открыть меню</string>

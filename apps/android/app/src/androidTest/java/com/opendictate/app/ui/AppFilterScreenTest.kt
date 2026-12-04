@@ -24,7 +24,9 @@ class AppFilterScreenTest {
         settings.appFilter = AppFilter(excludedPackages = setOf(packageName))
         try {
             compose.activityRule.scenario.recreate()
-            compose.onNodeWithText(context.getString(R.string.app_filter_title)).performScrollTo().performClick()
+            // The apps are chosen on the button's screen, beside the switch that hides it everywhere.
+            compose.onNodeWithText(context.getString(R.string.floating_button_title)).performScrollTo().performClick()
+            compose.onNodeWithText(context.getString(R.string.app_filter_title)).performClick()
             compose.waitUntil(10_000) { compose.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText(context.getString(R.string.app_filter_mode_exclude)).assertIsSelected()
             scrollToText(label).assertIsOn()

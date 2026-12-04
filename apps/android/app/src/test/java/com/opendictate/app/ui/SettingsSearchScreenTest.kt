@@ -96,6 +96,27 @@ class SettingsSearchScreenTest {
         assertEquals(listOf("buttons"), opened)
     }
 
+    @Test fun `the apps the button is hidden in are found under the button and open their own screen`() {
+        show()
+        type("exclude")
+
+        compose.onNodeWithText("Button and menu › Button above the keyboard").assertIsDisplayed()
+        text(R.string.app_filter_title).performClick()
+        assertEquals(listOf("apps"), opened)
+    }
+
+    @Test fun `Liquid Glass is found on this screen, beside the button and the menu it applies to`() {
+        show()
+        text(R.string.app_filter_title).assertDoesNotExist()
+        type("glass")
+        text(R.string.liquid_glass_title).performClick()
+        compose.waitForIdle()
+
+        assertEquals("", query)
+        assertEquals(emptyList<String>(), opened)
+        text(R.string.liquid_glass_title).assertIsDisplayed()
+    }
+
     @Test fun `a setting on this screen closes the search and scrolls to it`() {
         show()
         type("plan")

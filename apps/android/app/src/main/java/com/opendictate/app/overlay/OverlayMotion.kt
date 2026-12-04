@@ -19,7 +19,7 @@ internal object OverlayMotion {
     private const val FIELD_CLEARANCE_DP = 8f
     private const val KEYBOARD_CLEARANCE_DP = 72f
     private const val TOP_MARGIN_DP = 32f
-    private const val MENU_SHEET_RADIUS_DP = 20f
+    private const val MENU_LINE_RADIUS_DP = 14f
     /** The button's and the menu's windows are placed from the left and the bottom of the screen. */
     const val OVERLAY_GRAVITY = android.view.Gravity.LEFT or android.view.Gravity.BOTTOM
 
@@ -137,7 +137,7 @@ internal object OverlayMotion {
 
     fun actionHeightPx(density: Float): Int = dpToPx(ACTION_HEIGHT_DP, density)
 
-    fun menuSheetRadiusPx(density: Float): Float = MENU_SHEET_RADIUS_DP * density
+    fun menuLineRadiusPx(density: Float): Float = MENU_LINE_RADIUS_DP * density
 
     /**
      * The blur under the glass button, whose window sits at [windowX] and [windowY] from the left
@@ -157,15 +157,28 @@ internal object OverlayMotion {
         )
     }
 
-    /** The blur under the glass menu: its window without the room left for shadows. */
-    fun menuGlassFrame(windowX: Int, windowY: Int, windowWidth: Int, windowHeight: Int, density: Float) = GlassFrame(
-        gravity = OVERLAY_GRAVITY,
-        x = windowX + horizontalShadowInsetPx(density),
-        y = windowY + verticalShadowInsetPx(density),
-        width = windowWidth - 2 * horizontalShadowInsetPx(density),
-        height = windowHeight - 2 * verticalShadowInsetPx(density),
-        cornerRadiusPx = menuSheetRadiusPx(density),
-    )
+    /**
+     * The blurs under the glass menu's lines, top to bottom: every line is an island of its own, as
+     * it is without glass. The menu's window sits at [windowX] and [windowY] from the left and bottom
+     * of the screen. A menu taller than its window is scrolled by [scrollPx] and cut at the window's
+     * edges, and so are the blurs; a line scrolled out of sight keeps a blur that shows nothing.
+     */
+    fun menuGlassFrames(
+        windowX: Int, windowY: Int, windowWidth: Int, windowHeight: Int, density: Float, lines: Int, scrollPx: Int = 0,
+    ): List<GlassFrame> = List(lines) { line ->
+        val top = verticalShadowInsetPx(density) + line * (actionHeightPx(density) + gapPx(density)) - scrollPx
+        val shownTop = top.coerceIn(0, windowHeight)
+        val shownBottom = (top + actionHeightPx(density)).coerceIn(0, windowHeight)
+        GlassFrame(
+            gravity = OVERLAY_GRAVITY,
+            x = windowX + horizontalShadowInsetPx(density),
+            y = windowY + windowHeight - shownBottom,
+            width = windowWidth - 2 * horizontalShadowInsetPx(density),
+            height = (shownBottom - shownTop).coerceAtLeast(1),
+            cornerRadiusPx = menuLineRadiusPx(density),
+            alpha = if (shownBottom > shownTop) 1f else 0f,
+        )
+    }
 
     fun gapPx(density: Float): Int = dpToPx(GAP_DP, density)
 

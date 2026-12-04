@@ -30,8 +30,6 @@ data class OverlayPalette(
     /** The button swiped far enough to cancel, and its icon. */
     val cancelSurface: Int,
     val cancelInk: Int,
-    /** Liquid Glass: the menu is one sheet under its lines, where [pressedSurface] marks the pressed one. */
-    val glass: Boolean = false,
     /**
      * What makes translucent glass look like glass, all transparent on opaque surfaces: the lit edge,
      * brightest at the top left and lit again at the bottom right; the light lying on its upper
@@ -45,10 +43,10 @@ data class OverlayPalette(
     /** Shows the blurred app through itself: it lies over a [GlassBackdrop] and casts no elevation shadow. */
     val translucent: Boolean get() = surface ushr 24 != 0xFF
 
-    /** The same glass when Android refuses its blur: opaque, in the theme's colors. */
+    /** The same glass when Android refuses its blur: the theme's opaque colors. */
     fun withoutBlur(): OverlayPalette = when (this) {
-        GLASS_LIGHT -> LIGHT.copy(glass = true)
-        GLASS_DARK -> DARK.copy(glass = true)
+        GLASS_LIGHT -> LIGHT
+        GLASS_DARK -> DARK
         else -> this
     }
 
@@ -91,15 +89,14 @@ data class OverlayPalette(
         /**
          * Translucent glass: a thin tint, so the app's colors come through, and no hairline, which
          * made a coin of the button. The tints still keep text at 4:1 or better over any app (see
-         * OverlayPaletteTest). The pressed line and the stop button are veils of ink, since glass is
-         * never laid on glass.
+         * OverlayPaletteTest). The pressed line's [pressedSurface] and the stop button are veils of
+         * ink laid over the glass, since glass is never laid on glass.
          */
         private val GLASS_LIGHT = LIGHT.copy(
             surface = 0x73FFFFFF,
             pressedSurface = 0x1F080808,
             outline = 0,
             stopSurface = 0x14080808,
-            glass = true,
             rimTop = 0xE6FFFFFF.toInt(),
             rimBottom = 0x66FFFFFF,
             sheen = 0x2EFFFFFF,
@@ -115,16 +112,14 @@ data class OverlayPalette(
             pressedSurface = 0x1FFFFFFF,
             outline = 0,
             stopSurface = 0x2EFFFFFF,
-            glass = true,
             sheen = 0x12FFFFFF,
             edgeGlow = 0x38FFFFFF,
         )
 
         /** [glass] is the user's choice; [blurred] is whether Android blurs behind windows now. */
         fun of(dark: Boolean, glass: Boolean = false, blurred: Boolean = false): OverlayPalette = when {
-            !glass -> if (dark) DARK else LIGHT
-            !blurred -> (if (dark) DARK else LIGHT).copy(glass = true)
-            else -> if (dark) GLASS_DARK else GLASS_LIGHT
+            glass && blurred -> if (dark) GLASS_DARK else GLASS_LIGHT
+            else -> if (dark) DARK else LIGHT
         }
 
         fun of(theme: AppTheme, configuration: Configuration, glass: Boolean = false, blurred: Boolean = false): OverlayPalette =

@@ -17,6 +17,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import com.opendictate.app.R
+import com.opendictate.app.model.AppFilter
 import com.opendictate.app.model.AppTheme
 import com.opendictate.app.model.ButtonAction
 import com.opendictate.app.model.LogButtonSignature
@@ -73,18 +74,22 @@ class SettingsCaptureTest {
             val query = if (language == "ru") "меню" else "menu"
             capture(language, "settings-search", 900) { model -> Settings(configured, model, query) }
             capture(language, "settings-search-empty", 400) { model -> Settings(configured, model, "zzzz") }
-            capture(language, "overlay-button", 420) {
+            // From Android 12 the settings offer glass; while battery saver has the blur off, they say the glass is opaque.
+            capture(language, "settings-glass-on", 1500) { model ->
+                Settings(configured.copy(liquidGlass = true), model, glassSupport = GlassSupport.TRANSLUCENT)
+            }
+            capture(language, "settings-glass-without-blur", 1500) { model ->
+                Settings(configured.copy(liquidGlass = true), model, glassSupport = GlassSupport.OPAQUE)
+            }
+            capture(language, "settings-before-android-12", 1500) { model -> Settings(configured, model, glassSupport = GlassSupport.NONE) }
+            capture(language, "overlay-button", 520) {
                 OverlayButtonScreen(visible = true, appearance = configured.dictationButtonAppearance, onBack = {},
                     onVisibleChange = {}, onAppearanceChange = {})
             }
-            // From Android 12 the screen offers glass; while battery saver has the blur off, it says the glass is opaque.
-            for ((name, glass, support) in listOf(Triple("overlay-button-glass-off", false, GlassSupport.TRANSLUCENT),
-                Triple("overlay-button-glass-on", true, GlassSupport.TRANSLUCENT),
-                Triple("overlay-button-glass-without-blur", true, GlassSupport.OPAQUE))) {
-                capture(language, name, 500) {
-                    OverlayButtonScreen(visible = true, appearance = configured.dictationButtonAppearance, onBack = {},
-                        onVisibleChange = {}, onAppearanceChange = {}, liquidGlass = glass, glassSupport = support)
-                }
+            capture(language, "overlay-button-hidden-in-apps", 520) {
+                OverlayButtonScreen(visible = false, appearance = configured.dictationButtonAppearance, onBack = {},
+                    onVisibleChange = {}, onAppearanceChange = {},
+                    appFilter = AppFilter(excludedPackages = setOf("org.telegram.messenger")))
             }
             val customMenu = OverlayMenu().remove(MenuAction.PASTE_LAST.id)
                 .savePrompt("polite", "Вежливее", "Сделай текст вежливее, сохрани смысл и язык")
@@ -158,10 +163,12 @@ class SettingsCaptureTest {
     @Composable private fun Sheet(content: @Composable () -> Unit) =
         Surface(Modifier.fillMaxSize(), color = SettingsSurface) { Box(Modifier.padding(top = 24.dp)) { content() } }
 
-    @Composable private fun Settings(state: MainUiState, model: MainViewModel, query: String = "", advancedOpen: Boolean = false) = SettingsScreen(
+    @Composable private fun Settings(state: MainUiState, model: MainViewModel, query: String = "", advancedOpen: Boolean = false,
+                                     glassSupport: GlassSupport = GlassSupport.TRANSLUCENT) = SettingsScreen(
         state = state, dictation = DictationState(), scrollState = rememberScrollState(), maximumDisplayRefreshRate = 0f,
         onHistory = {}, onApiKey = {}, onMicrophone = {}, onAccessibility = {}, onAppFilter = {}, onHardwareButton = {},
-        onOverlayButton = {}, onPostProcessing = {}, viewModel = model, searchQuery = query, advancedOpen = advancedOpen)
+        onOverlayButton = {}, onPostProcessing = {}, viewModel = model, searchQuery = query, advancedOpen = advancedOpen,
+        glassSupport = glassSupport)
 
     /**
      * Draws [content] on a phone-wide screen tall enough to show the whole list without scrolling.

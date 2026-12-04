@@ -60,7 +60,7 @@ import androidx.compose.material.icons.outlined.SettingsAccessibility
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.UnfoldMore
-import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.outlined.BlurOn
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -117,7 +117,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.opendictate.app.BuildConfig
 import com.opendictate.app.R
-import com.opendictate.app.model.AppFilterMode
 import com.opendictate.app.data.MAX_DICTIONARY_LENGTH
 import com.opendictate.app.data.normalizeDictionaryTerms
 import com.opendictate.app.model.DictationKeys
@@ -157,6 +156,7 @@ internal fun SettingsScreen(
     onSearchQueryChange: (String) -> Unit = {},
     advancedOpen: Boolean = false,
     onAdvancedOpenChange: (Boolean) -> Unit = {},
+    glassSupport: GlassSupport = rememberGlassSupport(),
 ) {
     var setupToggled by rememberSaveable { mutableStateOf<Boolean?>(null) }
     var replacementsOpen by rememberSaveable { mutableStateOf(false) }
@@ -209,7 +209,7 @@ internal fun SettingsScreen(
         SettingsPlace.ERROR_HISTORY -> onErrorHistory()
         SettingsPlace.THEME -> themeMenuOpen = true
         SettingsPlace.APP_LANGUAGE -> languageMenuOpen = true
-        SettingsPlace.DICTATION_MODEL, SettingsPlace.EXTERNAL_DICTATION, SettingsPlace.TEXT_MODEL,
+        SettingsPlace.DICTATION_MODEL, SettingsPlace.EXTERNAL_DICTATION, SettingsPlace.TEXT_MODEL, SettingsPlace.LIQUID_GLASS,
         SettingsPlace.CHATGPT, SettingsPlace.DRIVE_SYNC, SettingsPlace.REFRESH_MODELS, SettingsPlace.TEST_FIELD -> {
             onSearchQueryChange("")
             if (place in AdvancedPlaces) onAdvancedOpenChange(true)
@@ -386,15 +386,14 @@ internal fun SettingsScreen(
                             ActionRow(Icons.AutoMirrored.Outlined.List, stringResource(R.string.overlay_menu_title),
                                 if (menuItems == 0) stringResource(R.string.overlay_menu_empty_summary)
                                 else pluralStringResource(R.plurals.overlay_menu_count, menuItems, menuItems), onOverlayMenu)
-                            SettingsDivider()
-                            val filteredApps = state.appFilter.selectedPackages.size
-                            ActionRow(Icons.Outlined.VisibilityOff, stringResource(R.string.app_filter_title),
-                                when {
-                                    state.appFilter.mode == AppFilterMode.ONLY_SELECTED ->
-                                        stringResource(R.string.app_filter_allowed_summary, filteredApps)
-                                    filteredApps == 0 -> stringResource(R.string.app_filter_all_summary)
-                                    else -> stringResource(R.string.app_filter_excluded_summary, filteredApps)
-                                }, onAppFilter)
+                            // Glass is what the button, its menu and the banner of a hidden button are all made of.
+                            if (glassSupport != GlassSupport.NONE) {
+                                SettingsDivider()
+                                ToggleRow(Icons.Outlined.BlurOn, stringResource(R.string.liquid_glass_title),
+                                    stringResource(if (state.liquidGlass && glassSupport == GlassSupport.OPAQUE) R.string.liquid_glass_blur_off
+                                        else R.string.liquid_glass_subtitle), state.liquidGlass, viewModel::setLiquidGlass,
+                                    modifier = Modifier.target(SettingsPlace.LIQUID_GLASS))
+                            }
                         }
 
                         // What the user signs in to: the plan that takes text requests and the drive that syncs settings.
