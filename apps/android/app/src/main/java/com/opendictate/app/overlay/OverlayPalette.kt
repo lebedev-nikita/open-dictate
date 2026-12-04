@@ -27,9 +27,6 @@ data class OverlayPalette(
     val outline: Int,
     /** The banner's stop button. */
     val stopSurface: Int,
-    /** The banner's badge: an inverted disc with its icon and spinner. */
-    val badge: Int,
-    val badgeInk: Int,
     /** The button swiped far enough to cancel, and its icon. */
     val cancelSurface: Int,
     val cancelInk: Int,
@@ -73,8 +70,6 @@ data class OverlayPalette(
             ink = 0xFF080808.toInt(),
             outline = 0x00000000,
             stopSurface = 0xFFEEEEEE.toInt(),
-            badge = 0xFF080808.toInt(),
-            badgeInk = 0xFFFFFFFF.toInt(),
             cancelSurface = 0xFF262626.toInt(),
             cancelInk = 0xFFFFFFFF.toInt(),
         )
@@ -89,8 +84,6 @@ data class OverlayPalette(
             ink = 0xFFFFFFFF.toInt(),
             outline = 0x29FFFFFF,
             stopSurface = 0xFF1F1F1F.toInt(),
-            badge = 0xFFFFFFFF.toInt(),
-            badgeInk = 0xFF080808.toInt(),
             cancelSurface = 0xFFD9D9D9.toInt(),
             cancelInk = 0xFF080808.toInt(),
         )
