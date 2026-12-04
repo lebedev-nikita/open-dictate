@@ -19,9 +19,10 @@ import androidx.core.graphics.withSave
  * surface casts its view's elevation shadow. Translucent glass cannot use that shadow, which would
  * show through it, so it gets a faint one drawn around the shape. What makes it glass is drawn on
  * top: light pooled along its lower edge, a glow that fades inward from the edge as light does in
- * the thickness of glass, and a thin line of light on the edge itself, bright where the edge faces
- * the light and where it faces away. The blur comes from a [GlassBackdrop] under the window;
- * Android offers no way to bend the app's picture at the edge.
+ * the thickness of glass, and a thin line of light on the edge itself. The line and the glow are
+ * bright on the upper and lower edges, which face the light and away from it, and faint on the
+ * sides: a line of one strength all around reads as an outline. The blur comes from a
+ * [GlassBackdrop] under the window; Android offers no way to bend the app's picture at the edge.
  */
 internal class OverlaySurfacePainter(private val density: Float) {
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -79,10 +80,8 @@ internal class OverlaySurfacePainter(private val density: Float) {
         if (litPalette != palette || lit != bounds) {
             sheen.shader = LinearGradient(0f, bounds.top + bounds.height() * SHEEN_START, 0f, bounds.bottom,
                 palette.sheen and 0x00FFFFFF, palette.sheen, Shader.TileMode.CLAMP)
-            // Light falls from the top left: the line is bright there, faint along the sides and bright again opposite.
-            rim.shader = LinearGradient(bounds.left, bounds.top, bounds.right, bounds.bottom,
-                intArrayOf(palette.rim, scaled(palette.rim, RIM_SIDES), scaled(palette.rim, RIM_SIDES), scaled(palette.rim, RIM_FAR)),
-                floatArrayOf(0f, 0.3f, 0.7f, 1f), Shader.TileMode.CLAMP)
+            rim.shader = edgeLight(bounds, palette.rim)
+            glow.shader = edgeLight(bounds, palette.edgeGlow or OPAQUE)
             litPalette = palette
             lit.set(bounds)
         }
@@ -93,10 +92,22 @@ internal class OverlaySurfacePainter(private val density: Float) {
         val peak = Color.alpha(palette.edgeGlow)
         for (step in 0 until steps) {
             val fade = 1f - step / steps.toFloat()
-            glow.color = palette.edgeGlow and 0x00FFFFFF or ((peak * fade * fade / 2f).toInt() shl 24)
+            // The shader gives the glow its place on the edge; the paint's alpha, its strength at this depth.
+            glow.alpha = (peak * fade * fade / 2f).toInt()
             strokeInside(canvas, bounds, radius, edge + step + 0.5f, glow)
         }
         strokeInside(canvas, bounds, radius, edge - rim.strokeWidth / 2f, rim)
+    }
+
+    /**
+     * [color] where the edge faces up, most of it where the edge faces down and little of it on the
+     * sides, along an axis leaning a little from the top left, where the light comes from.
+     */
+    private fun edgeLight(bounds: RectF, color: Int): Shader {
+        val lean = bounds.height() * EDGE_LEAN
+        val sides = scaled(color, EDGE_SIDES)
+        return LinearGradient(bounds.centerX() - lean, bounds.top, bounds.centerX() + lean, bounds.bottom,
+            intArrayOf(color, sides, sides, scaled(color, EDGE_BOTTOM)), floatArrayOf(0f, 0.3f, 0.7f, 1f), Shader.TileMode.CLAMP)
     }
 
     private fun scaled(color: Int, alpha: Float): Int = color and 0x00FFFFFF or ((Color.alpha(color) * alpha).toInt() shl 24)
@@ -117,9 +128,11 @@ internal class OverlaySurfacePainter(private val density: Float) {
         /** How far down the glass the light along its lower edge begins. */
         const val SHEEN_START = 0.4f
         const val RIM_DP = 0.75f
-        /** The line's strength along the sides and at the far corner, as shares of its strength at the top left. */
-        const val RIM_SIDES = 0.2f
-        const val RIM_FAR = 0.65f
+        /** The edge light's strength on the sides and on the lower edge, as shares of its strength on the upper edge. */
+        const val EDGE_SIDES = 0.1f
+        const val EDGE_BOTTOM = 0.75f
+        const val EDGE_LEAN = 0.25f
+        const val OPAQUE = 0xFF000000.toInt()
     }
 }
 
