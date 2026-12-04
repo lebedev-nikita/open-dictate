@@ -123,6 +123,22 @@ class SettingsStore(context: Context) {
         get() = prefs.getBoolean(KEY_FLOATING_BUTTON_VISIBLE, true)
         set(value) = prefs.edit { putBoolean(KEY_FLOATING_BUTTON_VISIBLE, value) }
 
+    /**
+     * Glass instead of the opaque surface for the button above the keyboard, its menu and the
+     * banner. Device-local: phones differ in whether they can blur.
+     */
+    var liquidGlass: Boolean
+        get() = prefs.getBoolean(KEY_LIQUID_GLASS, false)
+        set(value) = prefs.edit { putBoolean(KEY_LIQUID_GLASS, value) }
+
+    fun observeLiquidGlass(onChange: (Boolean) -> Unit): Closeable {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key == KEY_LIQUID_GLASS) onChange(liquidGlass)
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        return Closeable { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+
     fun observeTheme(onChange: (AppTheme) -> Unit): Closeable {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key == null || key == KEY_THEME) onChange(theme)
@@ -413,6 +429,7 @@ class SettingsStore(context: Context) {
         private val APP_FILTER_KEYS = setOf(KEY_APP_FILTER_MODE, KEY_EXCLUDED_PACKAGES, KEY_ALLOWED_PACKAGES)
         private const val KEY_DICTATION_KEY_CODE = "dictation_key_code"
         private const val KEY_FLOATING_BUTTON_VISIBLE = "floating_button_visible"
+        private const val KEY_LIQUID_GLASS = "liquid_glass"
         private const val KEY_LOG_BUTTON_TAG = "log_button_tag"
         private const val KEY_LOG_BUTTON_MESSAGE = "log_button_message"
         private const val KEY_LOG_BUTTON_RELEASE = "log_button_release"
