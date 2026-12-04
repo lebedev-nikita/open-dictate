@@ -333,17 +333,17 @@ The public demo uses a five-bar signal inside its microphone control. It is whit
 
 ### Android Settings Override
 
-Android settings are a modern, minimalist Operate surface. `SettingsTheme.kt` defines static neutral Material 3 light and dark schemes selected by a saved System/Light/Dark preference (System by default). A 48 dp icon button in the top-right header opens a native menu with a checkmark on the selected option. System mode follows `isSystemInDarkTheme()`; system-bar contrast follows the effective appearance. There is no dynamic wallpaper palette. These settings rules override the website tokens above.
+Android settings are a modern, minimalist Operate surface. `SettingsTheme.kt` defines static neutral Material 3 light and dark schemes; the dark scheme is untinted near-black, its canvas the `#080808` of the launcher mark and the dark overlay windows, selected by a saved System/Light/Dark preference (System by default). A 48 dp icon button in the top-right header opens a native menu with a checkmark on the selected option. System mode follows `isSystemInDarkTheme()`; system-bar contrast follows the effective appearance. There is no dynamic wallpaper palette. These settings rules override the website tokens above.
 
 | Role | Light | Dark |
 | --- | --- | --- |
-| Canvas | `#F3F4F6` | `#101114` |
-| Group surface | `#FFFFFF` | `#1B1D22` |
-| Inset controls | `#EEF0F3` | `#282B32` |
-| Primary text | `#202329` | `#F2F3F5` |
-| Supporting text | `#626975` | `#A9B0BC` |
-| Primary action | `#22252B` | `#F2F3F5` |
-| Divider | `#E4E7EC` | `#30343C` |
+| Canvas | `#F3F4F6` | `#080808` |
+| Group surface | `#FFFFFF` | `#141414` |
+| Inset controls | `#EEF0F3` | `#1F1F1F` |
+| Primary text | `#202329` | `#F5F5F5` |
+| Supporting text | `#626975` | `#A3A3A3` |
+| Primary action | `#22252B` | `#F5F5F5` |
+| Divider | `#E4E7EC` | `#262626` |
 
 Use native Material 3 sans-serif typography for headings, labels, and body copy, with the typeface's own letter spacing and sizes of 12, 14, 16 and 24 sp only (`SettingsTypography` moves titleLarge to 24 and labelSmall to 12); monospace is reserved for model IDs. A centered single column caps at 680 dp with 16 dp content gutters on the settings screen and every screen behind it. Groups have 16 dp corners, 16 dp row padding, and inset 0.5 dp dividers. Separation comes from tone and spacing; surface tint is transparent. Rows grow with text, action rows have a 76 dp minimum, toggle rows an 80 dp minimum, and controls retain at least 48 dp targets. Respect font scaling, status/navigation bars, and keyboard insets rather than importing website breakpoints.
 

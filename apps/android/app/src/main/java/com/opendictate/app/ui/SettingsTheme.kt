@@ -52,18 +52,22 @@ private val LightSettingsColors = lightColorScheme(
     surfaceTint = Color.Transparent,
 )
 
+/**
+ * Neutral near-black, as the windows over other apps and the launcher mark: the page is their
+ * #080808, and each raised layer is one step lighter.
+ */
 private val DarkSettingsColors = darkColorScheme(
-    primary = Color(0xFFF2F3F5), onPrimary = Color(0xFF16181C),
-    primaryContainer = Color(0xFF30343C), onPrimaryContainer = Color(0xFFF2F3F5),
-    secondary = Color(0xFFD0D4DC), onSecondary = Color(0xFF16181C),
-    secondaryContainer = Color(0xFF30343C), onSecondaryContainer = Color(0xFFF2F3F5),
-    background = Color(0xFF101114), onBackground = Color(0xFFF2F3F5),
-    surface = Color(0xFF1B1D22), onSurface = Color(0xFFF2F3F5),
-    surfaceVariant = Color(0xFF282B32), onSurfaceVariant = Color(0xFFA9B0BC),
-    surfaceContainer = Color(0xFF1B1D22), surfaceContainerLow = Color(0xFF16181C),
-    surfaceContainerHigh = Color(0xFF282B32), surfaceContainerHighest = Color(0xFF32363E),
-    outline = Color(0xFF757D89), outlineVariant = Color(0xFF30343C),
-    surfaceBright = Color(0xFF3A3F48),
+    primary = Color(0xFFF5F5F5), onPrimary = Color(0xFF080808),
+    primaryContainer = Color(0xFF262626), onPrimaryContainer = Color(0xFFF5F5F5),
+    secondary = Color(0xFFD4D4D4), onSecondary = Color(0xFF080808),
+    secondaryContainer = Color(0xFF262626), onSecondaryContainer = Color(0xFFF5F5F5),
+    background = Color(0xFF080808), onBackground = Color(0xFFF5F5F5),
+    surface = Color(0xFF141414), onSurface = Color(0xFFF5F5F5),
+    surfaceVariant = Color(0xFF1F1F1F), onSurfaceVariant = Color(0xFFA3A3A3),
+    surfaceContainer = Color(0xFF141414), surfaceContainerLow = Color(0xFF0E0E0E),
+    surfaceContainerHigh = Color(0xFF1F1F1F), surfaceContainerHighest = Color(0xFF292929),
+    outline = Color(0xFF737373), outlineVariant = Color(0xFF262626),
+    surfaceBright = Color(0xFF333333),
     surfaceTint = Color.Transparent,
 )
 

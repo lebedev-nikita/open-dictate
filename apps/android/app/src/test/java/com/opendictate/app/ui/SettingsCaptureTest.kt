@@ -61,8 +61,12 @@ class SettingsCaptureTest {
         FakeAndroidKeyStore.install()
     }
 
+    /** The theme of the screens being drawn; dark pictures end in `-dark`. */
+    private var theme = AppTheme.LIGHT
+
     @Test fun settingsScreens() {
-        for (language in listOf("en", "ru")) {
+        for (language in listOf("en", "ru")) for (theme in listOf(AppTheme.LIGHT, AppTheme.DARK)) {
+            this.theme = theme
             capture(language, "settings-new", 1750) { model -> Settings(MainUiState(), model) }
             capture(language, "settings-configured", 1500) { model -> Settings(configured, model) }
             capture(language, "settings-advanced", 2000) { model -> Settings(configured, model, advancedOpen = true) }
@@ -121,14 +125,10 @@ class SettingsCaptureTest {
             capture(language, "shortcut-setup", 520) { Sheet { AccessibilityShortcutSetup(onDismiss = {}) } }
             capture(language, "button-bind", 300) { Sheet { Bind() } }
             capture(language, "hidden-button-setup", 720) { Sheet { HiddenButtonSetup(onDismiss = {}) } }
-            // Pictures of the button above the keyboard follow the theme, as the button does.
-            for (theme in listOf(AppTheme.LIGHT, AppTheme.DARK)) {
-                val suffix = theme.name.lowercase()
-                capture(language, "button-appearance-$suffix", 560, theme) {
-                    Sheet { DictationButtonAppearanceContent(configured.dictationButtonAppearance, onChange = {}, onDismiss = {}) }
-                }
-                capture(language, "gestures-$suffix", 640, theme) { Sheet { GesturesContent(onDismiss = {}) } }
+            capture(language, "button-appearance", 560) {
+                Sheet { DictationButtonAppearanceContent(configured.dictationButtonAppearance, onChange = {}, onDismiss = {}) }
             }
+            capture(language, "gestures", 640) { Sheet { GesturesContent(onDismiss = {}) } }
         }
     }
 
@@ -158,24 +158,21 @@ class SettingsCaptureTest {
      * Draws [content] on a phone-wide screen tall enough to show the whole list without scrolling.
      * A screen with a progress ring never comes to rest, so each one is drawn after a few frames.
      */
-    private fun capture(
-        language: String,
-        name: String,
-        heightDp: Int,
-        theme: AppTheme = AppTheme.LIGHT,
-        content: @Composable (MainViewModel) -> Unit,
-    ) {
+    private fun capture(language: String, name: String, heightDp: Int, content: @Composable (MainViewModel) -> Unit) {
         RuntimeEnvironment.setQualifiers("$language-w412dp-h${heightDp}dp-xhdpi")
         ShadowChoreographer.setPaused(true)
         val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
         val activity = controller.get()
         val model = ViewModelProvider(activity)[MainViewModel::class.java]
-        activity.setContent { OpenDictateTheme(theme) { content(model) } }
+        // The app's Scaffold paints the page; screens drawn here without it get the same canvas.
+        activity.setContent {
+            OpenDictateTheme(theme) { Surface(Modifier.fillMaxSize(), color = SettingsCanvas) { content(model) } }
+        }
         repeat(FRAMES) { shadowOf(Looper.getMainLooper()).idleFor(ShadowChoreographer.getFrameDelay()) }
         val view: View = activity.window.decorView
         val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
         view.draw(Canvas(bitmap))
-        val file = File(requireNotNull(directory).apply { mkdirs() }, "$language-$name.png")
+        val file = File(requireNotNull(directory).apply { mkdirs() }, "$language-$name${if (theme == AppTheme.DARK) "-dark" else ""}.png")
         file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         bitmap.recycle()
         controller.pause().stop().destroy()
