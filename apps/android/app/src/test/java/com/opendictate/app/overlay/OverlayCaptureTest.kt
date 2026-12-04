@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
+import android.view.MotionEvent
 import android.view.View
 import com.opendictate.app.model.DictationButtonAppearance
 import com.opendictate.app.model.MenuContext
@@ -56,6 +57,17 @@ class OverlayCaptureTest {
             val theme = if (dark) "dark" else "light"
             val glass = OverlayPalette.of(dark, glass = true, blurred = true)
             capture(language, "glass-menu-$theme", dark, OverlayMenu(), text, glass)
+            if (language == "en") {
+                // Glass stays glass in every state: it darkens under the finger instead of shrinking, and
+                // turns into the other theme's glass to cancel instead of into an opaque disc.
+                val listening = DictationState(sessionId = 1, phase = DictationPhase.LISTENING, model = TranscriptionModel.LIVE)
+                captureButton("glass-button-held-$theme", dark, DictationState(), glass) { it.touch(MotionEvent.ACTION_DOWN) }
+                captureButton("glass-button-listening-$theme", dark, listening, glass)
+                captureButton("glass-button-cancelling-$theme", dark, listening, glass) { it.swipeToCancel() }
+            }
+            captureBanner(language, "glass-banner-held-$theme", dark, StatusBanner(StatusBannerKind.DICTATION, StatusBannerStage.LISTENING), glass) {
+                it.touch(MotionEvent.ACTION_DOWN)
+            }
             captureBanner(language, "glass-banner-$theme", dark, StatusBanner(StatusBannerKind.DICTATION, StatusBannerStage.LISTENING), glass)
             captureBanner(language, "glass-banner-voice-edit-$theme", dark,
                 StatusBanner(StatusBannerKind.VOICE_EDIT, StatusBannerStage.PROCESSING), glass)
@@ -85,6 +97,7 @@ class OverlayCaptureTest {
             captureButton("button-listening-$theme", dark, listening)
             captureButton("button-processing-$theme", dark, processing)
             captureButton("button-voice-edit-$theme", dark, editing)
+            captureButton("button-cancelling-$theme", dark, listening) { it.swipeToCancel() }
         }
     }
 
@@ -135,33 +148,50 @@ class OverlayCaptureTest {
     }
 
     /** The button alone above the keyboard; it has no text, so one language is enough. */
-    private fun captureButton(name: String, dark: Boolean, state: DictationState) {
-        screen("en", name, dark) { activity, canvas, width, height, keyboardTop, fieldTop ->
+    private fun captureButton(name: String, dark: Boolean, state: DictationState, palette: OverlayPalette = OverlayPalette.of(dark),
+                              gesture: (View) -> Unit = {}) {
+        screen("en", name, dark, messages = palette.translucent) { activity, canvas, width, height, keyboardTop, fieldTop ->
             val density = activity.resources.displayMetrics.density
             val appearance = DictationButtonAppearance()
             val button = DictationOverlayView(activity, {}, {}, {}, {}).apply {
-                setPalette(OverlayPalette.of(dark))
+                setPalette(palette)
                 setAppearance(appearance)
                 render(state)
                 setMenuState(available = true, expanded = false)
             }
+            gesture(button.getChildAt(0))
             val buttonWidth = OverlayMotion.primaryWindowWidthPx(density, appearance)
             val buttonHeight = OverlayMotion.primaryWindowHeightPx(density, appearance)
             val buttonOffset = OverlayMotion.windowOffsetY(height, keyboardTop, fieldTop, density, showMenu = false,
                 appearance = appearance)
-            button.drawAt(canvas, OverlayMotion.windowLeftPx(width, buttonWidth, appearance.position),
-                height - buttonOffset - buttonHeight, buttonWidth, buttonHeight)
+            val buttonLeft = OverlayMotion.windowLeftPx(width, buttonWidth, appearance.position)
+            if (palette.translucent) blur(canvas, OverlayMotion.buttonGlassFrame(buttonLeft, buttonOffset, density, appearance), height)
+            button.drawAt(canvas, buttonLeft, height - buttonOffset - buttonHeight, buttonWidth, buttonHeight)
         }
     }
 
+    /** A finger on the view at [x], without the looper running the animations that follow it. */
+    private fun View.touch(action: Int, x: Float = 600f) {
+        val event = MotionEvent.obtain(0L, 0L, action, x, 600f, 0)
+        dispatchTouchEvent(event)
+        event.recycle()
+    }
+
+    /** The finger goes down and far enough to the left for the swipe to cancel the session. */
+    private fun View.swipeToCancel() {
+        touch(MotionEvent.ACTION_DOWN)
+        touch(MotionEvent.ACTION_MOVE, x = 600f - 90 * resources.displayMetrics.density)
+    }
+
     private fun captureBanner(language: String, name: String, dark: Boolean, content: StatusBanner,
-                              palette: OverlayPalette = OverlayPalette.of(dark)) {
+                              palette: OverlayPalette = OverlayPalette.of(dark), gesture: (View) -> Unit = {}) {
         screen(language, name, dark, messages = palette.translucent) { activity, canvas, width, height, _, _ ->
             val density = activity.resources.displayMetrics.density
             val banner = StatusBannerView(activity, {}, {}).apply {
                 this.palette = palette
                 this.content = content
             }
+            gesture(banner)
             banner.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
             val top = ((STATUS_BAR_DP + 8 - StatusBannerView.SHADOW_TOP_DP) * density).toInt()

@@ -49,9 +49,13 @@ internal class OverlaySurfacePainter(private val density: Float) {
     private val lit = RectF()
     private var litPalette: OverlayPalette? = null
 
-    /** [fillColor] replaces the palette's surface while the button turns into its cancel color, [outlined] off. */
+    /**
+     * [fillColor] replaces the palette's surface while the button turns into its cancel color, with
+     * the palette's hairline [outlined] off. [veil] is laid over glass that is pressed: glass does
+     * not shrink under the finger as an opaque surface does, since its blur would show around it.
+     */
     fun draw(canvas: Canvas, bounds: RectF, radius: Float, palette: OverlayPalette,
-             fillColor: Int = palette.surface, outlined: Boolean = true) {
+             fillColor: Int = palette.surface, outlined: Boolean = true, veil: Int = 0) {
         if (palette.translucent) {
             shape.rewind()
             shape.addRoundRect(bounds, radius, radius, Path.Direction.CW)
@@ -63,8 +67,11 @@ internal class OverlaySurfacePainter(private val density: Float) {
         }
         fill.color = fillColor
         canvas.drawRoundRect(bounds, radius, radius, fill)
-        if (!outlined) return
-        if (Color.alpha(palette.outline) != 0) {
+        if (Color.alpha(veil) != 0) {
+            fill.color = veil
+            canvas.drawRoundRect(bounds, radius, radius, fill)
+        }
+        if (outlined && Color.alpha(palette.outline) != 0) {
             stroke.color = palette.outline
             strokeInside(canvas, bounds, radius, stroke.strokeWidth / 2f, stroke)
         }
@@ -80,7 +87,7 @@ internal class OverlaySurfacePainter(private val density: Float) {
             lit.set(bounds)
         }
         canvas.drawRoundRect(bounds, radius, radius, sheen)
-        val edge = (if (Color.alpha(palette.outline) != 0) stroke.strokeWidth else 0f) + rim.strokeWidth
+        val edge = (if (outlined && Color.alpha(palette.outline) != 0) stroke.strokeWidth else 0f) + rim.strokeWidth
         // One pixel at a time, so the glow has no step: a band of one strength reads as a second border.
         val steps = (GLOW_DP * density).toInt()
         val peak = Color.alpha(palette.edgeGlow)
@@ -135,6 +142,14 @@ internal class OverlaySurfaceDrawable(
             invalidateSelf()
         }
 
+    /** Laid over the surface while it is pressed; transparent otherwise. */
+    var veil: Int = 0
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidateSelf()
+        }
+
     override fun onBoundsChange(bounds: Rect) {
         surfaceBounds.set(
             (bounds.left + insetLeft).toFloat(),
@@ -145,7 +160,7 @@ internal class OverlaySurfaceDrawable(
     }
 
     override fun draw(canvas: Canvas) {
-        painter.draw(canvas, surfaceBounds, cornerRadiusPx, palette)
+        painter.draw(canvas, surfaceBounds, cornerRadiusPx, palette, veil = veil)
     }
 
     /** The shape whose elevation shadow an opaque surface casts. */

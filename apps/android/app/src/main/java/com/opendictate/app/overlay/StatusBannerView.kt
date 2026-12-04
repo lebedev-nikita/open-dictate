@@ -170,7 +170,9 @@ class StatusBannerView(
                 downY = event.rawY
                 dragging = false
                 card.animate().cancel()
-                card.animate().scaleX(PRESSED_SCALE).scaleY(PRESSED_SCALE).setDuration(70).start()
+                // Glass darkens under the finger instead of shrinking: its blur keeps the card's full size.
+                if (palette.translucent) cardBackground.veil = palette.pressedSurface
+                else card.animate().scaleX(PRESSED_SCALE).scaleY(PRESSED_SCALE).setDuration(70).start()
             }
             MotionEvent.ACTION_MOVE -> {
                 val dx = event.rawX - downX
@@ -204,6 +206,7 @@ class StatusBannerView(
     private fun flingAway(dx: Float, dy: Float) {
         swipeArmed = false
         dragging = false
+        cardBackground.veil = 0
         val animation = card.animate().alpha(0f).scaleX(1f).scaleY(1f).setDuration(140)
         if (StatusBannerSwipe.isSideways(dx, dy)) animation.translationX(if (dx < 0) -width.toFloat() else width.toFloat())
         else animation.translationY(-card.height.toFloat())
@@ -214,6 +217,7 @@ class StatusBannerView(
     private fun settle() {
         swipeArmed = false
         dragging = false
+        cardBackground.veil = 0
         card.animate().translationX(0f).translationY(0f).alpha(1f).scaleX(1f).scaleY(1f).setDuration(160).start()
     }
 

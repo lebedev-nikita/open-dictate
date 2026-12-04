@@ -46,6 +46,14 @@ class OverlayPaletteTest {
         }
     }
 
+    @Test fun glassTurnsIntoTheOtherThemesGlassToCancelAndOpaqueSurfacesIntoAnOpaqueColor() {
+        for (dark in listOf(false, true)) {
+            val glass = OverlayPalette.of(dark, glass = true, blurred = true)
+            assertEquals(OverlayPalette.of(!dark, glass = true, blurred = true).surface, glass.cancelSurface)
+            assertEquals(0xFF, OverlayPalette.of(dark).cancelSurface ushr 24)
+        }
+    }
+
     @Test fun blendMovesEveryChannelIncludingAlpha() {
         assertEquals(0x00000000, OverlayPalette.blend(0x00000000, 0xFFFFFFFF.toInt(), 0f))
         assertEquals(0xFFFFFFFF.toInt(), OverlayPalette.blend(0x00000000, 0xFFFFFFFF.toInt(), 1f))

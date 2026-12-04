@@ -234,6 +234,8 @@ private class OverlayPrimaryActionView(
             invalidate()
         }
     var onOffsetChange: (() -> Unit)? = null
+    /** Glass under the finger, drawn with the veil of what is pressed. */
+    private var held = false
     private val density = resources.displayMetrics.density
     private val idleIcon = icon(R.drawable.ic_mic_chatgpt_24)
     private val stopIcon = icon(R.drawable.ic_stop_rounded_24)
@@ -350,7 +352,8 @@ private class OverlayPrimaryActionView(
         val inset = (width - visibleDiameterPx) / 2f
         bounds.set(inset, inset, inset + visibleDiameterPx, inset + visibleDiameterPx)
         painter.draw(canvas, bounds, visibleDiameterPx / 2f, palette,
-            OverlayPalette.blend(palette.surface, palette.cancelSurface, cancelProgress), outlined = cancelProgress == 0f)
+            OverlayPalette.blend(palette.surface, palette.cancelSurface, cancelProgress), outlined = cancelProgress == 0f,
+            veil = if (held) palette.pressedSurface else 0)
         val active = isActionActive()
         val isDraggingToCancel = active && cancelDragOffsetPx > touchSlop
         when {
@@ -421,7 +424,7 @@ private class OverlayPrimaryActionView(
                 if (!dragStartedActive && menuAvailable) {
                     postDelayed(longPressRunnable, longPressTimeout)
                 }
-                animate().scaleX(0.96f).scaleY(0.96f).setDuration(70).start()
+                press(true)
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
@@ -439,7 +442,7 @@ private class OverlayPrimaryActionView(
             }
             MotionEvent.ACTION_UP -> {
                 removeCallbacks(longPressRunnable)
-                animate().scaleX(1f).scaleY(1f).setDuration(100).start()
+                press(false)
                 val shouldCancel = dragStartedActive && cancelArmed
                 val shouldDismiss = !dragStartedActive && dismissArmed
                 val isTap = !longPressTriggered &&
@@ -462,7 +465,7 @@ private class OverlayPrimaryActionView(
             }
             MotionEvent.ACTION_CANCEL -> {
                 removeCallbacks(longPressRunnable)
-                animate().scaleX(1f).scaleY(1f).setDuration(100).start()
+                press(false)
                 resetGesture(keepOffsets = true)
                 settleDrags()
                 return true
@@ -610,6 +613,20 @@ private class OverlayPrimaryActionView(
         moveTo(value * gestureDirection)
     }
 
+    /**
+     * The button gives under the finger: an opaque one shrinks, and glass darkens instead. Shrunk
+     * glass would leave a ring of its blur around it, since the blur keeps the button's full size.
+     */
+    private fun press(down: Boolean) {
+        val veiled = down && palette.translucent
+        if (held != veiled) {
+            held = veiled
+            invalidate()
+        }
+        val scale = if (down && !palette.translucent) PRESSED_SCALE else 1f
+        animate().scaleX(scale).scaleY(scale).setDuration(if (down) 70 else 100).start()
+    }
+
     private fun moveTo(offsetPx: Float) {
         if (translationX == offsetPx) return
         translationX = offsetPx
@@ -648,6 +665,7 @@ private class OverlayPrimaryActionView(
     }
 
     private companion object {
+        const val PRESSED_SCALE = 0.96f
         const val SPINNER_PERIOD_MS = 900L
         const val SPINNER_SWEEP_DEGREES = 270f
     }
@@ -705,7 +723,7 @@ private class OverlayMenuActionView(
 
     fun render(state: DictationState) {
         isEnabled = !state.isActive
-        alpha = if (isEnabled) 1f else 0.46f
+        alpha = if (isEnabled) 1f else OverlayMotion.MENU_DISABLED_ALPHA
         invalidate()
     }
 

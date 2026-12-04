@@ -19,7 +19,7 @@ import kotlin.math.roundToInt
 data class OverlayPalette(
     /** The button, the menu's lines and the banner's card. */
     val surface: Int,
-    /** A menu line under the finger. */
+    /** A menu line under the finger; on translucent glass, the veil laid over whatever is pressed. */
     val pressedSurface: Int,
     /** Icons and text on [surface]. */
     val ink: Int,
@@ -60,6 +60,8 @@ data class OverlayPalette(
         /** The first Android that blurs what lies behind a window. */
         const val MIN_GLASS_SDK = 31
         private const val OPAQUE = 0xFF000000.toInt()
+        private const val LIGHT_GLASS = 0x5EFFFFFF
+        private const val DARK_GLASS = 0x9E46484C.toInt()
 
         val LIGHT = OverlayPalette(
             surface = 0xFFFFFFFF.toInt(),
@@ -89,14 +91,16 @@ data class OverlayPalette(
          * Translucent glass, clear as the glass of the phone's own panels: a tint so thin that the
          * blurred app gives the surface its color, with a lit edge. The tints
          * are the thinnest that keep text at 3:1 or better over any app (see OverlayPaletteTest).
-         * The pressed line's [pressedSurface] and the stop button are veils of ink laid over the
-         * glass, since glass is never laid on glass.
+         * What is pressed gets a veil of ink, [pressedSurface], and so does the stop button, since
+         * glass is never laid on glass. A button swiped to cancel turns into the other theme's glass:
+         * an opaque color would end the glass in a flat disc.
          */
         private val GLASS_LIGHT = LIGHT.copy(
-            surface = 0x5EFFFFFF,
+            surface = LIGHT_GLASS,
             pressedSurface = 0x1F080808,
             outline = 0,
             stopSurface = 0x14080808,
+            cancelSurface = DARK_GLASS,
             rim = 0xD9FFFFFF.toInt(),
             sheen = 0x26FFFFFF,
             edgeGlow = 0x33FFFFFF,
@@ -108,10 +112,11 @@ data class OverlayPalette(
          * color comes through. Its lit edge is faint: a bright line on dark glass frames it.
          */
         private val GLASS_DARK = DARK.copy(
-            surface = 0x9E46484C.toInt(),
+            surface = DARK_GLASS,
             pressedSurface = 0x1FFFFFFF,
             outline = 0,
             stopSurface = 0x2EFFFFFF,
+            cancelSurface = LIGHT_GLASS,
             rim = 0x33FFFFFF,
             sheen = 0x12FFFFFF,
             edgeGlow = 0x1FFFFFFF,

@@ -34,6 +34,14 @@ class OverlayMotionTest {
         assertEquals(listOf(line.copy(y = 900 + 24 + 2 * 180), line.copy(y = 900 + 24 + 180), line.copy(y = 900 + 24)), frames)
     }
 
+    @Test fun `the blurs of a glass menu fade with its lines while a session runs`() {
+        val density = 3f
+        val width = OverlayMotion.windowWidthPx(density, showMenu = true)
+        val height = OverlayMotion.menuWindowHeightPx(density, actions = 2)
+        val frames = OverlayMotion.menuGlassFrames(windowX = 0, windowY = 0, width, height, density, lines = 2, disabled = true)
+        assertEquals(listOf(OverlayMotion.MENU_DISABLED_ALPHA, OverlayMotion.MENU_DISABLED_ALPHA), frames.map { it.alpha })
+    }
+
     @Test fun `the blurs of a scrolled glass menu are cut at its window and vanish beyond it`() {
         val density = 3f
         val width = OverlayMotion.windowWidthPx(density, showMenu = true)

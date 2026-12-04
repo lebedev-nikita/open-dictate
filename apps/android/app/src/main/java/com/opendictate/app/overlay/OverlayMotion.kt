@@ -20,6 +20,8 @@ internal object OverlayMotion {
     private const val KEYBOARD_CLEARANCE_DP = 72f
     private const val TOP_MARGIN_DP = 32f
     private const val MENU_LINE_RADIUS_DP = 14f
+    /** How much of a menu line shows while a session runs and the line cannot be chosen. */
+    const val MENU_DISABLED_ALPHA = 0.46f
     /** The button's and the menu's windows are placed from the left and the bottom of the screen. */
     const val OVERLAY_GRAVITY = android.view.Gravity.LEFT or android.view.Gravity.BOTTOM
 
@@ -162,9 +164,11 @@ internal object OverlayMotion {
      * it is without glass. The menu's window sits at [windowX] and [windowY] from the left and bottom
      * of the screen. A menu taller than its window is scrolled by [scrollPx] and cut at the window's
      * edges, and so are the blurs; a line scrolled out of sight keeps a blur that shows nothing.
+     * While a session runs the lines are [disabled] and faded, and their blurs fade with them.
      */
     fun menuGlassFrames(
         windowX: Int, windowY: Int, windowWidth: Int, windowHeight: Int, density: Float, lines: Int, scrollPx: Int = 0,
+        disabled: Boolean = false,
     ): List<GlassFrame> = List(lines) { line ->
         val top = verticalShadowInsetPx(density) + line * (actionHeightPx(density) + gapPx(density)) - scrollPx
         val shownTop = top.coerceIn(0, windowHeight)
@@ -176,7 +180,11 @@ internal object OverlayMotion {
             width = windowWidth - 2 * horizontalShadowInsetPx(density),
             height = (shownBottom - shownTop).coerceAtLeast(1),
             cornerRadiusPx = menuLineRadiusPx(density),
-            alpha = if (shownBottom > shownTop) 1f else 0f,
+            alpha = when {
+                shownBottom <= shownTop -> 0f
+                disabled -> MENU_DISABLED_ALPHA
+                else -> 1f
+            },
         )
     }
 
