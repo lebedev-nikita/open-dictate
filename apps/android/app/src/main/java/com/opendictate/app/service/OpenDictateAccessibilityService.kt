@@ -56,6 +56,7 @@ import com.opendictate.app.overlay.DictationOverlayMenuView
 import com.opendictate.app.overlay.DictationOverlayView
 import com.opendictate.app.overlay.GlassBackdrop
 import com.opendictate.app.overlay.GlassFrame
+import com.opendictate.app.overlay.GlassSampleWindows
 import com.opendictate.app.overlay.OverlayMotion
 import com.opendictate.app.overlay.OverlayPalette
 import com.opendictate.app.overlay.OverlayPositionMotion
@@ -101,6 +102,9 @@ class OpenDictateAccessibilityService : AccessibilityService() {
     private var blurRefused = false
     private var liquidGlassObserver: Closeable? = null
     private var windowBlurObserver: Closeable? = null
+    /** The banner and the button shown over the glass sample while the settings have it on the screen. */
+    private var glassSample: GlassSampleWindows? = null
+    private var glassSampleArea: Rect? = null
     /** The blurs under the glass button and under each line of the glass menu, top to bottom. */
     private var buttonBackdrop: GlassBackdrop? = null
     private var menuBackdrops: List<GlassBackdrop> = emptyList()
@@ -517,6 +521,28 @@ class OpenDictateAccessibilityService : AccessibilityService() {
         overlayMenu?.setPalette(next)
         fieldBanner?.palette = next
         if (rebuild) scheduleOverlayUpdate()
+        glassSampleArea?.let(::showGlassSample)
+    }
+
+    /**
+     * Shows the overlay's own banner and button over [area] of the screen, where the settings drew
+     * the app for their glass sample, and keeps them in the glass the user sets. False when there
+     * is no translucent glass to show: the settings then draw the sample themselves.
+     */
+    internal fun showGlassSample(area: Rect): Boolean {
+        if (!palette.translucent) {
+            hideGlassSample()
+            return false
+        }
+        val windows = glassSample ?: GlassSampleWindows(this, windowManager).also { glassSample = it }
+        val shown = windows.show(area, palette, settings.dictationButtonAppearance)
+        glassSampleArea = if (shown) Rect(area) else null
+        return shown
+    }
+
+    internal fun hideGlassSample() {
+        glassSampleArea = null
+        glassSample?.hide()
     }
 
     /**
@@ -571,6 +597,7 @@ class OpenDictateAccessibilityService : AccessibilityService() {
         fingerprintGestureController.unregisterFingerprintGestureCallback(fingerprintCallback)
         SystemTriggers.fingerprintAvailable.value = null
         handler.removeCallbacksAndMessages(null)
+        hideGlassSample()
         removeOverlay()
         fieldBanner?.removeNow()
         fieldBanner = null

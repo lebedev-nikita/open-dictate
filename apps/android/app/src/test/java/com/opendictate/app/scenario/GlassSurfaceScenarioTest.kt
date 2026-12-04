@@ -1,5 +1,6 @@
 package com.opendictate.app.scenario
 
+import android.graphics.Rect
 import com.opendictate.app.R
 import com.opendictate.app.model.ButtonAction
 import com.opendictate.app.model.ButtonGesture
@@ -112,6 +113,37 @@ internal class GlassSurfaceScenarioTest : PhoneScenario() {
         phone.say("buy milk")
         phone.tapButton()
         awaitText(field, "Note: buy milk")
+    }
+
+    @Test fun `the settings' glass sample is the overlay's own banner and button over their blurs`() {
+        phone.settings.liquidGlass = true
+        phone.advance(100)
+        val area = Rect(48, 300, 1032, 936)
+
+        assertTrue(phone.accessibility.showGlassSample(area))
+        assertEquals("Each blur is under its surface", listOf("blur", "blur", "banner", "button"), phone.overlayWindows)
+        assertFalse("The sample is a picture: its blurs take no touches", phone.blurs.any(phone::interferes))
+        val (card, disc) = phone.blurs
+        assertTrue("The banner lies along the top of the sample", card.y in area.top until area.top + 60 && card.x > area.left)
+        assertTrue("The button sits in its lower right corner",
+            disc.x + disc.width <= area.right && disc.y + disc.height <= area.bottom && disc.y > area.centerY())
+
+        // The slider changes the glass of the windows that are there.
+        phone.settings.glassTransparency = 90
+        phone.advance(100)
+        assertEquals(listOf("blur", "blur", "banner", "button"), phone.overlayWindows)
+
+        phone.accessibility.hideGlassSample()
+        assertTrue(phone.overlayWindows.isEmpty())
+    }
+
+    @Test fun `without Android's blur the settings draw the glass sample themselves`() {
+        phone.settings.liquidGlass = true
+        phone.windowBlur.enabled = false
+        phone.advance(100)
+
+        assertFalse(phone.accessibility.showGlassSample(Rect(48, 300, 1032, 936)))
+        assertTrue(phone.overlayWindows.isEmpty())
     }
 
     @Test fun `turning Liquid Glass off returns the opaque button`() {

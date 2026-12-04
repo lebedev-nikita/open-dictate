@@ -150,6 +150,7 @@ internal fun SettingsScreen(
     onHardwareButton: () -> Unit,
     onOverlayButton: () -> Unit,
     onOverlayMenu: () -> Unit = {},
+    onGlassTransparency: () -> Unit = {},
     onPostProcessing: () -> Unit,
     viewModel: MainViewModel,
     modifier: Modifier = Modifier,
@@ -161,7 +162,6 @@ internal fun SettingsScreen(
 ) {
     var setupToggled by rememberSaveable { mutableStateOf<Boolean?>(null) }
     var replacementsOpen by rememberSaveable { mutableStateOf(false) }
-    var glassTransparencyOpen by rememberSaveable { mutableStateOf(false) }
     var dictionaryOpen by rememberSaveable { mutableStateOf(false) }
     var languagesOpen by rememberSaveable { mutableStateOf(false) }
     var timeoutOpen by rememberSaveable { mutableStateOf(false) }
@@ -399,7 +399,7 @@ internal fun SettingsScreen(
                                     SettingsDivider()
                                     ActionRow(Icons.Outlined.Opacity, stringResource(R.string.glass_transparency_title),
                                         stringResource(R.string.glass_transparency_value, state.glassTransparency),
-                                        { glassTransparencyOpen = true })
+                                        onGlassTransparency)
                                 }
                             }
                         }
@@ -503,11 +503,6 @@ internal fun SettingsScreen(
         }
     }
     if (replacementsOpen) ReplacementSheet(viewModel.replacements) { replacementsOpen = false }
-    if (glassTransparencyOpen) {
-        GlassTransparencySheet(state.glassTransparency, state.dictationButtonAppearance, viewModel::setGlassTransparency) {
-            glassTransparencyOpen = false
-        }
-    }
     if (languagesOpen) LanguagesSheet(state.languages, viewModel::toggleLanguage, viewModel::useAutomaticLanguageDetection) { languagesOpen = false }
     if (dictionaryOpen) DictionarySheet(state.prompt, viewModel::savePrompt, state.selectionDictionaryActionEnabled,
         viewModel::setSelectionDictionaryActionEnabled) { viewModel.sortPrompt(); dictionaryOpen = false }
