@@ -18,9 +18,9 @@ import androidx.core.graphics.withSave
  * Paints one rounded surface of the overlay: its fill and the palette's hairline. An opaque
  * surface casts its view's elevation shadow. Translucent glass cannot use that shadow, which would
  * show through it, so it gets a faint one drawn around the shape. What makes it glass is drawn on
- * top: light on its upper half, a lit rim, and a glow that fades inward from the rim as light does
- * in the thickness of an edge. The blur itself comes from a [GlassBackdrop] under the window;
- * Android offers no way to bend the app's picture at the edge.
+ * top: light on its upper half, and a glow that fades inward from the edge as light does in the
+ * thickness of glass. The blur itself comes from a [GlassBackdrop] under the window; Android
+ * offers no way to bend the app's picture at the edge.
  */
 internal class OverlaySurfacePainter(private val density: Float) {
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -29,10 +29,6 @@ internal class OverlaySurfacePainter(private val density: Float) {
         setShadowLayer(SHADOW_RADIUS_DP * density, 0f, SHADOW_OFFSET_DP * density, SHADOW_COLOR)
     }
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = density
-    }
-    private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = density
     }
@@ -70,16 +66,11 @@ internal class OverlaySurfacePainter(private val density: Float) {
         if (litPalette != palette || lit != bounds) {
             sheen.shader = LinearGradient(0f, bounds.top, 0f, bounds.top + bounds.height() * SHEEN_HEIGHT,
                 palette.sheen, palette.sheen and 0x00FFFFFF, Shader.TileMode.CLAMP)
-            // Light falls from the top left; the far edge catches it again.
-            rim.shader = LinearGradient(bounds.left, bounds.top, bounds.right, bounds.bottom,
-                intArrayOf(palette.rimTop, palette.rimBottom and 0x00FFFFFF or (Color.alpha(palette.rimBottom) / 3 shl 24), palette.rimBottom),
-                floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
             litPalette = palette
             lit.set(bounds)
         }
         canvas.drawRoundRect(bounds, radius, radius, sheen)
-        val rimmed = Color.alpha(palette.rimTop) != 0
-        val edge = (if (Color.alpha(palette.outline) != 0) stroke.strokeWidth else 0f) + (if (rimmed) rim.strokeWidth else 0f)
+        val edge = if (Color.alpha(palette.outline) != 0) stroke.strokeWidth else 0f
         // One pixel at a time, so the glow has no step: a band of one strength reads as a second border.
         val steps = (GLOW_DP * density).toInt()
         val peak = Color.alpha(palette.edgeGlow)
@@ -88,7 +79,6 @@ internal class OverlaySurfacePainter(private val density: Float) {
             glow.color = palette.edgeGlow and 0x00FFFFFF or ((peak * fade * fade / 2f).toInt() shl 24)
             strokeInside(canvas, bounds, radius, edge + step + 0.5f, glow)
         }
-        if (rimmed) strokeInside(canvas, bounds, radius, edge - rim.strokeWidth / 2f, rim)
     }
 
     private fun strokeInside(canvas: Canvas, bounds: RectF, radius: Float, inset: Float, paint: Paint) {
@@ -98,7 +88,7 @@ internal class OverlaySurfacePainter(private val density: Float) {
 
     private companion object {
         // Wide, so it does not ring the glass like the edge of a coin, and dense enough to lift light
-        // glass off a light app, where its white rim does not show.
+        // glass off a light app, where its white glow does not show.
         const val SHADOW_RADIUS_DP = 8f
         const val SHADOW_OFFSET_DP = 2f
         val SHADOW_COLOR = Color.argb(60, 0, 0, 0)

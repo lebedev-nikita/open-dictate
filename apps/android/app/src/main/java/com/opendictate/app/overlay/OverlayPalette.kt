@@ -31,12 +31,9 @@ data class OverlayPalette(
     val cancelSurface: Int,
     val cancelInk: Int,
     /**
-     * What makes translucent glass look like glass, all transparent on opaque surfaces: the lit edge,
-     * brightest at the top left and lit again at the bottom right; the light lying on its upper
-     * half; and the glow at its strongest beside the rim, from where it fades inward.
+     * What makes translucent glass look like glass, both transparent on opaque surfaces: the light
+     * lying on its upper half, and the glow at its strongest on the edge, from where it fades inward.
      */
-    val rimTop: Int = 0,
-    val rimBottom: Int = 0,
     val sheen: Int = 0,
     val edgeGlow: Int = 0,
 ) {
@@ -87,8 +84,9 @@ data class OverlayPalette(
         )
 
         /**
-         * Translucent glass: a thin tint, so the app's colors come through, and no hairline, which
-         * made a coin of the button. The tints still keep text at 4:1 or better over any app (see
+         * Translucent glass: a thin tint, so the app's colors come through. Its edge is the same in
+         * both themes, a narrow glow and no line: a hairline made a coin of the button, and a bright
+         * rim framed the glass. The tints still keep text at 4:1 or better over any app (see
          * OverlayPaletteTest). The pressed line's [pressedSurface] and the stop button are veils of
          * ink laid over the glass, since glass is never laid on glass.
          */
@@ -97,16 +95,11 @@ data class OverlayPalette(
             pressedSurface = 0x1F080808,
             outline = 0,
             stopSurface = 0x14080808,
-            rimTop = 0xE6FFFFFF.toInt(),
-            rimBottom = 0x66FFFFFF,
             sheen = 0x2EFFFFFF,
             edgeGlow = 0x47FFFFFF,
         )
 
-        /**
-         * Dark glass has no lit rim: a bright line around black glass frames it. A narrow glow shapes
-         * its edge instead, as the rim and the shadow shape light glass; a shadow does not show on a dark app.
-         */
+        /** The glow parts dark glass from a dark app, where its shadow does not show. */
         private val GLASS_DARK = DARK.copy(
             surface = 0x8C080808.toInt(),
             pressedSurface = 0x1FFFFFFF,
