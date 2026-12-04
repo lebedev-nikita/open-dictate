@@ -37,6 +37,7 @@ import androidx.compose.material.icons.outlined.SmartButton
 import androidx.compose.material.icons.outlined.Spellcheck
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Translate
+import androidx.compose.material.icons.outlined.BlurOn
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -115,20 +116,20 @@ internal fun settingsEntries(state: MainUiState): List<SettingsEntry> {
         add(SettingsEntry(OVERLAY_BUTTON, overlay, listOf(button), s(R.string.settings_search_terms_overlay)))
         add(SettingsEntry(OVERLAY_BUTTON, s(R.string.floating_button_show), listOf(button, overlay),
             s(R.string.floating_button_subtitle)))
+        add(SettingsEntry(APP_FILTER, s(R.string.app_filter_title), listOf(button, overlay), s(R.string.settings_search_terms_app_filter)))
         add(SettingsEntry(OVERLAY_BUTTON, s(R.string.dictation_button_appearance), listOf(button, overlay),
             "${s(R.string.dictation_button_size)} ${s(R.string.dictation_button_position)}"))
         add(SettingsEntry(OVERLAY_BUTTON, s(R.string.gestures_title), listOf(button, overlay), s(R.string.gestures_summary)))
-        if (android.os.Build.VERSION.SDK_INT >= OverlayPalette.MIN_GLASS_SDK) {
-            add(SettingsEntry(OVERLAY_BUTTON, s(R.string.liquid_glass_title), listOf(button, overlay),
-                "${s(R.string.liquid_glass_subtitle)} ${s(R.string.settings_search_terms_liquid_glass)}"))
-        }
         add(SettingsEntry(OVERLAY_MENU, menu, listOf(button),
             "${s(R.string.settings_search_terms_overlay_menu)} ${s(R.string.overlay_menu_intro)}"))
         val inMenu = listOf(button, menu)
         add(SettingsEntry(OVERLAY_MENU, s(R.string.overlay_edit_text), inMenu, s(R.string.overlay_menu_with_text)))
         add(SettingsEntry(OVERLAY_MENU, s(R.string.overlay_menu_new_prompt), inMenu,
             "${s(R.string.overlay_menu_new_prompt_hint)} ${s(R.string.overlay_menu_prompt_instruction)}"))
-        add(SettingsEntry(APP_FILTER, s(R.string.app_filter_title), listOf(button), s(R.string.settings_search_terms_app_filter)))
+        if (android.os.Build.VERSION.SDK_INT >= OverlayPalette.MIN_GLASS_SDK) {
+            add(SettingsEntry(LIQUID_GLASS, s(R.string.liquid_glass_title), listOf(button),
+                "${s(R.string.liquid_glass_subtitle)} ${s(R.string.settings_search_terms_liquid_glass)}"))
+        }
 
         add(SettingsEntry(CHATGPT, "ChatGPT", listOf(accounts),
             "${s(R.string.settings_search_terms_chatgpt)} ${s(R.string.chatgpt_text_hint)} $textTerms"))
@@ -226,6 +227,7 @@ private fun SettingsPlace.icon(): ImageVector = when (this) {
     OVERLAY_MENU -> Icons.AutoMirrored.Outlined.List
     PHONE_BUTTONS -> Icons.Outlined.SmartButton
     APP_FILTER -> Icons.Outlined.VisibilityOff
+    LIQUID_GLASS -> Icons.Outlined.BlurOn
     EXTERNAL_DICTATION -> Icons.Outlined.RecordVoiceOver
     API_KEY -> Icons.Outlined.Key
     TEXT_MODEL -> Icons.Outlined.AutoAwesome
