@@ -56,7 +56,7 @@ class StatusBannerView(
     private val stopButton = ImageView(context).apply {
         setImageDrawable(stopIcon)
         background = stopBackground
-        val inset = dp(7)
+        val inset = dp(STOP_ICON_INSET_DP)
         setPadding(inset, inset, inset, inset)
     }
     private val cardBackground = OverlaySurfaceDrawable(density, CORNER_DP * density)
@@ -65,7 +65,8 @@ class StatusBannerView(
         gravity = Gravity.CENTER_VERTICAL
         background = cardBackground
         minimumHeight = dp(MIN_HEIGHT_DP)
-        setPadding(dp(4), dp(4), dp(12), dp(4))
+        // The badge and the stop button are discs of one size, as far from the card's ends as from its top.
+        setPadding(dp(END_INSET_DP), dp(4), dp(END_INSET_DP), dp(4))
     }
     private var downX = 0f
     private var downY = 0f
@@ -106,13 +107,13 @@ class StatusBannerView(
         clipChildren = false
         clipToPadding = false
         setPadding(dp(SHADOW_SIDE_DP), dp(SHADOW_TOP_DP), dp(SHADOW_SIDE_DP), dp(SHADOW_BOTTOM_DP))
-        card.addView(badge, LinearLayout.LayoutParams(dp(BADGE_DP), dp(BADGE_DP)))
+        card.addView(badge, LinearLayout.LayoutParams(dp(DISC_DP), dp(DISC_DP)))
         card.addView(title, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-            marginStart = dp(6)
+            marginStart = dp(11)
             topMargin = dp(8)
             bottomMargin = dp(8)
         })
-        card.addView(stopButton, LinearLayout.LayoutParams(dp(STOP_DP), dp(STOP_DP)).apply { marginStart = dp(10) })
+        card.addView(stopButton, LinearLayout.LayoutParams(dp(DISC_DP), dp(DISC_DP)).apply { marginStart = dp(10) })
         addView(card, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         for (child in listOf(card, badge, title, stopButton)) child.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         isClickable = true
@@ -250,8 +251,10 @@ class StatusBannerView(
         private const val MIN_HEIGHT_DP = 52
         private const val CORNER_DP = 22f
         private const val ELEVATION_DP = 6f
-        private const val BADGE_DP = 44
-        private const val STOP_DP = 32
+        private const val DISC_DP = 34
+        private const val END_INSET_DP = (MIN_HEIGHT_DP - DISC_DP) / 2
+        /** Leaves the stop icon the size of the badge's icon. */
+        private const val STOP_ICON_INSET_DP = 8
         private const val PRESSED_SCALE = 0.98f
         private const val FADED_ALPHA = 0.6f
 
@@ -304,7 +307,7 @@ private class StatusBadgeView(context: Context) : View(context) {
         super.onDraw(canvas)
         val centerX = width / 2f
         val centerY = height / 2f
-        canvas.drawCircle(centerX, centerY, DISC_DP * density / 2f, disc)
+        canvas.drawCircle(centerX, centerY, minOf(width, height) / 2f, disc)
         val iconSize = ((if (working) 14 else 18) * density).roundToInt()
         val icon = icons.getOrPut(iconResource) { requireNotNull(ContextCompat.getDrawable(context, iconResource)).mutate() }
         icon.setTint(palette.badgeInk)
@@ -321,7 +324,6 @@ private class StatusBadgeView(context: Context) : View(context) {
     }
 
     private companion object {
-        const val DISC_DP = 34f
         const val SPINNER_DP = 24f
         const val SPINNER_PERIOD_MS = 900L
         const val SPINNER_SWEEP_DEGREES = 270f
