@@ -35,9 +35,15 @@ data class OverlayPalette(
     val cancelInk: Int,
     /** Liquid Glass: the menu is one sheet under its lines, where [pressedSurface] marks the pressed one. */
     val glass: Boolean = false,
-    /** The lit edge of translucent glass, brighter at the top; transparent on opaque surfaces. */
+    /**
+     * What makes translucent glass look like glass, all transparent on opaque surfaces: the lit edge,
+     * brightest at the top left and lit again at the bottom right; the light lying on its upper
+     * half; and the thickness of its edge, a faint band inside the rim.
+     */
     val rimTop: Int = 0,
     val rimBottom: Int = 0,
+    val sheen: Int = 0,
+    val bevel: Int = 0,
 ) {
     /** Shows the blurred app through itself: it lies over a [GlassBackdrop] and casts no elevation shadow. */
     val translucent: Boolean get() = surface ushr 24 != 0xFF
@@ -90,28 +96,33 @@ data class OverlayPalette(
         )
 
         /**
-         * Translucent glass: the most transparent tints that keep text readable over any app (see
-         * OverlayPaletteTest), a hairline that parts light glass from a light app, and a lit rim.
-         * The pressed line and the stop button are veils of ink, since glass is never laid on glass.
+         * Translucent glass: a thin tint, so the app's colors come through, and no hairline, which
+         * made a coin of the button. The tints still keep text at 4:1 or better over any app (see
+         * OverlayPaletteTest). The pressed line and the stop button are veils of ink, since glass is
+         * never laid on glass.
          */
         private val GLASS_LIGHT = LIGHT.copy(
-            surface = 0x99FFFFFF.toInt(),
+            surface = 0x73FFFFFF,
             pressedSurface = 0x1F080808,
-            outline = 0x1A000000,
+            outline = 0,
             stopSurface = 0x14080808,
             glass = true,
-            rimTop = 0xCCFFFFFF.toInt(),
-            rimBottom = 0x40FFFFFF,
+            rimTop = 0xE6FFFFFF.toInt(),
+            rimBottom = 0x66FFFFFF,
+            sheen = 0x2EFFFFFF,
+            bevel = 0x24FFFFFF,
         )
 
         private val GLASS_DARK = DARK.copy(
-            surface = 0xA816181C.toInt(),
-            pressedSurface = 0x1FF2F3F5,
-            outline = 0x4D000000,
-            stopSurface = 0x2EF2F3F5,
+            surface = 0x8C080808.toInt(),
+            pressedSurface = 0x1FFFFFFF,
+            outline = 0,
+            stopSurface = 0x2EFFFFFF,
             glass = true,
-            rimTop = 0x52FFFFFF,
-            rimBottom = 0x14FFFFFF,
+            rimTop = 0x70FFFFFF,
+            rimBottom = 0x2EFFFFFF,
+            sheen = 0x12FFFFFF,
+            bevel = 0x0FFFFFFF,
         )
 
         /** [glass] is the user's choice; [blurred] is whether Android blurs behind windows now. */
