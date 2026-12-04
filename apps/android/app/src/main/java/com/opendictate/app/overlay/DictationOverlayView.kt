@@ -119,15 +119,15 @@ class DictationOverlayMenuView(
     private var alternatePostProcessingEnabled = true
     private var lastState = DictationState()
     private var palette = OverlayPalette.LIGHT
-    private val horizontalShadowInset = OverlayMotion.horizontalShadowInsetPx(density)
-    private val verticalShadowInset = OverlayMotion.verticalShadowInsetPx(density)
-    /** Glass is one sheet under every line: sheets of glass side by side would crowd the field. */
-    private val sheet = OverlaySurfaceDrawable(density, OverlayMotion.menuSheetRadiusPx(density),
-        horizontalShadowInset, verticalShadowInset, horizontalShadowInset, verticalShadowInset).apply { visible = false }
+
+    /** The menu scrolled inside its window; the blurs under glass lines follow them. */
+    var onScroll: (() -> Unit)? = null
 
     init {
         isHorizontalScrollBarEnabled = false
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_AUTO
+        val horizontalShadowInset = OverlayMotion.horizontalShadowInsetPx(density)
+        val verticalShadowInset = OverlayMotion.verticalShadowInsetPx(density)
         setPadding(
             horizontalShadowInset,
             verticalShadowInset,
@@ -136,7 +136,6 @@ class DictationOverlayMenuView(
         )
         clipChildren = false
         clipToPadding = false
-        background = sheet
         addView(actions, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
     }
 
@@ -166,13 +165,12 @@ class DictationOverlayMenuView(
     fun setPalette(palette: OverlayPalette) {
         if (this.palette == palette) return
         this.palette = palette
-        sheet.palette = palette
-        sheet.visible = palette.glass
-        // An opaque sheet casts the shadow its lines cast otherwise; lines stay inside a sheet when scrolled.
-        elevation = if (palette.glass && !palette.translucent) ELEVATION_DP * density else 0f
-        clipToPadding = palette.glass
-        invalidateOutline()
         views.values.forEach { it.palette = palette }
+    }
+
+    override fun onScrollChanged(left: Int, top: Int, oldLeft: Int, oldTop: Int) {
+        super.onScrollChanged(left, top, oldLeft, oldTop)
+        onScroll?.invoke()
     }
 
     fun setPrimaryPostProcessingEnabled(enabled: Boolean) {
@@ -670,12 +668,12 @@ private class OverlayMenuActionView(
     ).mutate()
     private val painter = OverlaySurfacePainter(density)
     private val pressed = Paint(Paint.ANTI_ALIAS_FLAG)
-    /** On glass the line is a part of the menu's one sheet, which the menu draws under its lines. */
     var palette: OverlayPalette = OverlayPalette.LIGHT
         set(value) {
             if (field == value) return
             field = value
-            elevation = if (value.glass) 0f else ELEVATION_DP * density
+            // The shadow of an elevated view shows through translucent glass, which draws its own.
+            elevation = if (value.translucent) 0f else ELEVATION_DP * density
             labelPaint.color = value.ink
             invalidate()
         }
@@ -696,7 +694,7 @@ private class OverlayMenuActionView(
         elevation = ELEVATION_DP * density
         outlineProvider = object : ViewOutlineProvider() {
             override fun getOutline(view: View, outline: Outline) {
-                outline.setRoundRect(0, 0, view.width, view.height, 14f * density)
+                outline.setRoundRect(0, 0, view.width, view.height, OverlayMotion.menuLineRadiusPx(density))
             }
         }
         isClickable = true
@@ -743,14 +741,12 @@ private class OverlayMenuActionView(
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         bounds.set(0f, 0f, width.toFloat(), height.toFloat())
-        if (!palette.glass) {
-            painter.draw(canvas, bounds, 14f * density, palette, if (isPressed) palette.pressedSurface else palette.surface)
-        } else if (isPressed) {
-            // Inside the sheet the highlight keeps clear of the sheet's rounded corners.
-            val inset = SHEET_HIGHLIGHT_INSET_DP * density
-            bounds.inset(inset, inset)
+        val radius = OverlayMotion.menuLineRadiusPx(density)
+        // An opaque line changes its color under the finger; glass gets a veil of ink over it.
+        val veiled = isPressed && palette.translucent
+        painter.draw(canvas, bounds, radius, palette, if (isPressed && !veiled) palette.pressedSurface else palette.surface)
+        if (veiled) {
             pressed.color = palette.pressedSurface
-            val radius = OverlayMotion.menuSheetRadiusPx(density) - inset
             canvas.drawRoundRect(bounds, radius, radius, pressed)
         }
 
@@ -772,6 +768,5 @@ private class OverlayMenuActionView(
         const val MENU_END_PADDING_DP = 16f
         const val MENU_ICON_GAP_DP = 12f
         const val ICON_SIZE_DP = 24f
-        const val SHEET_HIGHLIGHT_INSET_DP = 4f
     }
 }

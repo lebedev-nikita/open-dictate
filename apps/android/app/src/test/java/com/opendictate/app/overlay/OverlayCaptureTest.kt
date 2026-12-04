@@ -49,7 +49,7 @@ class OverlayCaptureTest {
 
     @Before fun requireDirectory() = assumeTrue("OPENDICTATE_VIEW_CAPTURES is not set", directory != null)
 
-    /** Liquid Glass in both themes, and as it is while battery saver has Android's blur off. */
+    /** Liquid Glass in both themes. While battery saver has Android's blur off, glass is the theme's opaque surface. */
     @Test fun glass() {
         val text = MenuContext(hasText = true, hasSelection = true)
         for (language in listOf("en", "ru")) for (dark in listOf(false, true)) {
@@ -59,7 +59,6 @@ class OverlayCaptureTest {
             captureBanner(language, "glass-banner-$theme", dark, StatusBanner(StatusBannerKind.DICTATION, StatusBannerStage.LISTENING), glass)
             captureBanner(language, "glass-banner-voice-edit-$theme", dark,
                 StatusBanner(StatusBannerKind.VOICE_EDIT, StatusBannerStage.PROCESSING), glass)
-            capture(language, "glass-menu-without-blur-$theme", dark, OverlayMenu(), text, glass.withoutBlur())
         }
     }
 
@@ -103,7 +102,7 @@ class OverlayCaptureTest {
 
     private fun capture(language: String, name: String, dark: Boolean, menu: OverlayMenu, context: MenuContext,
                         palette: OverlayPalette = OverlayPalette.of(dark)) {
-        screen(language, name, dark, messages = palette.glass) { activity, canvas, width, height, keyboardTop, fieldTop ->
+        screen(language, name, dark, messages = palette.translucent) { activity, canvas, width, height, keyboardTop, fieldTop ->
             val density = activity.resources.displayMetrics.density
             val appearance = DictationButtonAppearance()
             val items = menu.visible(context)
@@ -123,7 +122,8 @@ class OverlayCaptureTest {
             val menuLeft = OverlayMotion.windowLeftPx(width, menuWidth, appearance.position)
             if (palette.translucent) {
                 blur(canvas, OverlayMotion.buttonGlassFrame(buttonLeft, buttonOffset, density, appearance), height)
-                blur(canvas, OverlayMotion.menuGlassFrame(menuLeft, layout.offsetY, menuWidth, layout.height, density), height)
+                OverlayMotion.menuGlassFrames(menuLeft, layout.offsetY, menuWidth, layout.height, density, items.size)
+                    .forEach { blur(canvas, it, height) }
             }
             button.drawAt(canvas, buttonLeft, height - buttonOffset - buttonHeight, buttonWidth, buttonHeight)
             DictationOverlayMenuView(activity, onAction = { _, _ -> }, onPrompt = {}).apply {
@@ -156,7 +156,7 @@ class OverlayCaptureTest {
 
     private fun captureBanner(language: String, name: String, dark: Boolean, content: StatusBanner,
                               palette: OverlayPalette = OverlayPalette.of(dark)) {
-        screen(language, name, dark, messages = palette.glass) { activity, canvas, width, height, _, _ ->
+        screen(language, name, dark, messages = palette.translucent) { activity, canvas, width, height, _, _ ->
             val density = activity.resources.displayMetrics.density
             val banner = StatusBannerView(activity, {}, {}).apply {
                 this.palette = palette

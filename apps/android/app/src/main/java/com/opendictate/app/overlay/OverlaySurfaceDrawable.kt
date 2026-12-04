@@ -128,14 +128,6 @@ internal class OverlaySurfaceDrawable(
             invalidateSelf()
         }
 
-    /** Nothing is drawn while false: without glass, the menu's lines are surfaces of their own. */
-    var visible: Boolean = true
-        set(value) {
-            if (field == value) return
-            field = value
-            invalidateSelf()
-        }
-
     override fun onBoundsChange(bounds: Rect) {
         surfaceBounds.set(
             (bounds.left + insetLeft).toFloat(),
@@ -146,7 +138,7 @@ internal class OverlaySurfaceDrawable(
     }
 
     override fun draw(canvas: Canvas) {
-        if (visible) painter.draw(canvas, surfaceBounds, cornerRadiusPx, palette)
+        painter.draw(canvas, surfaceBounds, cornerRadiusPx, palette)
     }
 
     /** The shape whose elevation shadow an opaque surface casts. */

@@ -22,17 +22,14 @@ class OverlayPaletteTest {
         for (dark in listOf(false, true)) {
             val opaque = OverlayPalette.of(dark)
             val glass = OverlayPalette.of(dark, glass = true, blurred = true)
-            assertTrue(glass.glass)
             assertTrue(glass.translucent)
             assertEquals(opaque.ink, glass.ink)
             assertEquals(glass, OverlayPalette.of(if (dark) AppTheme.DARK else AppTheme.LIGHT, configuration(night = !dark), glass = true, blurred = true))
 
             // Battery saver turns the blur off: the glass keeps the theme's opaque colors.
             val unblurred = OverlayPalette.of(dark, glass = true, blurred = false)
-            assertEquals(opaque.copy(glass = true), unblurred)
-            assertFalse(unblurred.translucent)
-            assertEquals(unblurred, glass.withoutBlur())
-            assertFalse(opaque.glass)
+            assertEquals(opaque, unblurred)
+            assertEquals(opaque, glass.withoutBlur())
             assertFalse(opaque.translucent)
             assertEquals(opaque, opaque.withoutBlur())
         }

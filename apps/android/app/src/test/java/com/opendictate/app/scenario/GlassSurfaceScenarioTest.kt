@@ -43,17 +43,22 @@ internal class GlassSurfaceScenarioTest : PhoneScenario() {
         phone.await("the overlay to leave with the keyboard") { phone.overlayWindows.isEmpty() }
     }
 
-    @Test fun `the glass menu has a blur of its own, which closes with it`() {
+    @Test fun `every line of the glass menu is an island over its own blur, which closes with the menu`() {
         phone.settings.liquidGlass = true
         phone.screen.focus(field)
         phone.awaitButton(R.string.overlay_start_dictation_with_actions)
 
         phone.openMenu()
-        assertEquals(listOf("blur", "button", "blur", "menu"), phone.overlayWindows)
+        val lines = phone.menu.size
+        assertTrue("The menu has several lines", lines > 1)
+        assertEquals("The blurs are under the menu, or they would blur its lines too",
+            listOf("blur", "button") + List(lines) { "blur" } + "menu", phone.overlayWindows)
         assertFalse(phone.blurs.any(phone::interferes))
-        val (button, menu) = phone.blurs
+        val button = phone.blurs.first()
+        val islands = phone.blurs.drop(1).sortedBy { it.y }
         assertEquals("The button's blur is a circle", button.width, button.height)
-        assertTrue("The menu's blur lies beside the button's, not over it", menu.y >= button.y + button.height || menu.y + menu.height <= button.y)
+        assertTrue("The lines lie beside the button, not over it", islands.all { it.y >= button.y + button.height || it.y + it.height <= button.y })
+        assertTrue("The lines are apart from each other", islands.zipWithNext().all { (lower, upper) -> upper.y > lower.y + lower.height })
 
         phone.tapMenu(R.string.overlay_paste_last_description)
         phone.await("the menu to close") { phone.overlayWindows == listOf("blur", "button") }

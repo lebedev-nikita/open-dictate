@@ -99,9 +99,9 @@ class OpenDictateAccessibilityService : AccessibilityService() {
     private var blurRefused = false
     private var liquidGlassObserver: Closeable? = null
     private var windowBlurObserver: Closeable? = null
-    /** The blurs under the glass button and the glass menu. */
+    /** The blurs under the glass button and under each line of the glass menu, top to bottom. */
     private var buttonBackdrop: GlassBackdrop? = null
-    private var menuBackdrop: GlassBackdrop? = null
+    private var menuBackdrops: List<GlassBackdrop> = emptyList()
     private var overlay: DictationOverlayView? = null
     private var overlayMenu: DictationOverlayMenuView? = null
     private var overlayAttached = false
@@ -196,6 +196,7 @@ class OpenDictateAccessibilityService : AccessibilityService() {
             onPrompt = ::onTextPromptTapped,
         )
         overlay?.onButtonOffsetChange = { overlayLayoutParams?.let { buttonBackdrop?.move(buttonGlassFrame(it)) } }
+        overlayMenu?.onScroll = { overlayMenuLayoutParams?.let { moveMenuBackdrops(it.x, it.y, it.width, it.height) } }
         liquidGlass = settings.liquidGlass
         liquidGlassObserver = settings.observeLiquidGlass {
             liquidGlass = it
@@ -521,11 +522,22 @@ class OpenDictateAccessibilityService : AccessibilityService() {
         palette = overlayPalette()
         buttonBackdrop?.hide()
         buttonBackdrop = null
-        menuBackdrop?.hide()
-        menuBackdrop = null
+        hideMenuBackdrops()
         overlay?.setPalette(palette)
         overlayMenu?.setPalette(palette)
         return null
+    }
+
+    private fun menuGlassFrames(x: Int, y: Int, width: Int, height: Int): List<GlassFrame> = OverlayMotion.menuGlassFrames(
+        x, y, width, height, resources.displayMetrics.density, menuItems.size, overlayMenu?.scrollY ?: 0)
+
+    private fun moveMenuBackdrops(x: Int, y: Int, width: Int, height: Int) {
+        menuGlassFrames(x, y, width, height).zip(menuBackdrops).forEach { (frame, backdrop) -> backdrop.move(frame) }
+    }
+
+    private fun hideMenuBackdrops() {
+        menuBackdrops.forEach { it.hide() }
+        menuBackdrops = emptyList()
     }
 
     private fun buttonGlassFrame(params: WindowManager.LayoutParams): GlassFrame = OverlayMotion.buttonGlassFrame(
@@ -719,6 +731,8 @@ class OpenDictateAccessibilityService : AccessibilityService() {
         val height = layout.height
         val x = OverlayMotion.windowLeftPx(resources.displayMetrics.widthPixels, width, settings.dictationButtonAppearance.position)
         val y = layout.offsetY
+        // A blur added to an open menu would lie over it, so a menu whose lines changed is added again.
+        if (overlayMenuAttached && palette.translucent && menuBackdrops.size != menuItems.size) removeMenuOverlay()
         val currentParams = overlayMenuLayoutParams
         if (overlayMenuAttached && currentParams != null) {
             if (currentParams.width == width && currentParams.height == height &&
@@ -729,7 +743,7 @@ class OpenDictateAccessibilityService : AccessibilityService() {
             currentParams.y = y
             currentParams.x = x
             runCatching { windowManager.updateViewLayout(view, currentParams) }
-                .onSuccess { menuBackdrop?.move(OverlayMotion.menuGlassFrame(x, y, width, height, density)) }
+                .onSuccess { moveMenuBackdrops(x, y, width, height) }
                 .onFailure { Log.w(TAG, "Could not update accessibility menu", it) }
         } else {
             val params = WindowManager.LayoutParams(
@@ -745,22 +759,22 @@ class OpenDictateAccessibilityService : AccessibilityService() {
                 this.x = x
                 this.y = y
             }
-            menuBackdrop = showBackdrop(OverlayMotion.menuGlassFrame(x, y, width, height, density))
+            // Every line or none: a refused blur makes all the glass opaque.
+            menuBackdrops = menuGlassFrames(x, y, width, height).mapNotNull(::showBackdrop)
+            if (!palette.translucent) hideMenuBackdrops()
             runCatching {
                 windowManager.addView(view, params)
                 overlayMenuAttached = true
                 overlayMenuLayoutParams = params
             }.onFailure {
                 Log.w(TAG, "Could not add accessibility menu", it)
-                menuBackdrop?.hide()
-                menuBackdrop = null
+                hideMenuBackdrops()
             }
         }
     }
 
     private fun removeMenuOverlay() {
-        menuBackdrop?.hide()
-        menuBackdrop = null
+        hideMenuBackdrops()
         if (!overlayMenuAttached) return
         overlayMenu?.let { view ->
             runCatching { windowManager.removeView(view) }

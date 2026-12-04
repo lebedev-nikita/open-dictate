@@ -23,13 +23,33 @@ class OverlayMotionTest {
         assertEquals(standard.copy(x = standard.x + 90), OverlayMotion.buttonGlassFrame(924, 600, density, DictationButtonAppearance(), offsetPx = 90))
     }
 
-    @Test fun `the blur under the glass menu is its window without the room for shadows`() {
+    @Test fun `every line of the glass menu has a blur of its own shape`() {
         val density = 3f
         val width = OverlayMotion.windowWidthPx(density, showMenu = true)
         val height = OverlayMotion.menuWindowHeightPx(density, actions = 3)
-        val frame = OverlayMotion.menuGlassFrame(windowX = 408, windowY = 900, width, height, density)
-        assertEquals(GlassFrame(OverlayMotion.OVERLAY_GRAVITY, 408 + 42, 900 + 24, OverlayMotion.widthPx(density, showMenu = true),
-            OverlayMotion.menuHeightPx(density, actions = 3), 60f), frame)
+        val frames = OverlayMotion.menuGlassFrames(windowX = 408, windowY = 900, width, height, density, lines = 3)
+
+        // Lines are 52 dp high and 8 dp apart, inside 14 dp of room to the sides and 8 dp above and below.
+        val line = GlassFrame(OverlayMotion.OVERLAY_GRAVITY, 408 + 42, 0, OverlayMotion.widthPx(density, showMenu = true), 156, 42f)
+        assertEquals(listOf(line.copy(y = 900 + 24 + 2 * 180), line.copy(y = 900 + 24 + 180), line.copy(y = 900 + 24)), frames)
+    }
+
+    @Test fun `the blurs of a scrolled glass menu are cut at its window and vanish beyond it`() {
+        val density = 3f
+        val width = OverlayMotion.windowWidthPx(density, showMenu = true)
+        // A window with room for two of four lines, scrolled by a line and a half.
+        val height = OverlayMotion.menuWindowHeightPx(density, actions = 2)
+        val frames = OverlayMotion.menuGlassFrames(windowX = 408, windowY = 900, width, height, density, lines = 4, scrollPx = 270)
+
+        assertEquals(0f, frames[0].alpha)
+        // The second line is cut by the window's top: 24 + 180 - 270 puts 66 px of it above the edge.
+        assertEquals(156 - 66, frames[1].height)
+        assertEquals(900 + height - 90, frames[1].y)
+        assertEquals(156, frames[2].height)
+        assertEquals(1f, frames[2].alpha)
+        // The fourth is cut by the window's bottom.
+        assertEquals(900, frames[3].y)
+        assertTrue(frames[3].height in 1 until 156)
     }
 
     @Test fun `five-action menu scrolls within the larger available side on short screens`() {
