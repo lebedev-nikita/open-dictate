@@ -1,0 +1,104 @@
+package com.opendictate.app.scenario
+
+import com.opendictate.app.R
+import com.opendictate.app.model.ButtonAction
+import com.opendictate.app.model.ButtonGesture
+import com.opendictate.app.scenario.ScenarioPhone.Companion.SIDE_KEY
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * With Liquid Glass on, every surface of the overlay lies over a blur of the app underneath. The
+ * blur is a window of its own: it goes under the surface, leaves with it, and takes neither
+ * touches nor the keyboard's focus, so dictation works as on the opaque surface.
+ */
+internal class GlassSurfaceScenarioTest : PhoneScenario() {
+    private val field = FakeField(text = "Note: ")
+
+    @Test fun `the opaque surface has no blur`() {
+        phone.screen.focus(field)
+        phone.awaitButton(R.string.overlay_start_dictation_with_actions)
+        phone.openMenu()
+
+        assertEquals(listOf("button", "menu"), phone.overlayWindows)
+    }
+
+    @Test fun `dictation from a glass button works over a blur that leaves with the keyboard`() {
+        phone.settings.liquidGlass = true
+        phone.screen.focus(field)
+        phone.awaitButton(R.string.overlay_start_dictation_with_actions)
+        assertEquals("The blur is under the button, or it would blur the button too", listOf("blur", "button"), phone.overlayWindows)
+        assertFalse("The blur must leave touches and the keyboard to the app", phone.blurs.any(phone::interferes))
+
+        phone.tapButton()
+        phone.say("buy milk")
+        phone.tapButton()
+        awaitText(field, "Note: buy milk")
+        phone.awaitIdle()
+        assertEquals(listOf("blur", "button"), phone.overlayWindows)
+
+        phone.screen.hideKeyboard()
+        phone.await("the overlay to leave with the keyboard") { phone.overlayWindows.isEmpty() }
+    }
+
+    @Test fun `the glass menu has a blur of its own, which closes with it`() {
+        phone.settings.liquidGlass = true
+        phone.screen.focus(field)
+        phone.awaitButton(R.string.overlay_start_dictation_with_actions)
+
+        phone.openMenu()
+        assertEquals(listOf("blur", "button", "blur", "menu"), phone.overlayWindows)
+        assertFalse(phone.blurs.any(phone::interferes))
+        val (button, menu) = phone.blurs
+        assertEquals("The button's blur is a circle", button.width, button.height)
+        assertTrue("The menu's blur lies beside the button's, not over it", menu.y >= button.y + button.height || menu.y + menu.height <= button.y)
+
+        phone.tapMenu(R.string.overlay_paste_last_description)
+        phone.await("the menu to close") { phone.overlayWindows == listOf("blur", "button") }
+    }
+
+    @Test fun `the glass banner of a hidden button has a blur that leaves with it`() {
+        phone.settings.liquidGlass = true
+        phone.settings.floatingButtonVisible = false
+        phone.bind(ButtonAction.DICTATION, SIDE_KEY, ButtonGesture.PRESS)
+        phone.screen.focus(field)
+        assertTrue(phone.overlayWindows.isEmpty())
+
+        phone.press(SIDE_KEY)
+        phone.awaitBanner(R.string.status_banner_dictation_listening)
+        assertEquals(listOf("blur", "banner"), phone.overlayWindows)
+        assertFalse(phone.blurs.any(phone::interferes))
+        phone.say("buy milk")
+
+        phone.tapBanner()
+        awaitText(field, "Note: buy milk")
+        phone.awaitIdle()
+        phone.await("the banner and its blur to leave") { phone.overlayWindows.isEmpty() }
+    }
+
+    @Test fun `when Android turns its blur off, glass becomes opaque and the blur windows go`() {
+        phone.settings.liquidGlass = true
+        phone.screen.focus(field)
+        phone.awaitButton(R.string.overlay_start_dictation_with_actions)
+        assertEquals(listOf("blur", "button"), phone.overlayWindows)
+
+        // Battery saver.
+        phone.windowBlur.enabled = false
+        phone.await("the button without a blur") { phone.overlayWindows == listOf("button") }
+
+        phone.windowBlur.enabled = true
+        phone.await("the blur back under the button") { phone.overlayWindows == listOf("blur", "button") }
+    }
+
+    @Test fun `turning Liquid Glass off returns the opaque button`() {
+        phone.settings.liquidGlass = true
+        phone.screen.focus(field)
+        phone.awaitButton(R.string.overlay_start_dictation_with_actions)
+        assertEquals(listOf("blur", "button"), phone.overlayWindows)
+
+        phone.settings.liquidGlass = false
+        phone.await("the opaque button") { phone.overlayWindows == listOf("button") }
+    }
+}

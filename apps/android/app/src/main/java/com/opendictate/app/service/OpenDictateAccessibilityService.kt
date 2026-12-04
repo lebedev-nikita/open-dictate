@@ -14,12 +14,12 @@ import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.media.AudioManager
 import android.os.Bundle
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PersistableBundle
 import android.os.SystemClock
 import android.util.Log
-import android.view.Gravity
 import android.view.KeyEvent
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
@@ -54,6 +54,8 @@ import com.opendictate.app.model.PhoneButton
 import com.opendictate.app.model.StatusBanner
 import com.opendictate.app.overlay.DictationOverlayMenuView
 import com.opendictate.app.overlay.DictationOverlayView
+import com.opendictate.app.overlay.GlassBackdrop
+import com.opendictate.app.overlay.GlassFrame
 import com.opendictate.app.overlay.OverlayMotion
 import com.opendictate.app.overlay.OverlayPalette
 import com.opendictate.app.overlay.OverlayPositionMotion
@@ -89,6 +91,17 @@ class OpenDictateAccessibilityService : AccessibilityService() {
     private var replacingStart: Job? = null
     private var buttonAppearanceObserver: Closeable? = null
     private var themeObserver: Closeable? = null
+    /** What the button, its menu and the banner are drawn in now: the theme, and glass where the user chose it. */
+    private var palette = OverlayPalette.LIGHT
+    private var liquidGlass = false
+    private var windowBlurEnabled = false
+    /** Android refused a blur window, so glass stays opaque until the setting or the phone's blur changes. */
+    private var blurRefused = false
+    private var liquidGlassObserver: Closeable? = null
+    private var windowBlurObserver: Closeable? = null
+    /** The blurs under the glass button and the glass menu. */
+    private var buttonBackdrop: GlassBackdrop? = null
+    private var menuBackdrop: GlassBackdrop? = null
     private var overlay: DictationOverlayView? = null
     private var overlayMenu: DictationOverlayMenuView? = null
     private var overlayAttached = false
@@ -182,6 +195,18 @@ class OpenDictateAccessibilityService : AccessibilityService() {
             onAction = ::onMenuActionTapped,
             onPrompt = ::onTextPromptTapped,
         )
+        overlay?.onButtonOffsetChange = { overlayLayoutParams?.let { buttonBackdrop?.move(buttonGlassFrame(it)) } }
+        liquidGlass = settings.liquidGlass
+        liquidGlassObserver = settings.observeLiquidGlass {
+            liquidGlass = it
+            blurRefused = false
+            applyOverlayPalette()
+        }
+        windowBlurObserver = (application as OpenDictateApplication).windowBlur.observe(this) {
+            windowBlurEnabled = it
+            blurRefused = false
+            applyOverlayPalette()
+        }
         applyOverlayPalette()
         menuPrompt = MenuPromptSession(application as OpenDictateApplication, scope)
         scope.launch {
@@ -464,14 +489,47 @@ class OpenDictateAccessibilityService : AccessibilityService() {
     }
 
     private fun overlayPalette(configuration: Configuration = resources.configuration): OverlayPalette =
-        OverlayPalette.of(settings.theme, configuration)
+        OverlayPalette.of(settings.theme, configuration,
+            glass = liquidGlass && Build.VERSION.SDK_INT >= OverlayPalette.MIN_GLASS_SDK,
+            blurred = windowBlurEnabled && !blurRefused)
 
     private fun applyOverlayPalette(configuration: Configuration = resources.configuration) {
-        val palette = overlayPalette(configuration)
+        val next = overlayPalette(configuration)
+        // A blur has to be there before the window whose glass lies over it, so the windows are added again.
+        val rebuild = next.translucent != palette.translucent
+        palette = next
+        if (rebuild) {
+            removeOverlay()
+            fieldBanner?.removeNow()
+            fieldBanner = null
+        }
+        overlay?.setPalette(next)
+        overlayMenu?.setPalette(next)
+        fieldBanner?.palette = next
+        if (rebuild) scheduleOverlayUpdate()
+    }
+
+    /**
+     * Shows the blur under a glass surface whose window is about to be added. When Android refuses
+     * it, every surface becomes opaque until the setting or the phone's blur changes.
+     */
+    private fun showBackdrop(frame: GlassFrame): GlassBackdrop? {
+        if (!palette.translucent) return null
+        val backdrop = GlassBackdrop(this)
+        if (backdrop.show(frame)) return backdrop
+        blurRefused = true
+        palette = overlayPalette()
+        buttonBackdrop?.hide()
+        buttonBackdrop = null
+        menuBackdrop?.hide()
+        menuBackdrop = null
         overlay?.setPalette(palette)
         overlayMenu?.setPalette(palette)
-        fieldBanner?.palette = palette
+        return null
     }
+
+    private fun buttonGlassFrame(params: WindowManager.LayoutParams): GlassFrame = OverlayMotion.buttonGlassFrame(
+        params.x, params.y, resources.displayMetrics.density, settings.dictationButtonAppearance, overlay?.buttonOffsetPx ?: 0)
 
     override fun onInterrupt() {
         if (!DictationStateBus.state.value.external) stopDictation()
@@ -484,6 +542,8 @@ class OpenDictateAccessibilityService : AccessibilityService() {
         doublePressWindowObserver?.close()
         buttonAppearanceObserver?.close()
         themeObserver?.close()
+        liquidGlassObserver?.close()
+        windowBlurObserver?.close()
         menuSettingsObserver?.close()
         fingerprintGestureController.unregisterFingerprintGestureCallback(fingerprintCallback)
         SystemTriggers.fingerprintAvailable.value = null
@@ -549,7 +609,7 @@ class OpenDictateAccessibilityService : AccessibilityService() {
         removeOverlay()
         if (fieldBanner != null) return
         val banner = StatusBannerWindow(this, windowManager, onStop = ::stopDictation, onSwipe = { onFieldBannerSwiped() })
-        banner.palette = overlayPalette()
+        banner.palette = palette
         if (banner.show(fieldBannerContent(DictationStateBus.state.value))) fieldBanner = banner
     }
 
@@ -611,12 +671,15 @@ class OpenDictateAccessibilityService : AccessibilityService() {
                         Log.w(TAG, "Could not resize accessibility overlay", it)
                     }
             }
+            // The button's size can change inside a window that keeps its own.
+            buttonBackdrop?.move(buttonGlassFrame(currentParams))
             val motion = overlayPositionMotion ?: OverlayPositionMotion(
                 overlayWindowOffsetY ?: params.y,
             ).also { overlayPositionMotion = it }
             motion.retarget(params.y)
             if (!motion.isAtRest) scheduleOverlayPositionAnimation()
         } else {
+            buttonBackdrop = showBackdrop(buttonGlassFrame(params))
             runCatching {
                 windowManager.addView(view, params)
                 overlayAttached = true
@@ -625,7 +688,11 @@ class OpenDictateAccessibilityService : AccessibilityService() {
                 overlayPositionMotion = OverlayPositionMotion(params.y)
                 // The visible frame becomes available only after the overlay is attached.
                 view.post { if (overlayAttached) scheduleOverlayUpdate() }
-            }.onFailure { Log.w(TAG, "Could not add accessibility overlay", it) }
+            }.onFailure {
+                Log.w(TAG, "Could not add accessibility overlay", it)
+                buttonBackdrop?.hide()
+                buttonBackdrop = null
+            }
         }
         if (showMenu && overlayAttached) {
             showOrMoveMenuOverlay(primaryOffsetY = requireNotNull(overlayLayoutParams).y)
@@ -662,6 +729,7 @@ class OpenDictateAccessibilityService : AccessibilityService() {
             currentParams.y = y
             currentParams.x = x
             runCatching { windowManager.updateViewLayout(view, currentParams) }
+                .onSuccess { menuBackdrop?.move(OverlayMotion.menuGlassFrame(x, y, width, height, density)) }
                 .onFailure { Log.w(TAG, "Could not update accessibility menu", it) }
         } else {
             val params = WindowManager.LayoutParams(
@@ -673,19 +741,26 @@ class OpenDictateAccessibilityService : AccessibilityService() {
                     WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT,
             ).apply {
-                gravity = Gravity.LEFT or Gravity.BOTTOM
+                gravity = OverlayMotion.OVERLAY_GRAVITY
                 this.x = x
                 this.y = y
             }
+            menuBackdrop = showBackdrop(OverlayMotion.menuGlassFrame(x, y, width, height, density))
             runCatching {
                 windowManager.addView(view, params)
                 overlayMenuAttached = true
                 overlayMenuLayoutParams = params
-            }.onFailure { Log.w(TAG, "Could not add accessibility menu", it) }
+            }.onFailure {
+                Log.w(TAG, "Could not add accessibility menu", it)
+                menuBackdrop?.hide()
+                menuBackdrop = null
+            }
         }
     }
 
     private fun removeMenuOverlay() {
+        menuBackdrop?.hide()
+        menuBackdrop = null
         if (!overlayMenuAttached) return
         overlayMenu?.let { view ->
             runCatching { windowManager.removeView(view) }
@@ -726,6 +801,7 @@ class OpenDictateAccessibilityService : AccessibilityService() {
                 .fold(
                     onSuccess = {
                         overlayWindowOffsetY = nextOffsetY
+                        buttonBackdrop?.move(buttonGlassFrame(params))
                         true
                     },
                     onFailure = {
@@ -774,7 +850,7 @@ class OpenDictateAccessibilityService : AccessibilityService() {
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT,
         ).apply {
-            gravity = Gravity.LEFT or Gravity.BOTTOM
+            gravity = OverlayMotion.OVERLAY_GRAVITY
             x = OverlayMotion.windowLeftPx(resources.displayMetrics.widthPixels, width,
                 settings.dictationButtonAppearance.position)
             y = OverlayMotion.windowOffsetY(
@@ -796,6 +872,8 @@ class OpenDictateAccessibilityService : AccessibilityService() {
         view.removeCallbacks(updateOverlayPositionRunnable)
         overlayPositionAnimationScheduled = false
         lastOverlayPositionFrameNanos = 0L
+        buttonBackdrop?.hide()
+        buttonBackdrop = null
         if (overlayAttached) {
             runCatching { windowManager.removeView(view) }
             overlayAttached = false

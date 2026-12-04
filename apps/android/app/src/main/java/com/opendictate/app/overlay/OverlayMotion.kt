@@ -19,6 +19,9 @@ internal object OverlayMotion {
     private const val FIELD_CLEARANCE_DP = 8f
     private const val KEYBOARD_CLEARANCE_DP = 72f
     private const val TOP_MARGIN_DP = 32f
+    private const val MENU_SHEET_RADIUS_DP = 20f
+    /** The button's and the menu's windows are placed from the left and the bottom of the screen. */
+    const val OVERLAY_GRAVITY = android.view.Gravity.LEFT or android.view.Gravity.BOTTOM
 
     fun primaryWindowWidthPx(density: Float, appearance: DictationButtonAppearance): Int =
         appearance.touchDiameterPx(density) + 2 * horizontalShadowInsetPx(density)
@@ -133,6 +136,36 @@ internal object OverlayMotion {
         appearance = appearance, topInsetPx = topInsetPx).offsetY
 
     fun actionHeightPx(density: Float): Int = dpToPx(ACTION_HEIGHT_DP, density)
+
+    fun menuSheetRadiusPx(density: Float): Float = MENU_SHEET_RADIUS_DP * density
+
+    /**
+     * The blur under the glass button, whose window sits at [windowX] and [windowY] from the left
+     * and bottom of the screen. [offsetPx] is how far a swipe has moved the button in its window.
+     */
+    fun buttonGlassFrame(windowX: Int, windowY: Int, density: Float, appearance: DictationButtonAppearance, offsetPx: Int = 0): GlassFrame {
+        val diameter = appearance.diameterPx(density)
+        val touch = appearance.touchDiameterPx(density)
+        val left = (touch - diameter) / 2
+        return GlassFrame(
+            gravity = OVERLAY_GRAVITY,
+            x = windowX + horizontalShadowInsetPx(density) + left + offsetPx,
+            y = windowY + verticalShadowInsetPx(density) + (touch - diameter - left),
+            width = diameter,
+            height = diameter,
+            cornerRadiusPx = diameter / 2f,
+        )
+    }
+
+    /** The blur under the glass menu: its window without the room left for shadows. */
+    fun menuGlassFrame(windowX: Int, windowY: Int, windowWidth: Int, windowHeight: Int, density: Float) = GlassFrame(
+        gravity = OVERLAY_GRAVITY,
+        x = windowX + horizontalShadowInsetPx(density),
+        y = windowY + verticalShadowInsetPx(density),
+        width = windowWidth - 2 * horizontalShadowInsetPx(density),
+        height = windowHeight - 2 * verticalShadowInsetPx(density),
+        cornerRadiusPx = menuSheetRadiusPx(density),
+    )
 
     fun gapPx(density: Float): Int = dpToPx(GAP_DP, density)
 
