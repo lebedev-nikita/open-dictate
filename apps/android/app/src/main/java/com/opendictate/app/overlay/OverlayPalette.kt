@@ -106,7 +106,10 @@ data class OverlayPalette(
             edgeGlow = 0x47FFFFFF,
         )
 
-        /** Dark glass has no lit rim: a bright line around black glass frames it; the glow alone shapes its edge. */
+        /**
+         * Dark glass has no lit rim: a bright line around black glass frames it. A narrow glow shapes
+         * its edge instead, as the rim and the shadow shape light glass; a shadow does not show on a dark app.
+         */
         private val GLASS_DARK = DARK.copy(
             surface = 0x8C080808.toInt(),
             pressedSurface = 0x1FFFFFFF,
@@ -114,7 +117,7 @@ data class OverlayPalette(
             stopSurface = 0x2EFFFFFF,
             glass = true,
             sheen = 0x12FFFFFF,
-            edgeGlow = 0x24FFFFFF,
+            edgeGlow = 0x38FFFFFF,
         )
 
         /** [glass] is the user's choice; [blurred] is whether Android blurs behind windows now. */
