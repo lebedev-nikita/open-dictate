@@ -5,7 +5,8 @@ data class DictationStartOptions(val model: TranscriptionModel, val postProcessi
     companion object {
         fun resolve(model: TranscriptionModel, postProcessing: PostProcessingSettings,
                     postProcessingOverride: Boolean? = null): DictationStartOptions {
-            val sessionModel = if (postProcessingOverride != null) TranscriptionModel.ACCURATE else model
+            // A one-time choice keeps a mode that post-processes; Live has no final pass, so it records for Accurate.
+            val sessionModel = if (postProcessingOverride != null && !model.postProcesses) TranscriptionModel.ACCURATE else model
             var processing = postProcessing.copy(enabled = postProcessingOverride ?: postProcessing.enabled)
                 .forMode(sessionModel)
             // A forced processing session still has a useful default when all rules are off.

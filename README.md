@@ -26,20 +26,22 @@ no backend, analytics or account to create.
 - **On device** (Android phones that recognize the dictation language themselves)
   recognizes speech on the phone through ML Kit, with Gemini Nano where Android AICore
   offers it. Text appears as you speak, audio stays on the phone, and no API key is
-  needed. Voice editing and spoken commands still use the OpenAI text model.
-- **Post-processing → Enabled by default** chooses the main Android button's Accurate behavior.
+  needed. Voice editing, spoken commands and post-processing still use the text model.
+- **Text processing → Post-processing → Enabled by default** chooses the main Android button's
+  Accurate and On device behavior.
   Punctuation and value-formatting settings stay available when it is off; changing
   the default preserves those rules.
 - Start one recording with the opposite post-processing setting from the bottom of
   Android's actions menu. macOS offers a separate processed dictation action and
-  configurable shortcut. These actions use Accurate and leave the main mode unchanged.
+  configurable shortcut. These actions use Accurate (Android On device keeps its mode) and
+  leave the main mode unchanged.
   If all processing rules are off, the one-session **With post-processing** action uses punctuation correction.
 - Voice-directed editing of the selection, or the whole field without a selection,
   using the shared text model (GPT-6 Luna by default).
 - Android: an editable actions menu, opened by holding the button above the keyboard or
   by a phone button. Remove, re-add and reorder its actions, and add your own written
   requests that rewrite the selection or the field with the text model.
-- Configurable Accurate post-processing with punctuation and editable value-format examples, a transcription dictionary, local history with request durations and on-device search.
+- Configurable Accurate and On device post-processing with punctuation and editable value-format examples, a transcription dictionary, local history with request durations and on-device search.
 - English/Russian settings, automatic speech language detection and language hints.
 - Focus guards prevent delayed text from being inserted in another field or app.
 - Optional [ChatGPT plan usage](docs/chatgpt-plan.md) for Luna text processing; transcription still requires an API key.

@@ -27,13 +27,15 @@ Post-processing rules and regional examples synchronize through Google Drive. Al
 post-processing enable switches remain device-local, including individual value types.
 
 Android’s **Post-processing → Enabled by default** starts off and selects the main button’s
-Accurate variant; the floating menu offers the opposite choice. Rules can be
+Accurate and On device variant; the floating menu offers the opposite choice. Rules can be
 configured independently. macOS uses a separate processed dictation action and
 shortcut; ordinary dictation skips it. macOS retranscription preserves the original
 recording’s processing choice, while Android retranscription uses current settings.
 When processing runs, only the recognized transcript, generated instructions and
 saved format examples go directly to OpenAI Responses with `store: false`, before
-local word replacements. Live dictation and voice editing skip post-processing.
+local word replacements. With On device recognition, that transcript leaves the phone
+only when post-processing runs; its audio never does. Live dictation and voice editing
+skip post-processing.
 The explicit processed action uses punctuation correction if all rules are off;
 otherwise no enabled rules means no additional request. Errors retain the original transcript.
 
@@ -209,8 +211,9 @@ Google Account. See [setup and conflict behavior](https://github.com/lebedev-nik
 - On phones that recognize the dictation language themselves, the On device
   mode recognizes speech through Google ML Kit and Android's AICore service,
   with Gemini Nano where the phone has it. Audio stays on the phone and is not
-  sent to OpenAI. Voice-editing and spoken-command text still goes to OpenAI, or
-  to your own text API when one is on.
+  sent to OpenAI. Voice-editing and spoken-command text, and the recognized text
+  when post-processing is on, still goes to OpenAI, or to your own text API when
+  one is on.
   The choice stays on the phone and is not synchronized. AICore may download
   model files from Google. ML Kit would also report usage statistics to Google,
   such as the device model, app version, latencies, error codes and configured

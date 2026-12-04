@@ -157,6 +157,51 @@ internal class DictationModeScenarioTest : PhoneScenario() {
         assertEquals("buy milk", phone.lastTranscript)
     }
 
+    @Test fun `post-processing punctuates on-device dictation after the user stops`() {
+        phone.settings.model = TranscriptionModel.ON_DEVICE
+        phone.settings.postProcessing = PostProcessingSettings(enabled = true)
+        phone.openAi.postProcess = { "Buy milk." }
+        phone.screen.focus(field)
+
+        dictate("buy milk")
+
+        awaitText(field, "Note: Buy milk.")
+        assertEquals(listOf("buy milk"), phone.openAi.postProcessed)
+        assertTrue("The phone recognized the speech", phone.openAi.uploads.isEmpty())
+        phone.awaitIdle()
+        assertEquals("Buy milk.", phone.lastTranscript)
+    }
+
+    @Test fun `on-device dictation without a text model keeps its words and tells the user`() {
+        SecureApiKeyStore(phone.app).clear()
+        phone.settings.model = TranscriptionModel.ON_DEVICE
+        phone.settings.postProcessing = PostProcessingSettings(enabled = true)
+        phone.screen.focus(field)
+
+        dictate("buy milk")
+
+        awaitText(field, "Note: buy milk")
+        phone.await("the post-processing notice") { phone.text(R.string.postprocessing_failed) in phone.notifications("errors") }
+        assertEquals(0, phone.openAi.requestCount)
+    }
+
+    @Test fun `the menu dictates on the phone once without post-processing`() {
+        phone.settings.model = TranscriptionModel.ON_DEVICE
+        phone.settings.postProcessing = PostProcessingSettings(enabled = true)
+        phone.screen.focus(field)
+        phone.awaitButton(R.string.overlay_start_dictation_with_actions)
+
+        phone.openMenu()
+        phone.tapMenu(R.string.overlay_without_postprocessing)
+        phone.say("buy milk")
+        phone.tapButton()
+        phone.awaitIdle()
+
+        assertEquals("Note: buy milk", field.value)
+        assertEquals(1, phone.onDevice.sessions)
+        assertEquals("Nothing reached OpenAI", 0, phone.openAi.requestCount)
+    }
+
     @Test fun `the dictionary and the chosen languages go with every transcription`() {
         phone.settings.prompt = "OpenDictate\nKoog"
         phone.settings.languages = setOf(DictationLanguage.RUSSIAN, DictationLanguage.ENGLISH)

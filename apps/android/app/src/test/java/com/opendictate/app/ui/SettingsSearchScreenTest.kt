@@ -67,13 +67,25 @@ class SettingsSearchScreenTest {
         type("punctuation")
 
         text(R.string.postprocessing_punctuation).assertIsDisplayed()
-        compose.onNodeWithText("Dictation › Post-processing").assertIsDisplayed()
-        text(R.string.settings_dictation).assertDoesNotExist()
+        compose.onNodeWithText("Text processing › Post-processing").assertIsDisplayed()
+        text(R.string.settings_text_processing).assertDoesNotExist()
 
         text(R.string.postprocessing_punctuation).performClick()
         assertEquals(listOf("post-processing"), opened)
         // The results stay for the user's return from that screen.
         assertEquals("punctuation", query)
+    }
+
+    @Test fun `post-processing is found in the on-device mode`() {
+        show(MainUiState(hasApiKey = true, model = TranscriptionModel.ON_DEVICE))
+        type("punctuation")
+        text(R.string.postprocessing_punctuation).assertIsDisplayed()
+    }
+
+    @Test fun `post-processing is not found in the Live mode, which has no final pass`() {
+        show(MainUiState(hasApiKey = true, model = TranscriptionModel.LIVE))
+        type("punctuation")
+        text(R.string.postprocessing_punctuation).assertDoesNotExist()
     }
 
     @Test fun `a setting is found by a word its row does not show`() {

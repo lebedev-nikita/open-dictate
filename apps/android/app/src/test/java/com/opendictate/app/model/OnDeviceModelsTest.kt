@@ -47,9 +47,10 @@ class OnDeviceModelsTest {
         assertEquals(TranscriptionModel.ACCURATE, TranscriptionModel.fromStored("ON_DEVICE"))
     }
 
-    @Test fun `post-processing stays off for on-device dictation`() {
+    @Test fun `on-device dictation is post-processed once recognized, unlike Live`() {
         val settings = PostProcessingSettings(enabled = true)
-        assertFalse(settings.forMode(TranscriptionModel.ON_DEVICE).shouldProcess)
+        assertTrue(settings.forMode(TranscriptionModel.ON_DEVICE).shouldProcess)
+        assertFalse(settings.forMode(TranscriptionModel.LIVE).shouldProcess)
     }
 }
 
