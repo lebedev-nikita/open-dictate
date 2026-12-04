@@ -55,6 +55,7 @@ import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MicNone
 import androidx.compose.material.icons.outlined.MoreHoriz
+import androidx.compose.material.icons.outlined.Opacity
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.SettingsAccessibility
 import androidx.compose.material.icons.outlined.Timer
@@ -160,6 +161,7 @@ internal fun SettingsScreen(
 ) {
     var setupToggled by rememberSaveable { mutableStateOf<Boolean?>(null) }
     var replacementsOpen by rememberSaveable { mutableStateOf(false) }
+    var glassTransparencyOpen by rememberSaveable { mutableStateOf(false) }
     var dictionaryOpen by rememberSaveable { mutableStateOf(false) }
     var languagesOpen by rememberSaveable { mutableStateOf(false) }
     var timeoutOpen by rememberSaveable { mutableStateOf(false) }
@@ -393,6 +395,12 @@ internal fun SettingsScreen(
                                     stringResource(if (state.liquidGlass && glassSupport == GlassSupport.OPAQUE) R.string.liquid_glass_blur_off
                                         else R.string.liquid_glass_subtitle), state.liquidGlass, viewModel::setLiquidGlass,
                                     modifier = Modifier.target(SettingsPlace.LIQUID_GLASS))
+                                if (state.liquidGlass) {
+                                    SettingsDivider()
+                                    ActionRow(Icons.Outlined.Opacity, stringResource(R.string.glass_transparency_title),
+                                        stringResource(R.string.glass_transparency_value, state.glassTransparency),
+                                        { glassTransparencyOpen = true })
+                                }
                             }
                         }
 
@@ -495,6 +503,9 @@ internal fun SettingsScreen(
         }
     }
     if (replacementsOpen) ReplacementSheet(viewModel.replacements) { replacementsOpen = false }
+    if (glassTransparencyOpen) {
+        GlassTransparencySheet(state.glassTransparency, viewModel::setGlassTransparency) { glassTransparencyOpen = false }
+    }
     if (languagesOpen) LanguagesSheet(state.languages, viewModel::toggleLanguage, viewModel::useAutomaticLanguageDetection) { languagesOpen = false }
     if (dictionaryOpen) DictionarySheet(state.prompt, viewModel::savePrompt, state.selectionDictionaryActionEnabled,
         viewModel::setSelectionDictionaryActionEnabled) { viewModel.sortPrompt(); dictionaryOpen = false }

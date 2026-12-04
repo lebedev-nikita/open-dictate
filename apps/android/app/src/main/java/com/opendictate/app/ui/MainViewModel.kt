@@ -34,6 +34,7 @@ import com.opendictate.app.model.TextApi
 import com.opendictate.app.ondevice.OnDeviceSpeech
 import com.opendictate.app.model.TranscriptionModel
 import com.opendictate.app.model.TranscriptionResponseTimeout
+import com.opendictate.app.overlay.OverlayPalette
 import com.opendictate.app.network.OpenAiTranscriptionClient
 import com.opendictate.app.network.TextRoute
 import com.opendictate.app.service.ExternalDictationComponents
@@ -78,6 +79,7 @@ data class MainUiState(
     val selectionDictionaryActionEnabled: Boolean = true,
     val floatingButtonVisible: Boolean = true,
     val liquidGlass: Boolean = false,
+    val glassTransparency: Int = OverlayPalette.DEFAULT_GLASS_TRANSPARENCY,
     val buttonBindings: ButtonBindings = ButtonBindings(),
     val doublePressWindowMs: Long = com.opendictate.app.model.DoublePressWindow.DEFAULT_MS,
     /** READ_LOGS was granted through adb; until then the log button is not offered at all. */
@@ -530,6 +532,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         mutableState.update { it.copy(liquidGlass = enabled) }
     }
 
+    fun setGlassTransparency(transparency: Int) {
+        settings.glassTransparency = transparency
+        mutableState.update { it.copy(glassTransparency = transparency) }
+    }
+
     fun refreshExternalDictation() {
         mutableState.update {
             it.copy(externalDictationEnabled = ExternalDictationComponents.isEnabled(getApplication()),
@@ -632,6 +639,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         selectionDictionaryActionEnabled = isSelectionDictionaryActionEnabled(),
         floatingButtonVisible = settings.floatingButtonVisible,
         liquidGlass = settings.liquidGlass,
+        glassTransparency = settings.glassTransparency,
         buttonBindings = settings.buttonBindings,
         doublePressWindowMs = settings.doublePressWindowMs,
         logButtonPermitted = LogButton.isPermitted(getApplication()),

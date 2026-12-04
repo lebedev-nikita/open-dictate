@@ -129,6 +129,8 @@ internal fun settingsEntries(state: MainUiState): List<SettingsEntry> {
         if (android.os.Build.VERSION.SDK_INT >= OverlayPalette.MIN_GLASS_SDK) {
             add(SettingsEntry(LIQUID_GLASS, s(R.string.liquid_glass_title), listOf(button),
                 "${s(R.string.liquid_glass_subtitle)} ${s(R.string.settings_search_terms_liquid_glass)}"))
+            if (state.liquidGlass) add(SettingsEntry(LIQUID_GLASS, s(R.string.glass_transparency_title), listOf(button),
+                "${s(R.string.glass_transparency_denser)} ${s(R.string.glass_transparency_clearer)}"))
         }
 
         add(SettingsEntry(CHATGPT, "ChatGPT", listOf(accounts),

@@ -117,6 +117,21 @@ class SettingsSearchScreenTest {
         text(R.string.liquid_glass_title).assertIsDisplayed()
     }
 
+    @Test fun `the glass's transparency is offered only while Liquid Glass is on`() {
+        show()
+        text(R.string.glass_transparency_title).assertDoesNotExist()
+        type("transparency")
+        text(R.string.glass_transparency_title).assertDoesNotExist()
+    }
+
+    @Test fun `the glass's transparency opens from its row beside Liquid Glass`() {
+        show(MainUiState(hasApiKey = true, microphoneGranted = true, accessibilityEnabled = true, liquidGlass = true, glassTransparency = 70))
+        text(R.string.glass_transparency_title).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("70%").assertIsDisplayed()
+        text(R.string.glass_transparency_title).performClick()
+        text(R.string.glass_transparency_clearer).assertIsDisplayed()
+    }
+
     @Test fun `a setting on this screen closes the search and scrolls to it`() {
         show()
         type("plan")

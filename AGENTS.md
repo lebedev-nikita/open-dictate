@@ -93,8 +93,8 @@ same session states, cancellation and insertion guards.
 
 The button, its menu and the banner take their colors from `OverlayPalette`,
 light or dark with the app's theme: opaque or, with Liquid Glass on
-(device-local, Android 12+), a tint over the blurred app underneath. Android
-blurs only behind a window the framework builds, so each translucent surface has
+(device-local, Android 12+), a tint over the blurred app underneath, as clear
+as the user set for all three at once. Android blurs only behind a window the framework builds, so each translucent surface has
 a `GlassBackdrop`: a bare dialog window of its shape that takes no touches and
 no focus. The service's windows stack in the order they are added, so the
 backdrop is added before the window drawn over it. While Android has its blur
