@@ -31,9 +31,11 @@ data class OverlayPalette(
     val cancelSurface: Int,
     val cancelInk: Int,
     /**
-     * What makes translucent glass look like glass, both transparent on opaque surfaces: the light
-     * lying on its upper half, and the glow at its strongest on the edge, from where it fades inward.
+     * What makes translucent glass look like glass, all transparent on opaque surfaces: the thin line
+     * of light on its edge at its brightest, where the edge faces the light at the top left; the
+     * light that pools along its lower edge; and the glow just inside the edge, fading inward.
      */
+    val rim: Int = 0,
     val sheen: Int = 0,
     val edgeGlow: Int = 0,
 ) {
@@ -84,29 +86,31 @@ data class OverlayPalette(
         )
 
         /**
-         * Translucent glass: a thin tint, so the app's colors come through. Its edge is the same in
-         * both themes, a narrow glow and no line: a hairline made a coin of the button, and a bright
-         * rim framed the glass. The tints still keep text at 4:1 or better over any app (see
-         * OverlayPaletteTest). The pressed line's [pressedSurface] and the stop button are veils of
-         * ink laid over the glass, since glass is never laid on glass.
+         * Translucent glass, clear as the glass of the phone's own panels: a tint so thin that the
+         * blurred app gives the surface its color, with the same lit edge in both themes. The tints
+         * are the thinnest that keep text at 3:1 or better over any app (see OverlayPaletteTest).
+         * The pressed line's [pressedSurface] and the stop button are veils of ink laid over the
+         * glass, since glass is never laid on glass.
          */
         private val GLASS_LIGHT = LIGHT.copy(
-            surface = 0x73FFFFFF,
+            surface = 0x5EFFFFFF,
             pressedSurface = 0x1F080808,
             outline = 0,
             stopSurface = 0x14080808,
-            sheen = 0x2EFFFFFF,
-            edgeGlow = 0x47FFFFFF,
+            rim = 0xD9FFFFFF.toInt(),
+            sheen = 0x26FFFFFF,
+            edgeGlow = 0x33FFFFFF,
         )
 
-        /** The glow parts dark glass from a dark app, where its shadow does not show. */
+        /** Smoke rather than black: over a dark app the glass is lighter than what lies around it. */
         private val GLASS_DARK = DARK.copy(
-            surface = 0x8C080808.toInt(),
+            surface = 0x8F3A3C40.toInt(),
             pressedSurface = 0x1FFFFFFF,
             outline = 0,
             stopSurface = 0x2EFFFFFF,
-            sheen = 0x12FFFFFF,
-            edgeGlow = 0x38FFFFFF,
+            rim = 0xD9FFFFFF.toInt(),
+            sheen = 0x1AFFFFFF,
+            edgeGlow = 0x26FFFFFF,
         )
 
         /** [glass] is the user's choice; [blurred] is whether Android blurs behind windows now. */

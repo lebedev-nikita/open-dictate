@@ -18,9 +18,10 @@ import androidx.core.graphics.withSave
  * Paints one rounded surface of the overlay: its fill and the palette's hairline. An opaque
  * surface casts its view's elevation shadow. Translucent glass cannot use that shadow, which would
  * show through it, so it gets a faint one drawn around the shape. What makes it glass is drawn on
- * top: light on its upper half, and a glow that fades inward from the edge as light does in the
- * thickness of glass. The blur itself comes from a [GlassBackdrop] under the window; Android
- * offers no way to bend the app's picture at the edge.
+ * top: light pooled along its lower edge, a glow that fades inward from the edge as light does in
+ * the thickness of glass, and a thin line of light on the edge itself, bright where the edge faces
+ * the light and where it faces away. The blur comes from a [GlassBackdrop] under the window;
+ * Android offers no way to bend the app's picture at the edge.
  */
 internal class OverlaySurfacePainter(private val density: Float) {
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -31,6 +32,11 @@ internal class OverlaySurfacePainter(private val density: Float) {
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = density
+    }
+    private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        // Thinner than a hairline: a full line around glass reads as an outline, not as light on it.
+        strokeWidth = (RIM_DP * density).coerceAtLeast(1f)
     }
     private val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -64,13 +70,17 @@ internal class OverlaySurfacePainter(private val density: Float) {
         }
         if (!palette.translucent) return
         if (litPalette != palette || lit != bounds) {
-            sheen.shader = LinearGradient(0f, bounds.top, 0f, bounds.top + bounds.height() * SHEEN_HEIGHT,
-                palette.sheen, palette.sheen and 0x00FFFFFF, Shader.TileMode.CLAMP)
+            sheen.shader = LinearGradient(0f, bounds.top + bounds.height() * SHEEN_START, 0f, bounds.bottom,
+                palette.sheen and 0x00FFFFFF, palette.sheen, Shader.TileMode.CLAMP)
+            // Light falls from the top left: the line is bright there, faint along the sides and bright again opposite.
+            rim.shader = LinearGradient(bounds.left, bounds.top, bounds.right, bounds.bottom,
+                intArrayOf(palette.rim, scaled(palette.rim, RIM_SIDES), scaled(palette.rim, RIM_SIDES), scaled(palette.rim, RIM_FAR)),
+                floatArrayOf(0f, 0.3f, 0.7f, 1f), Shader.TileMode.CLAMP)
             litPalette = palette
             lit.set(bounds)
         }
         canvas.drawRoundRect(bounds, radius, radius, sheen)
-        val edge = if (Color.alpha(palette.outline) != 0) stroke.strokeWidth else 0f
+        val edge = (if (Color.alpha(palette.outline) != 0) stroke.strokeWidth else 0f) + rim.strokeWidth
         // One pixel at a time, so the glow has no step: a band of one strength reads as a second border.
         val steps = (GLOW_DP * density).toInt()
         val peak = Color.alpha(palette.edgeGlow)
@@ -79,7 +89,10 @@ internal class OverlaySurfacePainter(private val density: Float) {
             glow.color = palette.edgeGlow and 0x00FFFFFF or ((peak * fade * fade / 2f).toInt() shl 24)
             strokeInside(canvas, bounds, radius, edge + step + 0.5f, glow)
         }
+        strokeInside(canvas, bounds, radius, edge - rim.strokeWidth / 2f, rim)
     }
+
+    private fun scaled(color: Int, alpha: Float): Int = color and 0x00FFFFFF or ((Color.alpha(color) * alpha).toInt() shl 24)
 
     private fun strokeInside(canvas: Canvas, bounds: RectF, radius: Float, inset: Float, paint: Paint) {
         inner.set(bounds.left + inset, bounds.top + inset, bounds.right - inset, bounds.bottom - inset)
@@ -94,8 +107,12 @@ internal class OverlaySurfacePainter(private val density: Float) {
         val SHADOW_COLOR = Color.argb(60, 0, 0, 0)
         // Narrow: a wide glow inside dark glass reads as a shadow cast inward.
         const val GLOW_DP = 2.5f
-        /** How far down the glass the light on its upper half reaches. */
-        const val SHEEN_HEIGHT = 0.55f
+        /** How far down the glass the light along its lower edge begins. */
+        const val SHEEN_START = 0.4f
+        const val RIM_DP = 0.75f
+        /** The line's strength along the sides and at the far corner, as shares of its strength at the top left. */
+        const val RIM_SIDES = 0.2f
+        const val RIM_FAR = 0.65f
     }
 }
 
