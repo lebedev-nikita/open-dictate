@@ -94,6 +94,8 @@ class OpenDictateAccessibilityService : AccessibilityService() {
     /** What the button, its menu and the banner are drawn in now: the theme, and glass where the user chose it. */
     private var palette = OverlayPalette.LIGHT
     private var liquidGlass = false
+    private var glassTransparency = OverlayPalette.DEFAULT_GLASS_TRANSPARENCY
+    private var glassTransparencyObserver: Closeable? = null
     private var windowBlurEnabled = false
     /** Android refused a blur window, so glass stays opaque until the setting or the phone's blur changes. */
     private var blurRefused = false
@@ -198,6 +200,11 @@ class OpenDictateAccessibilityService : AccessibilityService() {
         overlay?.onButtonOffsetChange = { overlayLayoutParams?.let { buttonBackdrop?.move(buttonGlassFrame(it)) } }
         overlayMenu?.onScroll = { overlayMenuLayoutParams?.let { moveMenuBackdrops(it.x, it.y, it.width, it.height) } }
         liquidGlass = settings.liquidGlass
+        glassTransparency = settings.glassTransparency
+        glassTransparencyObserver = settings.observeGlassTransparency {
+            glassTransparency = it
+            applyOverlayPalette()
+        }
         liquidGlassObserver = settings.observeLiquidGlass {
             liquidGlass = it
             blurRefused = false
@@ -493,6 +500,7 @@ class OpenDictateAccessibilityService : AccessibilityService() {
     private fun overlayPalette(configuration: Configuration = resources.configuration): OverlayPalette =
         OverlayPalette.of(settings.theme, configuration,
             glass = liquidGlass && Build.VERSION.SDK_INT >= OverlayPalette.MIN_GLASS_SDK,
+            transparency = glassTransparency,
             blurred = windowBlurEnabled && !blurRefused)
 
     private fun applyOverlayPalette(configuration: Configuration = resources.configuration) {
@@ -557,6 +565,7 @@ class OpenDictateAccessibilityService : AccessibilityService() {
         buttonAppearanceObserver?.close()
         themeObserver?.close()
         liquidGlassObserver?.close()
+        glassTransparencyObserver?.close()
         windowBlurObserver?.close()
         menuSettingsObserver?.close()
         fingerprintGestureController.unregisterFingerprintGestureCallback(fingerprintCallback)

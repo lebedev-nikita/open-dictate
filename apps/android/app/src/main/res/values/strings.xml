@@ -421,6 +421,13 @@
     <string name="liquid_glass_subtitle">Translucent button, menu and banner</string>
     <string name="liquid_glass_blur_off">Window blur is off now, so the glass is opaque</string>
     <string name="settings_search_terms_liquid_glass">glass, blur, transparent, opaque, appearance</string>
+    <string name="glass_transparency_title">Glass transparency</string>
+    <string name="glass_transparency_value">%1$d%%</string>
+    <string name="glass_transparency_denser">Denser</string>
+    <string name="glass_transparency_clearer">Clearer</string>
+    <string name="glass_transparency_hint">The button, its menu and the banner share it. On clearer glass, text is harder to read over busy apps.</string>
+    <string name="glass_transparency_preview">Glass preview</string>
+    <string name="glass_transparency_close">Close glass transparency</string>
     <string name="command_no_field">Focus a text field to dictate</string>
     <string name="menu_no_field">Focus a text field to open the menu</string>
     <string name="command_microphone_unavailable">Android did not allow the microphone to start</string>

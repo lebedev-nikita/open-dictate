@@ -20,6 +20,7 @@ import com.opendictate.app.model.TextApiProtocol
 import com.opendictate.app.model.TranscriptionModel
 import com.opendictate.app.model.TranscriptionResponseTimeout
 import com.opendictate.app.model.preferredModelId
+import com.opendictate.app.overlay.OverlayPalette
 import java.io.Closeable
 import java.util.UUID
 
@@ -134,6 +135,22 @@ class SettingsStore(context: Context) {
     fun observeLiquidGlass(onChange: (Boolean) -> Unit): Closeable {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key == null || key == KEY_LIQUID_GLASS) onChange(liquidGlass)
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        return Closeable { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+
+    /**
+     * How clear the glass is, from 0 to 100, for the button, its menu and the banner alike.
+     * Device-local, like [liquidGlass].
+     */
+    var glassTransparency: Int
+        get() = prefs.getInt(KEY_GLASS_TRANSPARENCY, OverlayPalette.DEFAULT_GLASS_TRANSPARENCY).coerceIn(0, 100)
+        set(value) = prefs.edit { putInt(KEY_GLASS_TRANSPARENCY, value.coerceIn(0, 100)) }
+
+    fun observeGlassTransparency(onChange: (Int) -> Unit): Closeable {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key == KEY_GLASS_TRANSPARENCY) onChange(glassTransparency)
         }
         prefs.registerOnSharedPreferenceChangeListener(listener)
         return Closeable { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
@@ -430,6 +447,7 @@ class SettingsStore(context: Context) {
         private const val KEY_DICTATION_KEY_CODE = "dictation_key_code"
         private const val KEY_FLOATING_BUTTON_VISIBLE = "floating_button_visible"
         private const val KEY_LIQUID_GLASS = "liquid_glass"
+        private const val KEY_GLASS_TRANSPARENCY = "glass_transparency"
         private const val KEY_LOG_BUTTON_TAG = "log_button_tag"
         private const val KEY_LOG_BUTTON_MESSAGE = "log_button_message"
         private const val KEY_LOG_BUTTON_RELEASE = "log_button_release"

@@ -97,6 +97,23 @@ internal class GlassSurfaceScenarioTest : PhoneScenario() {
         phone.await("the blur back under the button") { phone.overlayWindows == listOf("blur", "button") }
     }
 
+    @Test fun `changing the glass's transparency repaints the button over the blur it has`() {
+        phone.settings.liquidGlass = true
+        phone.screen.focus(field)
+        phone.awaitButton(R.string.overlay_start_dictation_with_actions)
+        val blur = phone.blurs.single()
+
+        phone.settings.glassTransparency = 90
+        phone.advance(100)
+
+        assertEquals(listOf("blur", "button"), phone.overlayWindows)
+        assertTrue("The blur window stays, so the button does not flicker", phone.blurs.single() === blur)
+        phone.tapButton()
+        phone.say("buy milk")
+        phone.tapButton()
+        awaitText(field, "Note: buy milk")
+    }
+
     @Test fun `turning Liquid Glass off returns the opaque button`() {
         phone.settings.liquidGlass = true
         phone.screen.focus(field)

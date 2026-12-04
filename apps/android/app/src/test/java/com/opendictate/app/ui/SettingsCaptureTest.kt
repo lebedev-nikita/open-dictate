@@ -82,6 +82,9 @@ class SettingsCaptureTest {
                 Settings(configured.copy(liquidGlass = true), model, glassSupport = GlassSupport.OPAQUE)
             }
             capture(language, "settings-before-android-12", 1500) { model -> Settings(configured, model, glassSupport = GlassSupport.NONE) }
+            for (transparency in listOf(0, 50, 100)) capture(language, "glass-transparency-$transparency", 560) {
+                Sheet { GlassTransparencyContent(transparency, onChange = {}, onDismiss = {}) }
+            }
             capture(language, "overlay-button", 520) {
                 OverlayButtonScreen(visible = true, appearance = configured.dictationButtonAppearance, onBack = {},
                     onVisibleChange = {}, onAppearanceChange = {})

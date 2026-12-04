@@ -35,7 +35,7 @@ class OverlayPaletteTest {
         }
     }
 
-    /** Clear glass gives up contrast for the app's colors: 3:1 at worst, the least that glyphs and bold text need. */
+    /** At the transparency it is designed with, clear glass keeps 3:1 at worst, the least that glyphs and bold text need. */
     @Test fun glassTextStaysReadableOverAnyApp() {
         for (dark in listOf(false, true)) {
             val glass = OverlayPalette.of(dark, glass = true, blurred = true)
@@ -52,6 +52,28 @@ class OverlayPaletteTest {
             assertEquals(OverlayPalette.of(!dark, glass = true, blurred = true).surface, glass.cancelSurface)
             assertEquals(0xFF, OverlayPalette.of(dark).cancelSurface ushr 24)
         }
+    }
+
+    @Test fun theUserThickensOrClearsTheGlassAroundTheTintItWasDesignedWith() {
+        for (dark in listOf(false, true)) {
+            val alphas = (0..100 step 5).map { OverlayPalette.glassAlpha(dark, it) }
+            assertEquals("every step clears the glass a little", alphas.sortedDescending(), alphas)
+            assertEquals(alphas.distinct(), alphas)
+            assertEquals(0.92f, alphas.first(), 0.001f)
+            // The default is the tint of the palette asked for without a transparency.
+            val designed = OverlayPalette.of(dark, glass = true, blurred = true)
+            assertEquals(designed, OverlayPalette.of(dark, glass = true, blurred = true, transparency = OverlayPalette.DEFAULT_GLASS_TRANSPARENCY))
+            assertEquals(OverlayPalette.glassAlpha(dark, 50), (designed.surface ushr 24) / 255f, 0.005f)
+            // Any glass is translucent and without a blur turns into the theme's opaque palette.
+            for (transparency in listOf(0, 100)) {
+                val glass = OverlayPalette.of(dark, glass = true, blurred = true, transparency = transparency)
+                assertTrue(glass.translucent)
+                assertEquals(OverlayPalette.of(dark), glass.withoutBlur())
+                assertEquals(OverlayPalette.of(!dark, glass = true, blurred = true, transparency = transparency).surface, glass.cancelSurface)
+            }
+        }
+        assertEquals(OverlayPalette.glassAlpha(false, 0), OverlayPalette.glassAlpha(false, -20), 0f)
+        assertEquals(OverlayPalette.glassAlpha(true, 100), OverlayPalette.glassAlpha(true, 250), 0f)
     }
 
     @Test fun blendMovesEveryChannelIncludingAlpha() {
