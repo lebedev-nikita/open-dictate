@@ -77,6 +77,15 @@ class SettingsCaptureTest {
                 OverlayButtonScreen(visible = true, appearance = configured.dictationButtonAppearance, onBack = {},
                     onVisibleChange = {}, onAppearanceChange = {})
             }
+            // From Android 12 the screen offers glass; while battery saver has the blur off, it says the glass is opaque.
+            for ((name, glass, support) in listOf(Triple("overlay-button-glass-off", false, GlassSupport.TRANSLUCENT),
+                Triple("overlay-button-glass-on", true, GlassSupport.TRANSLUCENT),
+                Triple("overlay-button-glass-without-blur", true, GlassSupport.OPAQUE))) {
+                capture(language, name, 500) {
+                    OverlayButtonScreen(visible = true, appearance = configured.dictationButtonAppearance, onBack = {},
+                        onVisibleChange = {}, onAppearanceChange = {}, liquidGlass = glass, glassSupport = support)
+                }
+            }
             val customMenu = OverlayMenu().remove(MenuAction.PASTE_LAST.id)
                 .savePrompt("polite", "Вежливее", "Сделай текст вежливее, сохрани смысл и язык")
                 .savePrompt("short", "Короче", "Сократи текст вдвое, сохрани главное")

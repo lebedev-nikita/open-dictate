@@ -4,7 +4,6 @@ import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.RectF
@@ -87,6 +86,15 @@ class DictationOverlayView(
         dictationButton.palette = palette
     }
 
+    /** How far a swipe has moved the button inside its window, for the blur under glass to follow. */
+    val buttonOffsetPx: Int get() = dictationButton.translationX.roundToInt()
+
+    var onButtonOffsetChange: (() -> Unit)?
+        get() = dictationButton.onOffsetChange
+        set(value) {
+            dictationButton.onOffsetChange = value
+        }
+
     /** Without a line for the focused field, a long press opens nothing. */
     fun setMenuState(available: Boolean, expanded: Boolean) {
         dictationButton.setMenuState(available = available, expanded = expanded)
@@ -111,12 +119,15 @@ class DictationOverlayMenuView(
     private var alternatePostProcessingEnabled = true
     private var lastState = DictationState()
     private var palette = OverlayPalette.LIGHT
+    private val horizontalShadowInset = OverlayMotion.horizontalShadowInsetPx(density)
+    private val verticalShadowInset = OverlayMotion.verticalShadowInsetPx(density)
+    /** Glass is one sheet under every line: sheets of glass side by side would crowd the field. */
+    private val sheet = OverlaySurfaceDrawable(density, OverlayMotion.menuSheetRadiusPx(density),
+        horizontalShadowInset, verticalShadowInset, horizontalShadowInset, verticalShadowInset).apply { visible = false }
 
     init {
         isHorizontalScrollBarEnabled = false
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_AUTO
-        val horizontalShadowInset = OverlayMotion.horizontalShadowInsetPx(density)
-        val verticalShadowInset = OverlayMotion.verticalShadowInsetPx(density)
         setPadding(
             horizontalShadowInset,
             verticalShadowInset,
@@ -125,6 +136,7 @@ class DictationOverlayMenuView(
         )
         clipChildren = false
         clipToPadding = false
+        background = sheet
         addView(actions, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
     }
 
@@ -154,6 +166,12 @@ class DictationOverlayMenuView(
     fun setPalette(palette: OverlayPalette) {
         if (this.palette == palette) return
         this.palette = palette
+        sheet.palette = palette
+        sheet.visible = palette.glass
+        // An opaque sheet casts the shadow its lines cast otherwise; lines stay inside a sheet when scrolled.
+        elevation = if (palette.glass && !palette.translucent) ELEVATION_DP * density else 0f
+        clipToPadding = palette.glass
+        invalidateOutline()
         views.values.forEach { it.palette = palette }
     }
 
@@ -186,6 +204,8 @@ class DictationOverlayMenuView(
     }
 }
 
+private const val ELEVATION_DP = 5f
+
 @SuppressLint("ViewConstructor")
 private class OverlayPrimaryActionView(
     context: Context,
@@ -211,21 +231,18 @@ private class OverlayPrimaryActionView(
         set(value) {
             if (field == value) return
             field = value
-            outline.color = value.outline
+            // The shadow of an elevated view shows through translucent glass, which draws its own.
+            elevation = if (value.translucent) 0f else ELEVATION_DP * density
             invalidate()
         }
+    var onOffsetChange: (() -> Unit)? = null
     private val density = resources.displayMetrics.density
     private val idleIcon = icon(R.drawable.ic_mic_chatgpt_24)
     private val stopIcon = icon(R.drawable.ic_stop_rounded_24)
     private val closeIcon = icon(R.drawable.ic_close_rounded_24)
     private val transcriptionIcon = icon(R.drawable.ic_speech_to_text_rounded_24)
     private val textProcessingIcon = icon(R.drawable.ic_auto_fix_high_rounded_24)
-    private val background = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val outline = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = density
-        color = palette.outline
-    }
+    private val painter = OverlaySurfacePainter(density)
     private val spinner = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
@@ -258,7 +275,7 @@ private class OverlayPrimaryActionView(
     }
 
     init {
-        elevation = 5f * density
+        elevation = ELEVATION_DP * density
         outlineProvider = object : ViewOutlineProvider() {
             override fun getOutline(view: View, outline: Outline) {
                 val inset = (view.width - visibleDiameterPx) / 2
@@ -332,14 +349,10 @@ private class OverlayPrimaryActionView(
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val cancelProgress = OverlaySwipeToCancel.progress(cancelDragOffsetPx, density)
-        background.color = blendColor(palette.surface, palette.cancelSurface, cancelProgress)
         val inset = (width - visibleDiameterPx) / 2f
         bounds.set(inset, inset, inset + visibleDiameterPx, inset + visibleDiameterPx)
-        canvas.drawRoundRect(bounds, visibleDiameterPx / 2f, visibleDiameterPx / 2f, background)
-        if (Color.alpha(palette.outline) != 0 && cancelProgress == 0f) {
-            bounds.inset(outline.strokeWidth / 2f, outline.strokeWidth / 2f)
-            canvas.drawOval(bounds, outline)
-        }
+        painter.draw(canvas, bounds, visibleDiameterPx / 2f, palette,
+            OverlayPalette.blend(palette.surface, palette.cancelSurface, cancelProgress), outlined = cancelProgress == 0f)
         val active = isActionActive()
         val isDraggingToCancel = active && cancelDragOffsetPx > touchSlop
         when {
@@ -596,7 +609,13 @@ private class OverlayPrimaryActionView(
     private fun setDismissDragOffset(value: Float) {
         if (dismissDragOffsetPx == value) return
         dismissDragOffsetPx = value
-        translationX = value * gestureDirection
+        moveTo(value * gestureDirection)
+    }
+
+    private fun moveTo(offsetPx: Float) {
+        if (translationX == offsetPx) return
+        translationX = offsetPx
+        onOffsetChange?.invoke()
     }
 
     private fun settleDrags() {
@@ -611,7 +630,7 @@ private class OverlayPrimaryActionView(
                 val fraction = it.animatedValue as Float
                 cancelDragOffsetPx = initialCancelOffset * fraction
                 dismissDragOffsetPx = initialDismissOffset * fraction
-                translationX = dismissDragOffsetPx * gestureDirection
+                moveTo(dismissDragOffsetPx * gestureDirection)
                 invalidate()
             }
             start()
@@ -622,21 +641,12 @@ private class OverlayPrimaryActionView(
         if (!keepOffsets) {
             cancelDragOffsetPx = 0f
             dismissDragOffsetPx = 0f
-            translationX = 0f
+            moveTo(0f)
         }
         dragStartedActive = false
         cancelArmed = false
         dismissArmed = false
         longPressTriggered = false
-    }
-
-    private fun blendColor(from: Int, to: Int, fraction: Float): Int {
-        fun channel(start: Int, end: Int): Int = (start + (end - start) * fraction).roundToInt()
-        return Color.rgb(
-            channel(Color.red(from), Color.red(to)),
-            channel(Color.green(from), Color.green(to)),
-            channel(Color.blue(from), Color.blue(to)),
-        )
     }
 
     private companion object {
@@ -658,20 +668,17 @@ private class OverlayMenuActionView(
     private val icon = requireNotNull(
         ContextCompat.getDrawable(context, iconResource),
     ).mutate()
-    private val background = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val painter = OverlaySurfacePainter(density)
+    private val pressed = Paint(Paint.ANTI_ALIAS_FLAG)
+    /** On glass the line is a part of the menu's one sheet, which the menu draws under its lines. */
     var palette: OverlayPalette = OverlayPalette.LIGHT
         set(value) {
             if (field == value) return
             field = value
+            elevation = if (value.glass) 0f else ELEVATION_DP * density
             labelPaint.color = value.ink
-            outline.color = value.outline
             invalidate()
         }
-    private val outline = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = density
-        color = palette.outline
-    }
     private val labelPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         color = palette.ink
         textSize = TypedValue.applyDimension(
@@ -686,7 +693,7 @@ private class OverlayMenuActionView(
     private var renderedLabel: CharSequence = label
 
     init {
-        elevation = 5f * density
+        elevation = ELEVATION_DP * density
         outlineProvider = object : ViewOutlineProvider() {
             override fun getOutline(view: View, outline: Outline) {
                 outline.setRoundRect(0, 0, view.width, view.height, 14f * density)
@@ -728,15 +735,23 @@ private class OverlayMenuActionView(
         )
     }
 
+    override fun drawableStateChanged() {
+        super.drawableStateChanged()
+        invalidate()
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        background.color = if (isPressed) palette.pressedSurface else palette.surface
         bounds.set(0f, 0f, width.toFloat(), height.toFloat())
-        canvas.drawRoundRect(bounds, 14f * density, 14f * density, background)
-        if (Color.alpha(palette.outline) != 0) {
-            val half = outline.strokeWidth / 2f
-            bounds.inset(half, half)
-            canvas.drawRoundRect(bounds, 14f * density - half, 14f * density - half, outline)
+        if (!palette.glass) {
+            painter.draw(canvas, bounds, 14f * density, palette, if (isPressed) palette.pressedSurface else palette.surface)
+        } else if (isPressed) {
+            // Inside the sheet the highlight keeps clear of the sheet's rounded corners.
+            val inset = SHEET_HIGHLIGHT_INSET_DP * density
+            bounds.inset(inset, inset)
+            pressed.color = palette.pressedSurface
+            val radius = OverlayMotion.menuSheetRadiusPx(density) - inset
+            canvas.drawRoundRect(bounds, radius, radius, pressed)
         }
 
         val iconSize = (ICON_SIZE_DP * density).roundToInt()
@@ -757,5 +772,6 @@ private class OverlayMenuActionView(
         const val MENU_END_PADDING_DP = 16f
         const val MENU_ICON_GAP_DP = 12f
         const val ICON_SIZE_DP = 24f
+        const val SHEET_HIGHLIGHT_INSET_DP = 4f
     }
 }

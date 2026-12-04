@@ -3,7 +3,6 @@ package com.opendictate.app.overlay
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
@@ -60,12 +59,11 @@ class StatusBannerView(
         val inset = dp(7)
         setPadding(inset, inset, inset, inset)
     }
-    private val cardBackground = GradientDrawable().apply { cornerRadius = CORNER_DP * density }
+    private val cardBackground = OverlaySurfaceDrawable(density, CORNER_DP * density)
     private val card = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         background = cardBackground
-        elevation = 6f * density
         minimumHeight = dp(MIN_HEIGHT_DP)
         setPadding(dp(4), dp(4), dp(12), dp(4))
     }
@@ -90,6 +88,20 @@ class StatusBannerView(
             render()
         }
 
+    /** The card moved or faded inside the window; the blur under glass follows it. */
+    var onCardChange: (() -> Unit)? = null
+
+    val cardOffsetX: Int get() = card.translationX.roundToInt()
+    val cardOffsetY: Int get() = card.translationY.roundToInt()
+    val cardAlpha: Float get() = card.alpha
+    val cardCornerRadiusPx: Float get() = CORNER_DP * density
+
+    /** The card's height in a window [windowWidthPx] wide, known before the window exists. */
+    fun cardHeightPx(windowWidthPx: Int): Int {
+        measure(MeasureSpec.makeMeasureSpec(windowWidthPx, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+        return card.measuredHeight
+    }
+
     init {
         clipChildren = false
         clipToPadding = false
@@ -106,13 +118,15 @@ class StatusBannerView(
         isClickable = true
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
         accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
+        card.animate().setUpdateListener { onCardChange?.invoke() }
         applyPalette()
         render()
     }
 
     private fun applyPalette() {
-        cardBackground.setColor(palette.surface)
-        cardBackground.setStroke(if (Color.alpha(palette.outline) == 0) 0 else dp(1), palette.outline)
+        cardBackground.palette = palette
+        // The shadow of an elevated view shows through translucent glass, which draws its own.
+        card.elevation = if (palette.translucent) 0f else ELEVATION_DP * density
         title.setTextColor(palette.ink)
         stopIcon.setTint(palette.ink)
         stopBackground.setColor(palette.stopSurface)
@@ -180,6 +194,7 @@ class StatusBannerView(
         card.translationY = if (sideways) 0f else dy.coerceAtMost(0f)
         val progress = StatusBannerSwipe.progress(dx, dy, density)
         card.alpha = 1f - FADED_ALPHA * progress
+        onCardChange?.invoke()
         val wasArmed = swipeArmed
         swipeArmed = StatusBannerSwipe.isArmed(dx, dy, density)
         if (swipeArmed && !wasArmed) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
@@ -234,6 +249,7 @@ class StatusBannerView(
         const val DISAPPEAR_MS = 150L
         private const val MIN_HEIGHT_DP = 52
         private const val CORNER_DP = 22f
+        private const val ELEVATION_DP = 6f
         private const val BADGE_DP = 44
         private const val STOP_DP = 32
         private const val PRESSED_SCALE = 0.98f
@@ -253,11 +269,10 @@ class StatusBannerView(
     }
 }
 
-/** A disc in the card's ink with the session's icon: it pulses while listening and spins while working. */
+/** A disc in the card's ink with the session's icon; a ring spins on it while the session works. */
 private class StatusBadgeView(context: Context) : View(context) {
     private val density = resources.displayMetrics.density
     private val disc = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val halo = Paint(Paint.ANTI_ALIAS_FLAG)
     private val spinner = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
@@ -267,17 +282,15 @@ private class StatusBadgeView(context: Context) : View(context) {
         set(value) {
             field = value
             disc.color = value.badge
-            halo.color = value.badge
             spinner.color = value.badgeInk
             invalidate()
         }
     private val icons = mutableMapOf<Int, Drawable>()
     private var iconResource = R.drawable.ic_mic_chatgpt_24
-    private var listening = true
     private var working = false
 
     fun render(content: StatusBanner) {
-        listening = content.stage == StatusBannerStage.LISTENING
+        val listening = content.stage == StatusBannerStage.LISTENING
         working = content.stage == StatusBannerStage.TRANSCRIBING || content.stage == StatusBannerStage.PROCESSING
         iconResource = when {
             content.stage == StatusBannerStage.TRANSCRIBING -> R.drawable.ic_speech_to_text_rounded_24
@@ -291,14 +304,7 @@ private class StatusBadgeView(context: Context) : View(context) {
         super.onDraw(canvas)
         val centerX = width / 2f
         val centerY = height / 2f
-        val radius = DISC_DP * density / 2f
-        val time = SystemClock.uptimeMillis()
-        if (listening) {
-            val phase = (time % PULSE_PERIOD_MS).toFloat() / PULSE_PERIOD_MS
-            halo.alpha = ((1f - phase) * HALO_MAX_ALPHA).roundToInt()
-            canvas.drawCircle(centerX, centerY, radius + phase * (width / 2f - radius), halo)
-        }
-        canvas.drawCircle(centerX, centerY, radius, disc)
+        canvas.drawCircle(centerX, centerY, DISC_DP * density / 2f, disc)
         val iconSize = ((if (working) 14 else 18) * density).roundToInt()
         val icon = icons.getOrPut(iconResource) { requireNotNull(ContextCompat.getDrawable(context, iconResource)).mutate() }
         icon.setTint(palette.badgeInk)
@@ -308,17 +314,15 @@ private class StatusBadgeView(context: Context) : View(context) {
         icon.draw(canvas)
         if (working) {
             val ring = SPINNER_DP * density / 2f
-            val rotation = time % SPINNER_PERIOD_MS * 360f / SPINNER_PERIOD_MS
+            val rotation = SystemClock.uptimeMillis() % SPINNER_PERIOD_MS * 360f / SPINNER_PERIOD_MS
             canvas.drawArc(centerX - ring, centerY - ring, centerX + ring, centerY + ring, rotation, SPINNER_SWEEP_DEGREES, false, spinner)
         }
-        if (isAttachedToWindow && (listening || working)) postInvalidateOnAnimation()
+        if (isAttachedToWindow && working) postInvalidateOnAnimation()
     }
 
     private companion object {
         const val DISC_DP = 34f
         const val SPINNER_DP = 24f
-        const val HALO_MAX_ALPHA = 46
-        const val PULSE_PERIOD_MS = 1_400L
         const val SPINNER_PERIOD_MS = 900L
         const val SPINNER_SWEEP_DEGREES = 270f
     }
