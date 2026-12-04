@@ -38,12 +38,12 @@ data class OverlayPalette(
     /**
      * What makes translucent glass look like glass, all transparent on opaque surfaces: the lit edge,
      * brightest at the top left and lit again at the bottom right; the light lying on its upper
-     * half; and the thickness of its edge, a faint band inside the rim.
+     * half; and the glow at its strongest beside the rim, from where it fades inward.
      */
     val rimTop: Int = 0,
     val rimBottom: Int = 0,
     val sheen: Int = 0,
-    val bevel: Int = 0,
+    val edgeGlow: Int = 0,
 ) {
     /** Shows the blurred app through itself: it lies over a [GlassBackdrop] and casts no elevation shadow. */
     val translucent: Boolean get() = surface ushr 24 != 0xFF
@@ -110,7 +110,7 @@ data class OverlayPalette(
             rimTop = 0xE6FFFFFF.toInt(),
             rimBottom = 0x66FFFFFF,
             sheen = 0x2EFFFFFF,
-            bevel = 0x24FFFFFF,
+            edgeGlow = 0x47FFFFFF,
         )
 
         private val GLASS_DARK = DARK.copy(
@@ -122,7 +122,7 @@ data class OverlayPalette(
             rimTop = 0x70FFFFFF,
             rimBottom = 0x2EFFFFFF,
             sheen = 0x12FFFFFF,
-            bevel = 0x0FFFFFFF,
+            edgeGlow = 0x24FFFFFF,
         )
 
         /** [glass] is the user's choice; [blurred] is whether Android blurs behind windows now. */
