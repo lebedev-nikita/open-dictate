@@ -32,7 +32,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * The banner at the top of the screen: a card in the app's theme with the session's badge and its stage. A tap
+ * The banner at the top of the screen: a card in the app's theme with the session's icon and its stage. A tap
  * finishes the recording; a swipe up or aside cancels the session.
  */
 @SuppressLint("ViewConstructor")
@@ -43,7 +43,7 @@ class StatusBannerView(
 ) : FrameLayout(context) {
     private val density = resources.displayMetrics.density
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
-    private val badge = StatusBadgeView(context)
+    private val stageIcon = StatusIconView(context)
     private val title = TextView(context).apply {
         maxLines = 1
         ellipsize = TextUtils.TruncateAt.END
@@ -65,7 +65,7 @@ class StatusBannerView(
         gravity = Gravity.CENTER_VERTICAL
         background = cardBackground
         minimumHeight = dp(MIN_HEIGHT_DP)
-        // The badge and the stop button are discs of one size, as far from the card's ends as from its top.
+        // The icon's box and the stop button are one size, as far from the card's ends as from its top.
         setPadding(dp(END_INSET_DP), dp(4), dp(END_INSET_DP), dp(4))
     }
     private var downX = 0f
@@ -107,7 +107,7 @@ class StatusBannerView(
         clipChildren = false
         clipToPadding = false
         setPadding(dp(SHADOW_SIDE_DP), dp(SHADOW_TOP_DP), dp(SHADOW_SIDE_DP), dp(SHADOW_BOTTOM_DP))
-        card.addView(badge, LinearLayout.LayoutParams(dp(DISC_DP), dp(DISC_DP)))
+        card.addView(stageIcon, LinearLayout.LayoutParams(dp(DISC_DP), dp(DISC_DP)))
         card.addView(title, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
             marginStart = dp(11)
             topMargin = dp(8)
@@ -115,7 +115,7 @@ class StatusBannerView(
         })
         card.addView(stopButton, LinearLayout.LayoutParams(dp(DISC_DP), dp(DISC_DP)).apply { marginStart = dp(10) })
         addView(card, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
-        for (child in listOf(card, badge, title, stopButton)) child.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        for (child in listOf(card, stageIcon, title, stopButton)) child.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         isClickable = true
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
         accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
@@ -131,7 +131,7 @@ class StatusBannerView(
         title.setTextColor(palette.ink)
         stopIcon.setTint(palette.ink)
         stopBackground.setColor(palette.stopSurface)
-        badge.palette = palette
+        stageIcon.palette = palette
     }
 
     fun appear() {
@@ -157,7 +157,7 @@ class StatusBannerView(
         val titleText = context.getString(titleOf(content))
         title.text = titleText
         stopButton.visibility = if (content.acceptsStop) VISIBLE else GONE
-        badge.render(content)
+        stageIcon.render(content)
         val hint = if (content.acceptsStop) R.string.status_banner_hint_stop else R.string.status_banner_hint_cancel
         contentDescription = "$titleText. ${context.getString(hint)}"
     }
@@ -253,7 +253,7 @@ class StatusBannerView(
         private const val ELEVATION_DP = 6f
         private const val DISC_DP = 34
         private const val END_INSET_DP = (MIN_HEIGHT_DP - DISC_DP) / 2
-        /** Leaves the stop icon the size of the badge's icon. */
+        /** Leaves the stop icon the size of the session's icon. */
         private const val STOP_ICON_INSET_DP = 8
         private const val PRESSED_SCALE = 0.98f
         private const val FADED_ALPHA = 0.6f
@@ -272,10 +272,12 @@ class StatusBannerView(
     }
 }
 
-/** A disc in the card's ink with the session's icon; a ring spins on it while the session works. */
-private class StatusBadgeView(context: Context) : View(context) {
+/**
+ * The session's icon in the card's ink; a ring spins around it while the session works. It has no
+ * disc behind it: on the banner only the stop button, which can be pressed, has one.
+ */
+private class StatusIconView(context: Context) : View(context) {
     private val density = resources.displayMetrics.density
-    private val disc = Paint(Paint.ANTI_ALIAS_FLAG)
     private val spinner = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
@@ -284,8 +286,7 @@ private class StatusBadgeView(context: Context) : View(context) {
     var palette: OverlayPalette = OverlayPalette.LIGHT
         set(value) {
             field = value
-            disc.color = value.badge
-            spinner.color = value.badgeInk
+            spinner.color = value.ink
             invalidate()
         }
     private val icons = mutableMapOf<Int, Drawable>()
@@ -307,10 +308,9 @@ private class StatusBadgeView(context: Context) : View(context) {
         super.onDraw(canvas)
         val centerX = width / 2f
         val centerY = height / 2f
-        canvas.drawCircle(centerX, centerY, minOf(width, height) / 2f, disc)
         val iconSize = ((if (working) 14 else 18) * density).roundToInt()
         val icon = icons.getOrPut(iconResource) { requireNotNull(ContextCompat.getDrawable(context, iconResource)).mutate() }
-        icon.setTint(palette.badgeInk)
+        icon.setTint(palette.ink)
         val left = (centerX - iconSize / 2f).roundToInt()
         val top = (centerY - iconSize / 2f).roundToInt()
         icon.setBounds(left, top, left + iconSize, top + iconSize)
