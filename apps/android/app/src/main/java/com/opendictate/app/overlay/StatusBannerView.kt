@@ -269,11 +269,10 @@ class StatusBannerView(
     }
 }
 
-/** A disc in the card's ink with the session's icon: it pulses while listening and spins while working. */
+/** A disc in the card's ink with the session's icon; a ring spins on it while the session works. */
 private class StatusBadgeView(context: Context) : View(context) {
     private val density = resources.displayMetrics.density
     private val disc = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val halo = Paint(Paint.ANTI_ALIAS_FLAG)
     private val spinner = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
@@ -283,17 +282,15 @@ private class StatusBadgeView(context: Context) : View(context) {
         set(value) {
             field = value
             disc.color = value.badge
-            halo.color = value.badge
             spinner.color = value.badgeInk
             invalidate()
         }
     private val icons = mutableMapOf<Int, Drawable>()
     private var iconResource = R.drawable.ic_mic_chatgpt_24
-    private var listening = true
     private var working = false
 
     fun render(content: StatusBanner) {
-        listening = content.stage == StatusBannerStage.LISTENING
+        val listening = content.stage == StatusBannerStage.LISTENING
         working = content.stage == StatusBannerStage.TRANSCRIBING || content.stage == StatusBannerStage.PROCESSING
         iconResource = when {
             content.stage == StatusBannerStage.TRANSCRIBING -> R.drawable.ic_speech_to_text_rounded_24
@@ -307,14 +304,7 @@ private class StatusBadgeView(context: Context) : View(context) {
         super.onDraw(canvas)
         val centerX = width / 2f
         val centerY = height / 2f
-        val radius = DISC_DP * density / 2f
-        val time = SystemClock.uptimeMillis()
-        if (listening) {
-            val phase = (time % PULSE_PERIOD_MS).toFloat() / PULSE_PERIOD_MS
-            halo.alpha = ((1f - phase) * HALO_MAX_ALPHA).roundToInt()
-            canvas.drawCircle(centerX, centerY, radius + phase * (width / 2f - radius), halo)
-        }
-        canvas.drawCircle(centerX, centerY, radius, disc)
+        canvas.drawCircle(centerX, centerY, DISC_DP * density / 2f, disc)
         val iconSize = ((if (working) 14 else 18) * density).roundToInt()
         val icon = icons.getOrPut(iconResource) { requireNotNull(ContextCompat.getDrawable(context, iconResource)).mutate() }
         icon.setTint(palette.badgeInk)
@@ -324,17 +314,15 @@ private class StatusBadgeView(context: Context) : View(context) {
         icon.draw(canvas)
         if (working) {
             val ring = SPINNER_DP * density / 2f
-            val rotation = time % SPINNER_PERIOD_MS * 360f / SPINNER_PERIOD_MS
+            val rotation = SystemClock.uptimeMillis() % SPINNER_PERIOD_MS * 360f / SPINNER_PERIOD_MS
             canvas.drawArc(centerX - ring, centerY - ring, centerX + ring, centerY + ring, rotation, SPINNER_SWEEP_DEGREES, false, spinner)
         }
-        if (isAttachedToWindow && (listening || working)) postInvalidateOnAnimation()
+        if (isAttachedToWindow && working) postInvalidateOnAnimation()
     }
 
     private companion object {
         const val DISC_DP = 34f
         const val SPINNER_DP = 24f
-        const val HALO_MAX_ALPHA = 46
-        const val PULSE_PERIOD_MS = 1_400L
         const val SPINNER_PERIOD_MS = 900L
         const val SPINNER_SWEEP_DEGREES = 270f
     }
