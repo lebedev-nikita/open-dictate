@@ -87,7 +87,7 @@ data class OverlayPalette(
 
         /**
          * Translucent glass, clear as the glass of the phone's own panels: a tint so thin that the
-         * blurred app gives the surface its color, with the same lit edge in both themes. The tints
+         * blurred app gives the surface its color, with a lit edge. The tints
          * are the thinnest that keep text at 3:1 or better over any app (see OverlayPaletteTest).
          * The pressed line's [pressedSurface] and the stop button are veils of ink laid over the
          * glass, since glass is never laid on glass.
@@ -102,15 +102,19 @@ data class OverlayPalette(
             edgeGlow = 0x33FFFFFF,
         )
 
-        /** Smoke rather than black: over a dark app the glass is lighter than what lies around it. */
+        /**
+         * Smoke rather than black, as the phone's dark panels are: over a dark app the glass is a
+         * shade lighter than what lies around it, and denser than light glass, so less of the app's
+         * color comes through. Its lit edge is faint: a bright line on dark glass frames it.
+         */
         private val GLASS_DARK = DARK.copy(
-            surface = 0x8F3A3C40.toInt(),
+            surface = 0x9E46484C.toInt(),
             pressedSurface = 0x1FFFFFFF,
             outline = 0,
             stopSurface = 0x2EFFFFFF,
-            rim = 0xD9FFFFFF.toInt(),
-            sheen = 0x1AFFFFFF,
-            edgeGlow = 0x26FFFFFF,
+            rim = 0x33FFFFFF,
+            sheen = 0x12FFFFFF,
+            edgeGlow = 0x1FFFFFFF,
         )
 
         /** [glass] is the user's choice; [blurred] is whether Android blurs behind windows now. */
