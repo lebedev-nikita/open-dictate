@@ -422,7 +422,6 @@
     <string name="glass_transparency_clearer">Прозрачнее</string>
     <string name="glass_transparency_hint">Общая для кнопки, её меню и баннера. На прозрачном стекле текст хуже читается поверх пёстрых приложений.</string>
     <string name="glass_transparency_preview">Образец стекла</string>
-    <string name="glass_transparency_close">Закрыть прозрачность стекла</string>
     <string name="command_no_field">Откройте поле ввода, чтобы диктовать</string>
     <string name="menu_no_field">Откройте поле ввода, чтобы открыть меню</string>
     <string name="command_microphone_unavailable">Android не разрешил включить микрофон</string>

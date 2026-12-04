@@ -82,8 +82,10 @@ class SettingsCaptureTest {
                 Settings(configured.copy(liquidGlass = true), model, glassSupport = GlassSupport.OPAQUE)
             }
             capture(language, "settings-before-android-12", 1500) { model -> Settings(configured, model, glassSupport = GlassSupport.NONE) }
+            // Without the overlay's windows, which need a phone: the screen draws the sample itself.
             for (transparency in listOf(0, 50, 100)) capture(language, "glass-transparency-$transparency", 560) {
-                Sheet { GlassTransparencyContent(transparency, configured.dictationButtonAppearance, onChange = {}, onDismiss = {}) }
+                GlassTransparencyScreen(transparency, configured.dictationButtonAppearance, onChange = {}, onBack = {},
+                    sampleHost = GlassSampleHost.None)
             }
             capture(language, "overlay-button", 520) {
                 OverlayButtonScreen(visible = true, appearance = configured.dictationButtonAppearance, onBack = {},

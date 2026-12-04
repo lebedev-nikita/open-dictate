@@ -51,7 +51,8 @@ class SettingsSearchScreenTest {
                 SettingsScreen(state = state, dictation = DictationState(), scrollState = scroll, maximumDisplayRefreshRate = 0f,
                     onHistory = { opened += "history" }, onApiKey = { opened += "key" }, onMicrophone = {}, onAccessibility = {},
                     onAppFilter = { opened += "apps" }, onHardwareButton = { opened += "buttons" },
-                    onOverlayButton = { opened += "overlay" }, onOverlayMenu = { opened += "menu" }, onPostProcessing = { opened += "post-processing" },
+                    onOverlayButton = { opened += "overlay" }, onOverlayMenu = { opened += "menu" },
+                    onGlassTransparency = { opened += "transparency" }, onPostProcessing = { opened += "post-processing" },
                     viewModel = model, searchQuery = query, onSearchQueryChange = { query = it },
                     advancedOpen = advancedOpen, onAdvancedOpenChange = { advancedOpen = it })
             }
@@ -129,7 +130,7 @@ class SettingsSearchScreenTest {
         text(R.string.glass_transparency_title).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("70%").assertIsDisplayed()
         text(R.string.glass_transparency_title).performClick()
-        text(R.string.glass_transparency_clearer).assertIsDisplayed()
+        assertEquals(listOf("transparency"), opened)
     }
 
     @Test fun `a setting on this screen closes the search and scrolls to it`() {

@@ -95,6 +95,7 @@ fun OpenDictateApp(viewModel: MainViewModel = viewModel()) {
     var showHardwareButton by rememberSaveable { mutableStateOf(false) }
     var showOverlayButton by rememberSaveable { mutableStateOf(false) }
     var showOverlayMenu by rememberSaveable { mutableStateOf(false) }
+    var showGlassTransparency by rememberSaveable { mutableStateOf(false) }
     var showPostProcessing by rememberSaveable { mutableStateOf(false) }
     val settingsScrollState = rememberScrollState()
     // Kept here so a setting opened from the search returns to its results.
@@ -120,12 +121,13 @@ fun OpenDictateApp(viewModel: MainViewModel = viewModel()) {
         if (showAppFilter) viewModel.loadInstalledApps()
     }
     BackHandler(enabled = showHistory || showAppFilter || showErrorHistory || showHardwareButton ||
-        showOverlayButton || showOverlayMenu || showPostProcessing) {
+        showOverlayButton || showOverlayMenu || showGlassTransparency || showPostProcessing) {
         when {
             showHardwareButton -> showHardwareButton = false
             showErrorHistory -> showErrorHistory = false
             showAppFilter -> showAppFilter = false
             showOverlayMenu -> showOverlayMenu = false
+            showGlassTransparency -> showGlassTransparency = false
             showOverlayButton -> showOverlayButton = false
             showPostProcessing -> showPostProcessing = false
             else -> showHistory = false
@@ -197,6 +199,14 @@ fun OpenDictateApp(viewModel: MainViewModel = viewModel()) {
                     onSavePrompt = viewModel::saveMenuPrompt,
                     modifier = Modifier.padding(padding),
                 )
+            } else if (showGlassTransparency) {
+                GlassTransparencyScreen(
+                    transparency = state.glassTransparency,
+                    appearance = state.dictationButtonAppearance,
+                    onChange = viewModel::setGlassTransparency,
+                    onBack = { showGlassTransparency = false },
+                    modifier = Modifier.padding(padding),
+                )
             } else if (showOverlayButton) {
                 OverlayButtonScreen(
                     visible = state.floatingButtonVisible,
@@ -255,6 +265,7 @@ fun OpenDictateApp(viewModel: MainViewModel = viewModel()) {
                     onHardwareButton = { showHardwareButton = true },
                     onOverlayButton = { showOverlayButton = true },
                     onOverlayMenu = { showOverlayMenu = true },
+                    onGlassTransparency = { showGlassTransparency = true },
                     onPostProcessing = { showPostProcessing = true },
                     viewModel = viewModel,
                     modifier = Modifier.padding(padding),
