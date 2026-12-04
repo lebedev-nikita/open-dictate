@@ -123,6 +123,14 @@ class SettingsStore(context: Context) {
         get() = prefs.getBoolean(KEY_FLOATING_BUTTON_VISIBLE, true)
         set(value) = prefs.edit { putBoolean(KEY_FLOATING_BUTTON_VISIBLE, value) }
 
+    fun observeTheme(onChange: (AppTheme) -> Unit): Closeable {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key == KEY_THEME) onChange(theme)
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        return Closeable { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+
     fun observeDictationButtonAppearance(onChange: (DictationButtonAppearance) -> Unit): Closeable {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key == null || key == KEY_BUTTON_DIAMETER || key == KEY_BUTTON_POSITION || key == KEY_FLOATING_BUTTON_VISIBLE) {

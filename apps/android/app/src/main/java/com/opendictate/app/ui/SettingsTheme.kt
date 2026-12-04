@@ -5,6 +5,7 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.SystemBarStyle
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -12,10 +13,12 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.opendictate.app.model.AppTheme
+import com.opendictate.app.overlay.OverlayPalette
 
 internal val SettingsCanvas: Color @Composable get() = MaterialTheme.colorScheme.background
 internal val SettingsSurface: Color @Composable get() = MaterialTheme.colorScheme.surface
@@ -23,6 +26,13 @@ internal val SettingsInset: Color @Composable get() = MaterialTheme.colorScheme.
 internal val SettingsText: Color @Composable get() = MaterialTheme.colorScheme.onSurface
 internal val SettingsSecondary: Color @Composable get() = MaterialTheme.colorScheme.secondary
 internal val SettingsMuted: Color @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
+
+/** The dictation button's colors in the current theme, for pictures of the button above the keyboard. */
+internal val SettingsOverlay: OverlayPalette @Composable get() = OverlayPalette.of(MaterialTheme.colorScheme.background.luminance() < 0.5f)
+
+/** The button's hairline in the dark theme, which parts it from dark screens as a shadow cannot. */
+internal val SettingsOverlayBorder: BorderStroke?
+    @Composable get() = SettingsOverlay.outline.takeIf { android.graphics.Color.alpha(it) != 0 }?.let { BorderStroke(1.dp, Color(it)) }
 
 /** Leading icon (24) plus the gaps around it; row text and inset dividers start here. */
 internal val SettingsRowTextStart = 56.dp

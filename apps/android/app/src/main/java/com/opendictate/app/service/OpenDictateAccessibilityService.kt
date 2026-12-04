@@ -9,6 +9,7 @@ import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.media.AudioManager
@@ -54,6 +55,7 @@ import com.opendictate.app.model.StatusBanner
 import com.opendictate.app.overlay.DictationOverlayMenuView
 import com.opendictate.app.overlay.DictationOverlayView
 import com.opendictate.app.overlay.OverlayMotion
+import com.opendictate.app.overlay.OverlayPalette
 import com.opendictate.app.overlay.OverlayPositionMotion
 import com.opendictate.app.overlay.OverlayVisibilitySession
 import com.opendictate.app.overlay.StatusBannerWindow
@@ -86,6 +88,7 @@ class OpenDictateAccessibilityService : AccessibilityService() {
     /** A double press waits for the session its first press started to end before its own begins. */
     private var replacingStart: Job? = null
     private var buttonAppearanceObserver: Closeable? = null
+    private var themeObserver: Closeable? = null
     private var overlay: DictationOverlayView? = null
     private var overlayMenu: DictationOverlayMenuView? = null
     private var overlayAttached = false
@@ -166,6 +169,7 @@ class OpenDictateAccessibilityService : AccessibilityService() {
         }
         fingerprintGestureController.registerFingerprintGestureCallback(fingerprintCallback, handler)
         running = this
+        themeObserver = settings.observeTheme { applyOverlayPalette() }
         overlay = DictationOverlayView(
             context = this,
             onDictationClick = ::onOverlayTapped,
@@ -178,6 +182,7 @@ class OpenDictateAccessibilityService : AccessibilityService() {
             onAction = ::onMenuActionTapped,
             onPrompt = ::onTextPromptTapped,
         )
+        applyOverlayPalette()
         menuPrompt = MenuPromptSession(application as OpenDictateApplication, scope)
         scope.launch {
             var wasFieldSession = false
@@ -452,6 +457,22 @@ class OpenDictateAccessibilityService : AccessibilityService() {
         scheduleOverlayUpdate()
     }
 
+    /** The overlay windows follow the app's theme, and with it the phone's night mode. */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        applyOverlayPalette(newConfig)
+    }
+
+    private fun overlayPalette(configuration: Configuration = resources.configuration): OverlayPalette =
+        OverlayPalette.of(settings.theme, configuration)
+
+    private fun applyOverlayPalette(configuration: Configuration = resources.configuration) {
+        val palette = overlayPalette(configuration)
+        overlay?.setPalette(palette)
+        overlayMenu?.setPalette(palette)
+        fieldBanner?.palette = palette
+    }
+
     override fun onInterrupt() {
         if (!DictationStateBus.state.value.external) stopDictation()
     }
@@ -462,6 +483,7 @@ class OpenDictateAccessibilityService : AccessibilityService() {
         buttonBindingsObserver?.close()
         doublePressWindowObserver?.close()
         buttonAppearanceObserver?.close()
+        themeObserver?.close()
         menuSettingsObserver?.close()
         fingerprintGestureController.unregisterFingerprintGestureCallback(fingerprintCallback)
         SystemTriggers.fingerprintAvailable.value = null
@@ -527,6 +549,7 @@ class OpenDictateAccessibilityService : AccessibilityService() {
         removeOverlay()
         if (fieldBanner != null) return
         val banner = StatusBannerWindow(this, windowManager, onStop = ::stopDictation, onSwipe = { onFieldBannerSwiped() })
+        banner.palette = overlayPalette()
         if (banner.show(fieldBannerContent(DictationStateBus.state.value))) fieldBanner = banner
     }
 

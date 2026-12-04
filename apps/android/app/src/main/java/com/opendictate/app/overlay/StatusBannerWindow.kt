@@ -37,6 +37,12 @@ class StatusBannerWindow(
             view.content = value
         }
 
+    var palette: OverlayPalette
+        get() = view.palette
+        set(value) {
+            view.palette = value
+        }
+
     /** Adds the window; false when Android refuses the overlay. */
     fun show(content: StatusBanner): Boolean {
         if (attached) return true
