@@ -504,7 +504,9 @@ internal fun SettingsScreen(
     }
     if (replacementsOpen) ReplacementSheet(viewModel.replacements) { replacementsOpen = false }
     if (glassTransparencyOpen) {
-        GlassTransparencySheet(state.glassTransparency, viewModel::setGlassTransparency) { glassTransparencyOpen = false }
+        GlassTransparencySheet(state.glassTransparency, state.dictationButtonAppearance, viewModel::setGlassTransparency) {
+            glassTransparencyOpen = false
+        }
     }
     if (languagesOpen) LanguagesSheet(state.languages, viewModel::toggleLanguage, viewModel::useAutomaticLanguageDetection) { languagesOpen = false }
     if (dictionaryOpen) DictionarySheet(state.prompt, viewModel::savePrompt, state.selectionDictionaryActionEnabled,
