@@ -1,6 +1,6 @@
-OpenDictate for macOS **0.10.0** continues sentences you started. Requires macOS 14.2+ on Apple Silicon or Intel.
+OpenDictate for macOS **0.10.1** fixes sentence casing next to inline objects. Requires macOS 14.2+ on Apple Silicon or Intel.
 
-- Dictation into an unfinished sentence now continues it in lowercase, and dictation after a period, question mark, exclamation mark, ellipsis or line break starts with a capital. After a colon, an opening quote or in an empty field the text keeps the transcription's casing; acronyms and the English “I” stay capitalized.
-- Voice editing, history and the last transcript are unchanged.
+- Dictation after a finished sentence now starts with a capital in Chrome and Electron apps whose field holds a chip, mention or other inline object before the cursor. Such fields count the object differently in their text and in the cursor position, so the sentence end was missed and the dictation started in lowercase.
+- Other fields are unchanged.
 
 Upgrade with Homebrew or download the universal DMG and replace OpenDictate in Applications. This release is ad-hoc signed and **not notarized**. Verify the attached SHA-256 checksum.

@@ -8,6 +8,14 @@ protocol TextAccessibility {
     func value(_ element: AXUIElement) -> String?
     func selection(_ element: AXUIElement) -> NSRange?
     func setSelection(_ range: NSRange, in element: AXUIElement) -> Bool
+    /// The text before `location`, counted as the selection counts it. Chromium editors put
+    /// inline objects such as chips into the value differently, so the value's own prefix can
+    /// end mid-word. Nil when the element cannot read a range.
+    func text(before location: Int, in element: AXUIElement) -> String?
+}
+
+extension TextAccessibility {
+    func text(before location: Int, in element: AXUIElement) -> String? { nil }
 }
 
 @MainActor
@@ -91,7 +99,7 @@ final class TextTarget {
         // subsequent checks stay strict, including changes during staging/readback.
         let snapshot = replacementSnapshot ?? current
         // A voice edit replaces its source as a whole; dictation joins the sentence before the cursor.
-        let transcript = replacementSnapshot == nil ? snapshot.continuing(result) : result
+        let transcript = replacementSnapshot == nil ? continuing(result, at: snapshot) : result
         let delivery = TextDeliveryGuard(snapshot: replacementSnapshot == nil ? current : capturedSnapshot)
         isUpdating = true
         defer { isUpdating = false }
@@ -120,6 +128,16 @@ final class TextTarget {
         return await settle(text: snapshot.compose(transcript), selection: snapshot.cursor(after: transcript),
                             previousText: delivery.expectedText, previousSelection: selection,
                             finishAcknowledgedWrite: true)
+    }
+
+    /// Only the end of the text decides the case, so a bounded tail is enough for long documents.
+    fileprivate static let sentenceContextLength = 1_000
+
+    private func continuing(_ transcript: String, at snapshot: EditableTextSnapshot) -> String {
+        guard snapshot.selection.location > 0,
+              let before = accessibility.text(before: snapshot.selection.location, in: element),
+              !before.isEmpty else { return snapshot.continuing(transcript) }
+        return SentenceCase.fit(before: before, transcript)
     }
 
     private func matches(text: String, selection: NSRange) -> Bool {
@@ -158,6 +176,15 @@ final class TextTarget {
             var range = CFRange(location: range.location, length: range.length)
             guard let value = AXValueCreate(.cfRange, &range) else { return false }
             return AXUIElementSetAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, value) == .success
+        }
+        func text(before location: Int, in element: AXUIElement) -> String? {
+            let length = min(location, TextTarget.sentenceContextLength)
+            var range = CFRange(location: location - length, length: length)
+            guard length > 0, let value = AXValueCreate(.cfRange, &range) else { return nil }
+            var result: CFTypeRef?
+            guard AXUIElementCopyParameterizedAttributeValue(element, kAXStringForRangeParameterizedAttribute as CFString,
+                                                             value, &result) == .success else { return nil }
+            return result as? String
         }
     }
 

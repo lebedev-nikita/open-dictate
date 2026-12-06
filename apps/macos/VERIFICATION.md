@@ -1,5 +1,21 @@
 # macOS verification
 
+## 0.10.1 — sentence casing next to inline objects
+
+Verified on macOS 27.2, Apple Silicon, on 2026-12-06.
+
+- Reproduced in an isolated Chrome: a contenteditable field with a quote chip
+  reported its value as `"Создал.\n\n Пункты 2 и 3 одобряю, 5 разрешаю."` with the
+  caret at 41, so the value's prefix ended mid-word; `AXStringForRange` up to the
+  caret returned the finished sentence.
+- All Swift tests pass, including dictation cased by the text read by range and the
+  value's prefix as the fallback. Universal packaging verified both slices, the
+  signature and the DMG.
+- No dictation was run in a real editor after the fix; insertion into T3 Code and
+  other Electron apps is not verified.
+
+Android is unchanged.
+
 ## 0.10.0 — sentence-aware casing of dictation
 
 Verified on macOS 27.2.1, Apple Silicon, on 2026-11-29.

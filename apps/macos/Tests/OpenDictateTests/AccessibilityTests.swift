@@ -14,6 +14,8 @@ private final class Editor: TextAccessibility {
     var selectionWrites = 0
     var onSelectionWrite: ((NSRange) -> Void)?
     var onSelectionApplied: ((NSRange) -> Void)?
+    /// The text before the caret by range, when it differs from the value's prefix.
+    var textBeforeCaret: String?
 
     init(_ snapshot: EditableTextSnapshot) { text = snapshot.original; range = snapshot.selection }
     func isFocused(_ element: AXUIElement, pid: pid_t) -> Bool { focused }
@@ -28,6 +30,7 @@ private final class Editor: TextAccessibility {
         if losesFocusWhenSelecting { focused = false }
         return true
     }
+    func text(before location: Int, in element: AXUIElement) -> String? { textBeforeCaret }
     func insert(_ text: String) {
         self.text = (self.text as NSString).replacingCharacters(in: range, with: text)
         range = NSRange(location: range.location + (text as NSString).length, length: 0)
@@ -89,6 +92,24 @@ final class AccessibilityTests: XCTestCase {
         let pasted = await other.target(unfinished, clipboard: otherPaste).paste("Milk and eggs")
         XCTAssertTrue(pasted)
         XCTAssertEqual(other.text, "Buy bread, milk and eggs")
+    }
+
+    @MainActor func testDictationReadsTheSentenceBeforeTheCaretByItsRange() async {
+        // Measured in Chrome: a quote chip adds line breaks to the value but not to the caret's
+        // offsets, so the value's prefix ends inside a word of a finished sentence.
+        let value = "Создал.\n\n Пункты 2 и 3 одобряю, 5 разрешаю."
+        let snapshot = EditableTextSnapshot(original: value, selection: NSRange(location: 41, length: 0))
+        let editor = Editor(snapshot), paste = Paste(editor)
+        editor.textBeforeCaret = "Создал. Пункты 2 и 3 одобряю, 5 разрешаю. "
+        _ = await editor.target(snapshot, clipboard: paste).paste("К ревьюерам мы еще вернемся.")
+        XCTAssertEqual(paste.text, "К ревьюерам мы еще вернемся.")
+
+        // Without a range reading the value's prefix still decides.
+        let plain = EditableTextSnapshot(original: "Buy bread, ", selection: NSRange(location: 11, length: 0))
+        let other = Editor(plain), otherPaste = Paste(other)
+        other.textBeforeCaret = ""
+        _ = await other.target(plain, clipboard: otherPaste).paste("Milk")
+        XCTAssertEqual(otherPaste.text, "milk")
     }
 
     @MainActor func testVoiceEditKeepsTheModelsCasing() async {
