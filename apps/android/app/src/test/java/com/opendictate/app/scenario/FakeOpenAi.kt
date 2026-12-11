@@ -174,6 +174,7 @@ internal class FakeOpenAi : AutoCloseable {
             "post_processing" -> {
                 val text = JSONObject(request.getString("input")).getString("source_text")
                 postProcessed += text
+                gate?.await()
                 JSONObject().put("transformed_text", postProcess(text)).toString()
             }
             "text_transformation" -> {

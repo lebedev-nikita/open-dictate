@@ -349,10 +349,10 @@ internal class ScenarioPhone : AutoCloseable {
         settle()
     }
 
-    /** Another app asks for speech with RECOGNIZE_SPEECH, after the user allowed it, and waits for the text. */
-    fun requestSpeech(caller: String = "com.example.launcher"): SpeechRequest {
+    /** Another app asks for speech with RECOGNIZE_SPEECH, and waits for the text. */
+    fun requestSpeech(caller: String = "com.example.launcher", allowed: Boolean = true): SpeechRequest {
         ExternalDictationComponents.setEnabled(app, true)
-        settings.externalDictationPackages = settings.externalDictationPackages + caller
+        if (allowed) settings.externalDictationPackages = settings.externalDictationPackages + caller
         val controller = Robolectric.buildActivity(ExternalDictationActivity::class.java, Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH))
         shadowOf(controller.get()).setCallingPackage(caller)
         // The panel is not drawn: its buttons are covered by Compose tests, and frames cost seconds here.
@@ -366,6 +366,7 @@ internal class ScenarioPhone : AutoCloseable {
         val answered: Boolean get() = panel.isFinishing
         val resultCode: Int get() = shadowOf(panel).resultCode
         val text: String? get() = shadowOf(panel).resultIntent?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.singleOrNull()
+        val screenKeptAwake: Boolean get() = panel.window.attributes.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0
     }
 
     /** The banner's own controls: a tap stops the recording, a swipe away cancels. */
@@ -396,6 +397,12 @@ internal class ScenarioPhone : AutoCloseable {
                 is StatusBannerView -> "banner"
                 else -> "blur"
             }
+        }
+
+    /** Whether any of the accessibility overlay's windows currently keeps the screen awake. */
+    val screenKeptAwake: Boolean
+        get() = windows().any {
+            (it.layoutParams as? WindowManager.LayoutParams)?.flags?.and(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) != 0
         }
 
     /** The windows that blur the app under glass surfaces. */

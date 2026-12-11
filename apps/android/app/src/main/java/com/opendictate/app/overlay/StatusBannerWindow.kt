@@ -46,6 +46,28 @@ class StatusBannerWindow(
             view.palette = value
         }
 
+    /** Keeps the screen from timing out while the banner represents an active session. */
+    var keepScreenOn: Boolean = false
+        set(value) {
+            if (field == value) return
+            field = value
+            if (!attached) return
+            val current = params ?: return
+            val updated = if (value) {
+                current.flags or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+            } else {
+                current.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON.inv()
+            }
+            if (updated == current.flags) return
+            val previous = current.flags
+            current.flags = updated
+            runCatching { windowManager.updateViewLayout(view, current) }
+                .onFailure {
+                    current.flags = previous
+                    Log.w(TAG, "Could not update status banner keep-screen-on", it)
+                }
+        }
+
     /** Adds the window; false when Android refuses the overlay. */
     fun show(content: StatusBanner): Boolean {
         if (attached) return true
@@ -53,13 +75,15 @@ class StatusBannerWindow(
         view.content = content
         val density = context.resources.displayMetrics.density
         val maxWidth = ((StatusBannerView.MAX_CARD_WIDTH_DP + 2 * StatusBannerView.SHADOW_SIDE_DP) * density).roundToInt()
+        val flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+            if (keepScreenOn) WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON else 0
         val params = WindowManager.LayoutParams(
             minOf(displayWidthPx(), maxWidth),
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            flags,
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
@@ -114,7 +138,8 @@ class StatusBannerWindow(
         if (!attached) return
         attached = false
         params?.let {
-            it.flags = it.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+            it.flags = (it.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE) and
+                WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON.inv()
             runCatching { windowManager.updateViewLayout(view, it) }
         }
         view.disappear { remove(immediate = false) }
@@ -131,6 +156,7 @@ class StatusBannerWindow(
         removeBackdrop()
         if (!added) return
         added = false
+        params = null
         view.stopAnimations()
         runCatching { if (immediate) windowManager.removeViewImmediate(view) else windowManager.removeView(view) }
             .onFailure { Log.w(TAG, "Could not remove the status banner", it) }

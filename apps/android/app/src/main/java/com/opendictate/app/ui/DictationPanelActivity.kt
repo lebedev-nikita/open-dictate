@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
@@ -48,7 +49,10 @@ abstract class DictationPanelActivity : ComponentActivity() {
     /** Returns true when a request survived recreation and its result is awaited again. */
     protected fun restoreRequest(savedInstanceState: Bundle?): Boolean {
         requestId = savedInstanceState?.getString(KEY_REQUEST_ID)
-        requestId?.let(::awaitResult)
+        requestId?.let {
+            setKeepScreenOn(true)
+            awaitResult(it)
+        }
         return requestId != null
     }
 
@@ -98,6 +102,7 @@ abstract class DictationPanelActivity : ComponentActivity() {
     private fun request() {
         val id = UUID.randomUUID().toString()
         requestId = id
+        setKeepScreenOn(true)
         ExternalDictationBus.await(id)
         awaitResult(id)
         try {
@@ -132,6 +137,7 @@ abstract class DictationPanelActivity : ComponentActivity() {
     protected fun finishWith(outcome: ExternalDictationOutcome) {
         if (finished) return
         finished = true
+        setKeepScreenOn(false)
         deliver(outcome)
         val message = when (outcome) {
             is ExternalDictationOutcome.Failed -> outcome.error.userMessage(resources)
@@ -146,7 +152,16 @@ abstract class DictationPanelActivity : ComponentActivity() {
     /** Closes without recording and without an outcome. */
     protected fun abandon() {
         finished = true
+        setKeepScreenOn(false)
         finish()
+    }
+
+    private fun setKeepScreenOn(enabled: Boolean) {
+        if (enabled) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
     }
 
     private companion object {
