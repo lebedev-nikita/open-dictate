@@ -140,6 +140,7 @@ class OpenDictateAccessibilityService : AccessibilityService() {
         commandStartPending = false
         cancelStartingSession = false
         if (!DictationStateBus.state.value.isFieldSession()) clearKeyboardFreeTarget()
+        syncKeepScreenOn()
         scheduleOverlayUpdate()
     }
     private var cancelStartingSession = false
@@ -239,6 +240,7 @@ class OpenDictateAccessibilityService : AccessibilityService() {
                     }
                 }
                 if (wasFieldSession && !fieldSession) clearKeyboardFreeTarget()
+                syncKeepScreenOn()
                 // A hidden button shows and hides with the session it indicates.
                 if (fieldSession != wasFieldSession) scheduleOverlayUpdate()
                 wasFieldSession = fieldSession
@@ -657,9 +659,14 @@ class OpenDictateAccessibilityService : AccessibilityService() {
             return
         }
         removeOverlay()
-        if (fieldBanner != null) return
+        val existingBanner = fieldBanner
+        if (existingBanner != null) {
+            existingBanner.keepScreenOn = shouldKeepScreenOn()
+            return
+        }
         val banner = StatusBannerWindow(this, windowManager, onStop = ::stopDictation, onSwipe = { onFieldBannerSwiped() })
         banner.palette = palette
+        banner.keepScreenOn = shouldKeepScreenOn()
         if (banner.show(fieldBannerContent(DictationStateBus.state.value))) fieldBanner = banner
     }
 
@@ -705,19 +712,22 @@ class OpenDictateAccessibilityService : AccessibilityService() {
         if (overlayAttached) {
             val currentParams = overlayLayoutParams ?: return
             if (currentParams.width != params.width || currentParams.height != params.height ||
-                currentParams.x != params.x
+                currentParams.x != params.x || currentParams.flags != params.flags
             ) {
                 val previousWidth = currentParams.width
                 val previousHeight = currentParams.height
                 val previousX = currentParams.x
+                val previousFlags = currentParams.flags
                 currentParams.width = params.width
                 currentParams.height = params.height
                 currentParams.x = params.x
+                currentParams.flags = params.flags
                 runCatching { windowManager.updateViewLayout(view, currentParams) }
                     .onFailure {
                         currentParams.width = previousWidth
                         currentParams.height = previousHeight
                         currentParams.x = previousX
+                        currentParams.flags = previousFlags
                         Log.w(TAG, "Could not resize accessibility overlay", it)
                     }
             }
@@ -893,13 +903,14 @@ class OpenDictateAccessibilityService : AccessibilityService() {
         } else {
             displayHeight - (DEFAULT_KEYBOARD_HEIGHT_DP * density).toInt()
         }
+        val flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
         return WindowManager.LayoutParams(
             OverlayMotion.primaryWindowWidthPx(density, settings.dictationButtonAppearance),
             OverlayMotion.primaryWindowHeightPx(density, settings.dictationButtonAppearance),
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            flags.withFlag(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON, shouldKeepScreenOn()),
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = OverlayMotion.OVERLAY_GRAVITY
@@ -997,6 +1008,25 @@ class OpenDictateAccessibilityService : AccessibilityService() {
     }
 
     private fun DictationState.isFieldSession(): Boolean = isActive && !external
+
+    private fun shouldKeepScreenOn(): Boolean = commandStartPending || DictationStateBus.state.value.isFieldSession()
+
+    private fun syncKeepScreenOn() {
+        val keepOn = shouldKeepScreenOn()
+        fieldBanner?.keepScreenOn = keepOn
+        val view = overlay ?: return
+        val params = overlayLayoutParams ?: return
+        if (!overlayAttached) return
+        val updated = params.flags.withFlag(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON, keepOn)
+        if (updated == params.flags) return
+        val previous = params.flags
+        params.flags = updated
+        runCatching { windowManager.updateViewLayout(view, params) }
+            .onFailure {
+                params.flags = previous
+                Log.w(TAG, "Could not update accessibility overlay keep-screen-on", it)
+            }
+    }
 
     private fun onAlternateDictationTapped(postProcessingEnabled: Boolean) {
         if (DictationStateBus.state.value.isActive) return
