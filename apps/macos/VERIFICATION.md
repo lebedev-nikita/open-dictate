@@ -1,5 +1,22 @@
 # macOS verification
 
+## 0.10.2 — dictionary and word-replacement search
+
+Verified on macOS 27.2, Apple Silicon, on 2026-12-14.
+
+- All Swift tests pass, including dictionary search/membership/limit unit tests,
+  word-replacement text and regex/in-word match preview tests, WCAG disabled-button
+  contrast tests, and offscreen card-shadow direction verification.
+- Rendered Dictionary, Word Replacements, Dictation and History settings pages in
+  Russian and English across light and dark themes (`SettingsCaptureTests`) and
+  reviewed layout, copy, corner radii, surfaces and contrast.
+- Universal packaging (`apps/macos/scripts/package.sh`) verified both slices, the
+  signature and the DMG checksum.
+- Live app interaction (`⌘F`/`Esc`/`Return` focus, hotkeys, permissions, insertion)
+  was not run manually in a launched window.
+
+Android is unchanged.
+
 ## 0.10.1 — sentence casing next to inline objects
 
 Verified on macOS 27.2, Apple Silicon, on 2026-12-06.
