@@ -7,9 +7,23 @@ struct ReplacementSettingsView: View {
     @State private var draft = ReplacementDraft()
     @State private var editingID: String?
     @State private var edit = ReplacementDraft()
+    @State private var query: String
     @FocusState private var addFocused: Bool
     @FocusState private var editFocused: Bool
+    @FocusState private var searchFocused: Bool
+
+    init(store: ReplacementStore, preferences: Preferences, initialQuery: String = "") {
+        self.store = store
+        self.preferences = preferences
+        _query = State(initialValue: initialQuery)
+    }
+
     private func t(_ en: String, _ ru: String) -> String { preferences.t(en, ru) }
+    private var locale: Locale { Locale(identifier: preferences.isRussian ? "ru" : "en") }
+    private var isSearching: Bool { !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private var displayedRules: [WordReplacementSearch.Match] {
+        WordReplacementSearch.filter(store.rules, query: query, locale: locale)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.lg) {
@@ -21,34 +35,78 @@ struct ReplacementSettingsView: View {
                 }
             }
             SettingsSection(title: t("Add a replacement", "Добавить замену")) {
-                editor($draft, id: nil, focus: $addFocused, isDefault: editingID == nil).padding(Space.md)
+                editor($draft, id: nil, focus: $addFocused, isDefault: editingID == nil && !searchFocused).padding(Space.md)
             }
             if store.status == .storageError {
                 Text(t("Couldn't read saved replacements. Your saved data was kept. Restore your preferences before editing.",
                        "Не удалось прочитать автозамены. Данные сохранены. Восстановите настройки перед редактированием."))
                     .foregroundStyle(.red)
             }
-            SettingsSection(title: t("Rules", "Правила"),
-                            footer: t("Without “Whole word”, a rule also matches inside longer words. Case is ignored unless “Match case” is on. $1 inserts a group.",
-                                      "Без «Слово целиком» правило срабатывает и внутри других слов. Регистр не учитывается, если не включено «Учитывать регистр». $1 — группа.")) {
-                if store.rules.isEmpty {
-                    Text(t("No replacements yet. For example: “open dictate” → “OpenDictate”.", "Пока нет замен. Например: «опен диктейт» → «OpenDictate»."))
-                        .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).settingsRowPadding()
-                } else {
-                    LazyVStack(alignment: .leading, spacing: 0) {
-                        ForEach(Array(store.rules.enumerated()), id: \.element.id) { index, rule in
-                            if index > 0 { RowDivider() }
-                            // The rule is edited in its own row, so the list never moves under the pointer.
-                            if editingID == rule.id { editor($edit, id: rule.id, focus: $editFocused, isDefault: true).padding(Space.md) }
-                            else { ruleRow(rule) }
+            VStack(alignment: .leading, spacing: Space.xs) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(t("Rules", "Правила"))
+                        .font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary)
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer(minLength: 0)
+                    if isSearching && !store.rules.isEmpty {
+                        Text(t("\(displayedRules.count) of \(store.rules.count)",
+                               "\(displayedRules.count) из \(store.rules.count)"))
+                            .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                    }
+                }
+                if !store.rules.isEmpty {
+                    SettingsSearchField(
+                        placeholder: t("Search rules or test a word", "Поиск правил или проверка слова"),
+                        text: $query,
+                        clearLabel: t("Clear search", "Очистить поиск"),
+                        focus: $searchFocused
+                    )
+                }
+                SettingsCard {
+                    if store.rules.isEmpty {
+                        Text(t("No replacements yet. For example: “open dictate” → “OpenDictate”.", "Пока нет замен. Например: «опен диктейт» → «OpenDictate»."))
+                            .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).settingsRowPadding()
+                    } else if displayedRules.isEmpty {
+                        ContentUnavailableView {
+                            Label(t("No matching rules", "Подходящих правил нет"), systemImage: "magnifyingglass")
+                        } description: {
+                            Text(t("Try another search, or add a rule above.",
+                                   "Попробуйте другой запрос или добавьте правило выше."))
+                        }.frame(minHeight: 140)
+                    } else {
+                        LazyVStack(alignment: .leading, spacing: 0) {
+                            ForEach(Array(displayedRules.enumerated()), id: \.element.id) { index, match in
+                                if index > 0 { RowDivider() }
+                                // The rule is edited in its own row, so the list never moves under the pointer.
+                                if editingID == match.rule.id { editor($edit, id: match.rule.id, focus: $editFocused, isDefault: true).padding(Space.md) }
+                                else { ruleRow(match) }
+                            }
                         }
                     }
                 }
+                Text(t("Without “Whole word”, a rule also matches inside longer words. Case is ignored unless “Match case” is on. $1 inserts a group.",
+                       "Без «Слово целиком» правило срабатывает и внутри других слов. Регистр не учитывается, если не включено «Учитывать регистр». $1 — группа."))
+                    .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .background {
+            if !store.rules.isEmpty {
+                Button("") { searchFocused = true }
+                    .keyboardShortcut("f", modifiers: .command)
+                    .labelsHidden().opacity(0).frame(width: 0, height: 0)
+                    .accessibilityHidden(true)
+            }
+        }
+        .onChange(of: query) {
+            if let editingID, !displayedRules.contains(where: { $0.rule.id == editingID }) {
+                self.editingID = nil
             }
         }
     }
-    private func ruleRow(_ rule: WordReplacement) -> some View {
-        HStack(alignment: .top, spacing: Space.sm) {
+    private func ruleRow(_ match: WordReplacementSearch.Match) -> some View {
+        let rule = match.rule
+        return HStack(alignment: .top, spacing: Space.sm) {
             Toggle(t("Enable replacement", "Включить замену"), isOn: Binding(get: { rule.enabled }, set: { store.update(rule, enabled: $0) }))
                 .labelsHidden().toggleStyle(.checkbox).accessibilityLabel("\(rule.source): " + t("Enable replacement", "Включить замену"))
             VStack(alignment: .leading, spacing: Space.xxs) {
@@ -65,6 +123,26 @@ struct ReplacementSettingsView: View {
                     }
                 }
                 Text(rule.replacement).textSelection(.enabled)
+                if match.showsPreview, let applied = match.applied {
+                    HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
+                        Text(rule.enabled ? t("Matches", "Совпадает") : t("Matches (off)", "Совпадает (выкл.)"))
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(rule.enabled ? AnyShapeStyle(Surface.matchBadgeText) : AnyShapeStyle(.secondary))
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(rule.enabled ? AnyShapeStyle(Surface.matchBadgeFill) : AnyShapeStyle(.primary.opacity(0.08)),
+                                        in: RoundedRectangle(cornerRadius: 4))
+                        if applied.isEmpty {
+                            Text(t("Deletes text", "Удаляет текст"))
+                                .font(.callout).foregroundStyle(.secondary)
+                        } else {
+                            HStack(alignment: .firstTextBaseline, spacing: Space.xxs) {
+                                Text("→").foregroundStyle(.secondary)
+                                Text(applied).foregroundStyle(rule.enabled ? .primary : .secondary).textSelection(.enabled)
+                            }.font(.callout)
+                        }
+                    }
+                    .padding(.top, 2)
+                }
             }.frame(maxWidth: .infinity, alignment: .leading)
             Button {
                 editingID = rule.id; edit = ReplacementDraft(rule); draft.invalid = false; editFocused = true

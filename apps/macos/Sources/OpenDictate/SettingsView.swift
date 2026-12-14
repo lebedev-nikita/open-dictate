@@ -10,13 +10,16 @@ struct SettingsView: View {
     @ObservedObject private var meetingStore: MeetingStore
     @ObservedObject var navigation: SettingsNavigation
     var recordMeeting: () -> Void
+    private let initialDictionaryQuery: String
+    private let initialReplacementsQuery: String
     @State private var apiKey = ""
     @State private var query = ""
     @State private var confirmClear = false
     @State private var confirmDeleteKey = false
 
     init(model: AppModel, preferences: Preferences, history: HistoryStore, replacements: ReplacementStore, page: String = "dictation",
-         meetings: MeetingController? = nil, navigation: SettingsNavigation? = nil, recordMeeting: @escaping () -> Void = {}) {
+         meetings: MeetingController? = nil, navigation: SettingsNavigation? = nil, recordMeeting: @escaping () -> Void = {},
+         dictionaryQuery: String = "", replacementsQuery: String = "") {
         self.model = model; self.preferences = preferences; self.history = history; self.replacements = replacements
         let meetings = meetings ?? MeetingController(store: MeetingStore(inMemory: true), preferences: preferences,
                                                      replacements: replacements)
@@ -24,6 +27,8 @@ struct SettingsView: View {
         self.meetingStore = meetings.store
         self.navigation = navigation ?? SettingsNavigation(page: page)
         self.recordMeeting = recordMeeting
+        self.initialDictionaryQuery = dictionaryQuery
+        self.initialReplacementsQuery = replacementsQuery
     }
 
     private var selection: String { navigation.page }
@@ -34,17 +39,18 @@ struct SettingsView: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            sidebar
-            Divider()
+            sidebar.overlay(alignment: .trailing) { HairlineDivider(axis: .vertical) }
             VStack(alignment: .leading, spacing: 0) {
                 // The dictionary editor scrolls itself, so its page fills the window instead of nesting scroll views.
                 if selection == "dictionary" {
-                    page { dictionaryPage }.frame(maxHeight: .infinity, alignment: .top)
+                    page { DictionarySettingsView(preferences: preferences, initialQuery: initialDictionaryQuery) }
+                        .frame(maxHeight: .infinity, alignment: .top)
                 } else {
                     ScrollView {
                         page {
                             switch selection {
-                            case "replacements": ReplacementSettingsView(store: model.replacements, preferences: preferences)
+                            case "replacements": ReplacementSettingsView(store: model.replacements, preferences: preferences,
+                                                                         initialQuery: initialReplacementsQuery)
                             case "history": historyPage
                             case "meetings": MeetingsSettingsView(controller: meetings, store: meetings.store, preferences: preferences,
                                                                   navigation: navigation, recordMeeting: recordMeeting)
@@ -56,7 +62,7 @@ struct SettingsView: View {
                     }
                 }
                 if !model.message.isEmpty {
-                    Divider()
+                    HairlineDivider()
                     HStack(alignment: .top, spacing: Space.sm) {
                         Image(systemName: "exclamationmark.circle").foregroundStyle(.secondary)
                         Text(model.message).font(.callout).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
@@ -66,6 +72,7 @@ struct SettingsView: View {
                 }
             }.frame(maxWidth: .infinity, maxHeight: .infinity).background(Surface.page)
         }
+        .background(Surface.page)
         // The window extends content under its transparent title bar; padding keeps clear of the window controls.
         .ignoresSafeArea()
         .frame(minWidth: 740, minHeight: 590)
@@ -115,7 +122,7 @@ struct SettingsView: View {
                 Text(preferences.shortcuts.dictate.isEnabled ? t("Press once to start.\nPress again to finish.", "Нажмите, чтобы начать.\nЕщё раз — завершить.") : t("Start dictation from the menu.", "Начните диктовку из меню."))
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }.padding(.horizontal, Space.xs)
-            Divider().padding(.vertical, Space.md)
+            HairlineDivider().padding(.vertical, Space.md)
             VStack(alignment: .leading, spacing: Space.xs) {
                 SettingsSyncControl(sync: model.driveSync, preferences: preferences)
                 HStack {
@@ -243,30 +250,6 @@ struct SettingsView: View {
             else { Button(t("Allow…", "Разрешить…"), action: action) }
         }
     }
-    private var dictionaryPage: some View {
-        VStack(alignment: .leading, spacing: Space.lg) {
-            PageHeader(title: t("Dictionary", "Словарь"),
-                       subtitle: t("Names, products and terms you want OpenAI to recognize. One per line.",
-                                   "Имена, продукты и термины для распознавания. По одному на строку.")) {
-                Button(t("Clean up", "Упорядочить")) { sortDictionary() }
-                    .help(t("Sort and remove duplicates and empty lines", "Отсортировать, убрать повторы и пустые строки"))
-            }
-            TextEditor(text: $preferences.dictionary).font(.body)
-                .scrollContentBackground(.hidden).padding(Space.xs)
-                .frame(minHeight: 200, maxHeight: .infinity)
-                // The editor is the page's content, so it takes the card surface rather than an inset field.
-                .background(Surface.card, in: RoundedRectangle(cornerRadius: 10))
-                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Surface.fieldBorder))
-                .accessibilityLabel(t("Dictionary terms", "Слова в словаре"))
-        }.frame(maxHeight: .infinity, alignment: .top)
-        // Terms are sorted on arrival and departure, never while typing, so the cursor stays put.
-        .onAppear(perform: sortDictionary).onDisappear(perform: sortDictionary)
-    }
-    private func sortDictionary() {
-        let sorted = DictionaryTerms.sorted(preferences.dictionary)
-        if sorted != preferences.dictionary { preferences.dictionary = sorted }
-    }
-
     private var displayedHistory: [HistoryEntry] {
         return history.entries.filter { HistorySearch.matches($0.text, query: query) }
     }

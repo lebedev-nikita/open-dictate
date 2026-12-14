@@ -11,38 +11,28 @@ enum Space {
     static let xl: CGFloat = 32
 }
 
-/// Cool-tinted surfaces: the page recedes, grouped cards sit one step above it.
+/// Surfaces chosen from the Tailwind CSS palette, stepping up in lightness at each layer:
+/// sidebar < page < card < field. Light mode uses neutral Gray; dark mode uses achromatic Neutral.
 enum Surface {
-    static let page = adaptive(light: 0xF5F5F7, dark: 0x1C1C1E)
-    static let sidebar = adaptive(light: 0xECECEF, dark: 0x161618)
-    static let card = adaptive(light: 0xFAFAFC, dark: 0x2A2A2D)
-    /// Inputs sit on cards and never match the window background. Light fields are as light as
-    /// the card, drawn by their border and inset shadow; dark fields are one step lighter.
-    static let field = adaptive(light: 0xFFFFFF, dark: 0x3A3A3D)
-    static let fieldBorder = Color.primary.opacity(0.14)
+    static let sidebar = Tailwind.adaptive(light: Tailwind.Gray.s200, dark: Tailwind.Neutral.s950)
+    static let page = Tailwind.adaptive(light: Tailwind.Gray.s100, dark: Tailwind.Neutral.s900)
+    static let card = Tailwind.adaptive(light: Tailwind.Gray.s50, dark: Tailwind.Neutral.s800)
+    /// Inputs are the lightest layer in both themes, separated from cards by surface lightness,
+    /// border and inset shadow.
+    static let field = Tailwind.adaptive(light: Tailwind.white, dark: Tailwind.Neutral.s700)
+    static let fieldBorder = Tailwind.adaptive(light: Tailwind.Gray.s300, dark: Tailwind.Neutral.s600)
     static let hairline = Color.primary.opacity(0.08)
     static let selection = Color.primary.opacity(0.08)
-
-    private static func adaptive(light: UInt32, dark: UInt32) -> Color {
-        Color(nsColor: adaptiveNSColor(light: light, dark: dark))
-    }
-
-    fileprivate static func adaptiveNSColor(light: UInt32, dark: UInt32) -> NSColor {
-        func color(_ rgb: UInt32) -> NSColor {
-            NSColor(srgbRed: CGFloat((rgb >> 16) & 255) / 255, green: CGFloat((rgb >> 8) & 255) / 255,
-                    blue: CGFloat(rgb & 255) / 255, alpha: 1)
-        }
-        return NSColor(name: nil) { appearance in
-            appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? color(dark) : color(light)
-        }
-    }
+    /// Accessible accent pill tint and ink for status tags such as rule matches.
+    static let matchBadgeText = Tailwind.adaptive(light: Tailwind.Blue.s700, dark: Tailwind.Blue.s300)
+    static let matchBadgeFill = Tailwind.adaptive(light: Tailwind.Blue.s100, dark: Tailwind.Blue.s950)
 }
 
 /// Labels of disabled controls. macOS fades them nearly into the bezel (about 1.9:1); these reach
 /// 3:1, the WCAG minimum for interface components, and stay dimmer than enabled labels. The dark
 /// value also clears macOS 15, whose dark disabled bezel is lighter than later versions draw it.
 enum ControlText {
-    static let disabledNSColor = Surface.adaptiveNSColor(light: 0x7C7C80, dark: 0x9E9EA2)
+    static let disabledNSColor = Tailwind.adaptiveNSColor(light: Tailwind.Neutral.s500, dark: Tailwind.Neutral.s400)
     static let disabled = Color(nsColor: disabledNSColor)
 }
 
@@ -134,9 +124,17 @@ struct SettingsCard<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) { content }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Surface.card, in: RoundedRectangle(cornerRadius: 10))
+            .background {
+                // Rasterize only the card backdrop and shadow through Metal so offscreen AppKit captures
+                // (`cacheDisplay`) keep the downward shadow direction instead of flipping `y` upward.
+                RoundedRectangle(cornerRadius: 10)
+                    .fill(Surface.card)
+                    .shadow(color: .black.opacity(0.04), radius: 1, y: 1)
+                    .padding(4)
+                    .drawingGroup()
+                    .padding(-4)
+            }
             .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Surface.hairline))
-            .shadow(color: .black.opacity(0.04), radius: 1, y: 1)
     }
 }
 
@@ -160,9 +158,20 @@ struct SettingsRow<Accessory: View>: View {
     }
 }
 
+/// Low-contrast 1 pt separator using `Surface.hairline` instead of macOS's bright dark-mode `Divider`.
+struct HairlineDivider: View {
+    var axis: Axis = .horizontal
+
+    var body: some View {
+        Rectangle()
+            .fill(Surface.hairline)
+            .frame(width: axis == .vertical ? 1 : nil, height: axis == .horizontal ? 1 : nil)
+    }
+}
+
 /// Separates rows inside a card, inset to the row content on both sides.
 struct RowDivider: View {
-    var body: some View { Divider().padding(.horizontal, Space.md) }
+    var body: some View { HairlineDivider().padding(.horizontal, Space.md) }
 }
 
 /// A short status beside a row's label, such as a granted permission. A settled state stays quiet;
@@ -193,6 +202,49 @@ struct SettingsField: ViewModifier {
             .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Surface.fieldBorder))
             .overlay(RoundedRectangle(cornerRadius: 6).inset(by: -1)
                 .strokeBorder(Color.accentColor.opacity(focused.wrappedValue ? 0.6 : 0), lineWidth: 3))
+    }
+}
+
+/// A search input on the standard inset field surface, with a quiet leading icon and clear control.
+/// Sits alongside full-width cards on the page, so it matches their 10 pt corner radius.
+struct SettingsSearchField: View {
+    let placeholder: String
+    @Binding var text: String
+    let clearLabel: String
+    var focus: FocusState<Bool>.Binding?
+    var onSubmit: (() -> Void)?
+    @FocusState private var ownFocus: Bool
+    private static let cornerRadius: CGFloat = 10
+
+    var body: some View {
+        let focused = focus ?? $ownFocus
+        HStack(spacing: Space.xs) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            TextField(placeholder, text: $text)
+                .textFieldStyle(.plain)
+                .focused(focused)
+                .onSubmit { onSubmit?() }
+                .onExitCommand { if !text.isEmpty { text = "" } }
+            if !text.isEmpty {
+                Button { text = "" } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .help(clearLabel)
+                .accessibilityLabel(clearLabel)
+            }
+        }
+        .padding(.horizontal, Space.sm).padding(.vertical, 7)
+        .background(RoundedRectangle(cornerRadius: Self.cornerRadius)
+            .fill(Surface.field.shadow(.inner(color: .black.opacity(0.1), radius: 1, y: 1))))
+        .overlay(RoundedRectangle(cornerRadius: Self.cornerRadius).strokeBorder(Surface.fieldBorder))
+        .overlay(RoundedRectangle(cornerRadius: Self.cornerRadius).inset(by: -1)
+            .strokeBorder(Color.accentColor.opacity(focused.wrappedValue ? 0.6 : 0), lineWidth: 3))
     }
 }
 
