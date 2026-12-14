@@ -1,5 +1,18 @@
 # macOS verification
 
+## 0.10.3 — remove menu bar icon tooltip
+
+Verified on macOS 27.2.1, Apple Silicon, on 2026-12-14.
+
+- All Swift tests and macOS release helper tests pass (`swift test`,
+  `test-release-version.sh`, `test_configure_google_drive.py`).
+- Universal packaging (`apps/macos/scripts/package.sh`) verified both slices, the
+  signature, bundled resources, and the DMG checksum.
+- Live menu bar hover behavior and dictation/hotkeys/insertion were not re-run in
+  a launched window during pre-release verification.
+
+Android is unchanged.
+
 ## 0.10.2 — dictionary and word-replacement search
 
 Verified on macOS 27.2, Apple Silicon, on 2026-12-14.

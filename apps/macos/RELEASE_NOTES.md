@@ -1,7 +1,6 @@
-OpenDictate for macOS **0.10.2** adds search for dictionary terms and word-replacement rules. Requires macOS 14.2+ on Apple Silicon or Intel.
+OpenDictate for macOS **0.10.3** removes the menu bar icon tooltip so macOS can no longer leave stray `OpenDictate · Ready` popups floating over other windows. Requires macOS 14.2+ on Apple Silicon or Intel.
 
-- Dictionary search filters terms without case or diacritic sensitivity, shows when a word is already saved, and lets you add a missing term directly from the search bar (`⌘F` to focus, `Esc` to clear).
-- Word replacements search filters rules by source or replacement text and also tests whether the entered word matches regular expressions or in-word rules, showing the resulting replacement inline.
-- Settings surfaces now use standard Tailwind CSS Gray/Neutral shades with softer dark-mode dividers and consistent card elevation.
+- Removed the native `NSStatusBarButton` tooltip on the menu bar icon, preventing the AppKit menu bar tooltip bug from surfacing orphan popups in unrelated apps.
+- Status, active shortcut, and meeting state remain available in the menu bar menu; the icon keeps its `OpenDictate` VoiceOver description.
 
 Upgrade with Homebrew or download the universal DMG and replace OpenDictate in Applications. This release is ad-hoc signed and **not notarized**. Verify the attached SHA-256 checksum.
