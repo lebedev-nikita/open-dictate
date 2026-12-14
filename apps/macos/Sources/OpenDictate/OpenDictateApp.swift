@@ -274,8 +274,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         let dictating = model.phase == .preparing || model.phase == .recording
         if dictating != dictationActive { dictationActive = dictating; meetings.noteDictation(active: dictating) }
         statusItem.button?.title = ""
-        statusItem.button?.toolTip = "OpenDictate · \(model.stateLabel) · \(model.preferences.shortcutLabel)"
-            + (meetings.isActive ? " · " + model.preferences.t("Meeting", "Встреча") : "")
         #if DEBUG
         if let phase = hudPreviewPhase {
             recordingIndicator.show(phase: phase, style: model.preferences.indicatorStyle,
