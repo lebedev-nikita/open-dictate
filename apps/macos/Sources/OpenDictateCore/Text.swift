@@ -127,14 +127,22 @@ public enum TranscriptFormatter {
 }
 
 public enum DictionaryTerms {
+    public static let maxCount = 200
+    public static let maxTermLength = 120
+
     public static func normalize(_ input: String) -> [String] {
         var seen = Set<String>()
         return input.components(separatedBy: .newlines).compactMap { line in
-            let term = line.trimmingCharacters(in: .whitespacesAndNewlines)
-                .replacingOccurrences(of: "<", with: "").replacingOccurrences(of: ">", with: "")
-            guard !term.isEmpty, seen.insert(term.lowercased()).inserted else { return nil }
-            return String(term.prefix(120))
-        }.prefix(200).map { $0 }
+            guard let term = cleanTerm(line), seen.insert(term.lowercased()).inserted else { return nil }
+            return term
+        }.prefix(maxCount).map { $0 }
+    }
+
+    public static func cleanTerm(_ input: String) -> String? {
+        let term = input.trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: "<", with: "").replacingOccurrences(of: ">", with: "")
+        guard !term.isEmpty, !term.contains(where: \.isNewline) else { return nil }
+        return String(term.prefix(maxTermLength))
     }
 
     /// The normalized terms in alphabetical order, ignoring case, one per line.
@@ -142,6 +150,64 @@ public enum DictionaryTerms {
         normalize(input).sorted {
             $0.compare($1, options: [.caseInsensitive], locale: locale) == .orderedAscending
         }.joined(separator: "\n")
+    }
+
+    /// Whether the dictionary already contains this term under `normalize`'s deduplication rules.
+    public static func contains(_ term: String, in input: String) -> Bool {
+        guard let candidate = cleanTerm(term)?.lowercased() else { return false }
+        return normalize(input).contains { $0.lowercased() == candidate }
+    }
+
+    /// Whether `term` can be added without duplicating an existing term or exceeding `maxCount`.
+    public static func canAdd(_ term: String, to input: String) -> Bool {
+        guard let candidate = cleanTerm(term)?.lowercased() else { return false }
+        let terms = normalize(input)
+        return terms.count < maxCount && !terms.contains { $0.lowercased() == candidate }
+    }
+
+    /// Appends `term` when valid and new, returning the sorted dictionary.
+    public static func add(_ term: String, to input: String, locale: Locale = .current) -> String {
+        guard let candidate = cleanTerm(term), canAdd(candidate, to: input) else { return input }
+        let combined = input.isEmpty ? candidate : input + "\n" + candidate
+        return sorted(combined, locale: locale)
+    }
+
+    /// Removes `term` (case-insensitively) and returns the sorted dictionary.
+    public static func remove(_ term: String, from input: String, locale: Locale = .current) -> String {
+        guard let target = cleanTerm(term)?.lowercased() else { return input }
+        return normalize(input).filter { $0.lowercased() != target }.sorted {
+            $0.compare($1, options: [.caseInsensitive], locale: locale) == .orderedAscending
+        }.joined(separator: "\n")
+    }
+
+    /// Normalized terms matching `query`, with exact and prefix matches first.
+    public static func search(_ input: String, query: String, locale: Locale = .current) -> [String] {
+        let terms = normalize(input).sorted {
+            $0.compare($1, options: [.caseInsensitive], locale: locale) == .orderedAscending
+        }
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return terms }
+        let foldedQuery = trimmed.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: locale)
+        let words = foldedQuery.split(whereSeparator: { $0.isWhitespace }).map(String.init)
+        guard !words.isEmpty else { return terms }
+        let exact = cleanTerm(trimmed)?.lowercased()
+        return terms.filter { term in
+            let folded = term.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: locale)
+            return words.allSatisfy { folded.contains($0) }
+        }.sorted { left, right in
+            let leftRank = rank(left, exact: exact, foldedQuery: foldedQuery, locale: locale)
+            let rightRank = rank(right, exact: exact, foldedQuery: foldedQuery, locale: locale)
+            if leftRank != rightRank { return leftRank < rightRank }
+            return left.compare(right, options: [.caseInsensitive], locale: locale) == .orderedAscending
+        }
+    }
+
+    private static func rank(_ term: String, exact: String?, foldedQuery: String, locale: Locale) -> Int {
+        if let exact, term.lowercased() == exact { return 0 }
+        let folded = term.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: locale)
+        if folded == foldedQuery { return 1 }
+        if folded.hasPrefix(foldedQuery) { return 2 }
+        return 3
     }
 }
 

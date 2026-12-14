@@ -174,6 +174,37 @@ public struct WordReplacementEngine: @unchecked Sendable {
         return result + value.substring(from: cursor)
     }
 
+    /// Returns the result of applying this single rule to `text`, or `nil` if it does not match.
+    /// Ignores `rule.enabled` so search can also surface disabled rules that would cover a word.
+    public static func matchResult(for rule: WordReplacement, in text: String) -> String? {
+        guard rule.isValid, !text.isEmpty else { return nil }
+        let normalized = text.precomposedStringWithCanonicalMapping
+        let value = normalized as NSString
+        let range = NSRange(location: 0, length: value.length)
+        let regex: NSRegularExpression
+        if rule.regex {
+            guard let compiled = compile(rule.source, matchCase: rule.matchCase, wholeWord: rule.wholeWord) else { return nil }
+            regex = compiled
+        } else {
+            let escaped = NSRegularExpression.escapedPattern(for: rule.source.precomposedStringWithCanonicalMapping)
+            let cased = rule.matchCase ? "(?-i:" + escaped + ")" : escaped
+            let pattern = rule.wholeWord ? bounded(cased) : cased
+            guard let compiled = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return nil }
+            regex = compiled
+        }
+        let matches = regex.matches(in: normalized, range: range).filter { $0.range.length > 0 }
+        guard !matches.isEmpty else { return nil }
+        var result = ""
+        var cursor = 0
+        for match in matches {
+            guard match.range.location >= cursor else { continue }
+            result += value.substring(with: NSRange(location: cursor, length: match.range.location - cursor))
+            result += rule.regex ? expand(rule.replacement, match: match, in: value) : rule.replacement
+            cursor = NSMaxRange(match.range)
+        }
+        return result + value.substring(from: cursor)
+    }
+
     /// `$n` and `${n}` insert a group, `$$` inserts `$`; any other `$` is literal.
     private static func expand(_ template: String, match: NSTextCheckingResult, in value: NSString) -> String {
         var result = ""
@@ -214,5 +245,43 @@ public struct WordReplacementEngine: @unchecked Sendable {
         }
         tokens.append(.text(String(text)))
         return tokens
+    }
+}
+
+/// Filters replacement rules by text (source or replacement) and by testing whether the rule matches the query.
+public enum WordReplacementSearch {
+    public struct Match: Equatable, Identifiable, Sendable {
+        public let rule: WordReplacement
+        public let matchedText: Bool
+        /// Non-nil when the rule itself matches the trimmed query; contains the transformed text.
+        public let applied: String?
+        public var id: String { rule.id }
+        /// True when showing the live replacement result adds information beyond plain text matching.
+        public var showsPreview: Bool { applied != nil && (rule.regex || !matchedText) }
+    }
+
+    public static func filter(_ rules: [WordReplacement], query: String, locale: Locale = .current) -> [Match] {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            return rules.map { Match(rule: $0, matchedText: false, applied: nil) }
+        }
+        let words = fold(trimmed, locale: locale).split(whereSeparator: { $0.isWhitespace }).map(String.init)
+        return rules.compactMap { rule in
+            let textMatch = matchesText(rule, words: words, locale: locale)
+            let applied = WordReplacementEngine.matchResult(for: rule, in: trimmed)
+            guard textMatch || applied != nil else { return nil }
+            return Match(rule: rule, matchedText: textMatch, applied: applied)
+        }
+    }
+
+    private static func matchesText(_ rule: WordReplacement, words: [String], locale: Locale) -> Bool {
+        guard !words.isEmpty else { return true }
+        let source = fold(rule.source, locale: locale)
+        let replacement = fold(rule.replacement, locale: locale)
+        return words.allSatisfy { source.contains($0) || replacement.contains($0) }
+    }
+
+    private static func fold(_ text: String, locale: Locale) -> String {
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: locale)
     }
 }

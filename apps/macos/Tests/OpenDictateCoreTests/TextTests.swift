@@ -41,6 +41,35 @@ final class TextTests: XCTestCase {
         XCTAssertEqual(DictionaryTerms.sorted("Никита\nЖук\nЛебедев\nёлка", locale: Locale(identifier: "ru")), "ёлка\nЖук\nЛебедев\nНикита")
         XCTAssertEqual(DictionaryTerms.sorted(" \n\n", locale: english), "")
     }
+    func testDictionarySearchAndMembershipHelpers() {
+        let english = Locale(identifier: "en")
+        let russian = Locale(identifier: "ru")
+        let dictionary = "Kotlin\nOpenAI\nOpenDictate\nReopen\nSwiftUI\nЯндекс\nёлка"
+
+        XCTAssertEqual(DictionaryTerms.search(dictionary, query: "open", locale: english), ["OpenAI", "OpenDictate", "Reopen"])
+        XCTAssertEqual(DictionaryTerms.search(dictionary, query: "opendictate", locale: english), ["OpenDictate"])
+        XCTAssertEqual(DictionaryTerms.search(dictionary, query: "swift ui", locale: english), ["SwiftUI"])
+        XCTAssertEqual(DictionaryTerms.search(dictionary, query: "елка", locale: russian), ["ёлка"])
+        XCTAssertEqual(DictionaryTerms.search(dictionary, query: "   ", locale: english).count, 7)
+        XCTAssertEqual(DictionaryTerms.search(dictionary, query: "Kubernetes", locale: english), [])
+
+        XCTAssertTrue(DictionaryTerms.contains("opendictate", in: dictionary))
+        XCTAssertFalse(DictionaryTerms.contains("open", in: dictionary))
+        XCTAssertFalse(DictionaryTerms.contains("елка", in: dictionary))
+        XCTAssertTrue(DictionaryTerms.canAdd("Kubernetes", to: dictionary))
+        XCTAssertFalse(DictionaryTerms.canAdd("OPENDICTATE", to: dictionary))
+        XCTAssertFalse(DictionaryTerms.canAdd("<>", to: dictionary))
+
+        let added = DictionaryTerms.add("Kubernetes", to: dictionary, locale: english)
+        XCTAssertTrue(DictionaryTerms.contains("kubernetes", in: added))
+        XCTAssertEqual(DictionaryTerms.search(added, query: "kube", locale: english), ["Kubernetes"])
+        let removed = DictionaryTerms.remove("kubernetes", from: added, locale: english)
+        XCTAssertFalse(DictionaryTerms.contains("Kubernetes", in: removed))
+
+        let full = (1...DictionaryTerms.maxCount).map { "Term\($0)" }.joined(separator: "\n")
+        XCTAssertFalse(DictionaryTerms.canAdd("Overflow", to: full))
+        XCTAssertEqual(DictionaryTerms.add("Overflow", to: full, locale: english), full)
+    }
     func testSearchIsLocalCaseInsensitiveAndTypoTolerant() {
         XCTAssertTrue(HistorySearch.matches("OpenDictate release résumé", query: "opendictat resume"))
         XCTAssertTrue(HistorySearch.matches("Привет, мир", query: "МИР"))

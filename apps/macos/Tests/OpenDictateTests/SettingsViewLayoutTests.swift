@@ -38,6 +38,35 @@ final class SettingsViewLayoutTests: XCTestCase {
         }
     }
 
+    @MainActor func testSettingsCardShadowFallsBelowCardInOffscreenCapture() throws {
+        let view = SettingsCard { Color.clear.frame(height: 60) }
+            .padding(24)
+            .background(Surface.page)
+        let host = NSHostingView(rootView: view)
+        host.appearance = NSAppearance(named: .aqua)
+        host.frame = NSRect(x: 0, y: 0, width: 240, height: 108)
+        let window = NSWindow(contentRect: host.frame, styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false; window.contentView = host; window.appearance = host.appearance
+        defer { window.close() }
+        window.makeKeyAndOrderFront(nil); host.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.15))
+        let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: bitmap)
+
+        func red(atY y: Int) -> Int {
+            var pixel = [Int](repeating: 0, count: 4)
+            bitmap.getPixel(&pixel, atX: bitmap.pixelsWide / 2, y: y)
+            return pixel[0]
+        }
+        let scale = Int(round(Double(bitmap.pixelsHigh) / host.bounds.height))
+        let pageRed = red(atY: 4 * scale)
+        // Top card edge sits at y = 24 pt; bottom edge sits at y = 84 pt.
+        let darkerAbove = (19 * scale ..< 24 * scale).filter { red(atY: $0) < pageRed - 1 }.count
+        let darkerBelow = (84 * scale ..< 89 * scale).filter { red(atY: $0) < pageRed - 1 }.count
+        XCTAssertEqual(darkerAbove, 0, "Card drop shadow must not bleed above the top edge")
+        XCTAssertGreaterThan(darkerBelow, 0, "Card drop shadow must fall below the bottom edge")
+    }
+
     @MainActor private func descendants(of view: NSView) -> [NSView] {
         view.subviews.flatMap { [$0] + descendants(of: $0) }
     }

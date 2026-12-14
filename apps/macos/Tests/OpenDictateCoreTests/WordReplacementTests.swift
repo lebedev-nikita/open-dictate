@@ -123,6 +123,77 @@ final class WordReplacementTests: XCTestCase {
         XCTAssertFalse(usable(""))
         XCTAssertFalse(WordReplacement(source: "cat", replacement: "", regex: false).isUsable)
     }
+
+    func testSearchMatchesTextAndRegexRulesWithPreview() {
+        let literal = WordReplacement(source: "open dictate", replacement: "OpenDictate")
+        let inWord = WordReplacement(source: "читшит", replacement: "cheatsheet", wholeWord: false)
+        let wholeRegex = WordReplacement(source: "пулл?", replacement: "pull", regex: true, wholeWord: true)
+        let groupRegex = WordReplacement(source: "(\\d+) ?руб\\w*", replacement: "$1 ₽", regex: true)
+        let casedRegex = WordReplacement(source: "\\bgpt\\b", replacement: "GPT", regex: true, matchCase: true)
+        let deleteRegex = WordReplacement(source: "\\s*\\bum\\b", replacement: "", regex: true)
+        let disabledRegex = WordReplacement(source: "ре[ао]кт", replacement: "React", enabled: false, regex: true, wholeWord: true)
+        let invalidRegex = WordReplacement(source: "(", replacement: "broken", regex: true)
+        let rules = [literal, inWord, wholeRegex, groupRegex, casedRegex, deleteRegex, disabledRegex, invalidRegex]
+
+        // Empty query returns all rules without previews.
+        let all = WordReplacementSearch.filter(rules, query: "   ")
+        XCTAssertEqual(all.map(\.rule), rules)
+        XCTAssertTrue(all.allSatisfy { !$0.showsPreview && $0.applied == nil })
+
+        // Regex rule matches a word that does not appear literally in source or replacement, expanding groups.
+        let rubles = WordReplacementSearch.filter(rules, query: "500 рублей")
+        XCTAssertEqual(rubles.map(\.rule), [groupRegex])
+        XCTAssertEqual(rubles.first?.applied, "500 ₽")
+        XCTAssertEqual(rubles.first?.showsPreview, true)
+
+        // Whole-word regex matches "пул" and "пулл", but not inside "популярный".
+        let pull = WordReplacementSearch.filter(rules, query: "пул")
+        XCTAssertEqual(pull.map(\.rule), [wholeRegex])
+        XCTAssertEqual(pull.first?.applied, "pull")
+        XCTAssertEqual(pull.first?.showsPreview, true)
+        XCTAssertTrue(WordReplacementSearch.filter(rules, query: "популярный").isEmpty)
+
+        // In-word literal matches longer inflected forms and shows preview because text search didn't match.
+        let cheatsheet = WordReplacementSearch.filter(rules, query: "читшиты")
+        XCTAssertEqual(cheatsheet.map(\.rule), [inWord])
+        XCTAssertEqual(cheatsheet.first?.applied, "cheatsheetы")
+        XCTAssertEqual(cheatsheet.first?.showsPreview, true)
+
+        // Plain literal text match does not add a redundant preview line.
+        let byReplacement = WordReplacementSearch.filter(rules, query: "OpenDictate")
+        XCTAssertEqual(byReplacement.map(\.rule), [literal])
+        XCTAssertEqual(byReplacement.first?.showsPreview, false)
+        let bySource = WordReplacementSearch.filter(rules, query: "open dictate")
+        XCTAssertEqual(bySource.map(\.rule), [literal])
+        XCTAssertEqual(bySource.first?.showsPreview, false)
+
+        // Case-sensitive regex matches lowercase "gpt" with preview, while uppercase "GPT" only matches by text.
+        let lowerGpt = WordReplacementSearch.filter(rules, query: "gpt")
+        XCTAssertEqual(lowerGpt.map(\.rule), [casedRegex])
+        XCTAssertEqual(lowerGpt.first?.applied, "GPT")
+        XCTAssertEqual(lowerGpt.first?.showsPreview, true)
+        let upperGpt = WordReplacementSearch.filter(rules, query: "GPT")
+        XCTAssertEqual(upperGpt.map(\.rule), [casedRegex])
+        XCTAssertNil(upperGpt.first?.applied)
+        XCTAssertEqual(upperGpt.first?.showsPreview, false)
+
+        // Deletion regex returns an empty applied string (not nil) so the UI shows it matched.
+        let filler = WordReplacementSearch.filter(rules, query: "um")
+        XCTAssertEqual(filler.map(\.rule), [deleteRegex])
+        XCTAssertEqual(filler.first?.applied, "")
+        XCTAssertEqual(filler.first?.showsPreview, true)
+
+        // Disabled regex rules are still found so users don't add duplicates.
+        let disabled = WordReplacementSearch.filter(rules, query: "реокт")
+        XCTAssertEqual(disabled.map(\.rule), [disabledRegex])
+        XCTAssertEqual(disabled.first?.applied, "React")
+        XCTAssertEqual(disabled.first?.showsPreview, true)
+
+        // Invalid synced regexes never crash and still match by text.
+        let broken = WordReplacementSearch.filter(rules, query: "broken")
+        XCTAssertEqual(broken.map(\.rule), [invalidRegex])
+        XCTAssertNil(broken.first?.applied)
+    }
 }
 
 private struct AnyDecodable: Decodable {
