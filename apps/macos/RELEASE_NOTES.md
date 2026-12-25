@@ -1,7 +1,7 @@
-OpenDictate for macOS **0.10.4** enables ordinary dictation in Zed and other custom-rendered editors whose windows do not expose Accessibility text fields. Requires macOS 14.2+ on Apple Silicon or Intel.
+OpenDictate for macOS **0.10.5** adds direct links to every app section in the menu bar menu so you can jump straight to Dictionary, Replacements, History, Meetings, Keyboard shortcuts, Dictation, or Settings in one click. Requires macOS 14.2+ on Apple Silicon or Intel.
 
-- Ordinary dictation now starts from shortcuts and the menu bar in Zed (GPUI) and other apps whose focused window exposes only standard window chrome, as well as non-secure text controls without readable Accessibility value or selection metadata.
-- Delivers one clipboard paste after rechecking process and window focus, waits briefly for the target app to process `Cmd+V` before restoring the previous clipboard, and keeps focus-switch detachment, exclusion checks, and secure-field rejection intact.
-- Voice editing and adding selected text to the dictionary continue to require readable Accessibility text.
+- The menu bar menu now lists all seven app sections (`Dictation`, `Dictionary`, `Replacements`, `History`, `Meetings`, `Keyboard shortcuts`, and `Settings`) between the transcription mode submenu and `Quit OpenDictate`, in both English and Russian.
+- Clicking any section opens the app window straight to that page and clears any previously open meeting detail when returning to Meetings.
+- Sidebar navigation and the menu bar menu share a single `SettingsPage` definition so section order and labels stay in sync.
 
 Upgrade with Homebrew or download the universal DMG and replace OpenDictate in Applications. This release is ad-hoc signed and **not notarized**. Verify the attached SHA-256 checksum.

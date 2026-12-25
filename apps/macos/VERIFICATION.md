@@ -1,5 +1,23 @@
 # macOS verification
 
+## 0.10.5 — direct app section links in the menu bar
+
+Verified on macOS 27.2.1, Apple Silicon, on 2026-12-25.
+
+- All Swift tests and macOS release helper tests pass (`swift test`,
+  `test-release-version.sh`, `test_configure_google_drive.py`), including new
+  `StatusMenuTests` verifying all seven section items in English and Russian,
+  their menu placement, and direct page navigation (including clearing any open
+  meeting detail).
+- Rendered settings pages in English (light) and Russian (dark) via
+  `SettingsCaptureTests` and visually verified the sidebar layout and labels.
+- Universal packaging (`apps/macos/scripts/package.sh`) verified both slices, the
+  signature, bundled resources, and the DMG checksum.
+- Live menu bar clicks, window activation, hotkeys, and dictation insertion were
+  not run interactively in a launched app during pre-release verification.
+
+Android is unchanged.
+
 ## 0.10.4 — dictation in Zed and opaque windows
 
 Verified on macOS 27.2.1, Apple Silicon, on 2026-12-25.
