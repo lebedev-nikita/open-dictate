@@ -38,7 +38,15 @@ struct ApplicationAccessibility {
     }
 
     func focusedElement() -> AXUIElement? {
-        guard let result = read(kAXFocusedUIElementAttribute),
+        element(for: kAXFocusedUIElementAttribute)
+    }
+
+    func focusedWindow() -> AXUIElement? {
+        element(for: kAXFocusedWindowAttribute)
+    }
+
+    private func element(for attribute: String) -> AXUIElement? {
+        guard let result = read(attribute),
               CFGetTypeID(result) == AXUIElementGetTypeID() else { return nil }
         let element = unsafeBitCast(result, to: AXUIElement.self)
         AXUIElementSetMessagingTimeout(element, 0.15)

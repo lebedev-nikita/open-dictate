@@ -410,9 +410,9 @@ final class AppModel: ObservableObject {
             var result = TranscriptFormatter.format(processed.text)
             if session.transform && !localOnly {
                 guard !result.isEmpty else { throw DictationError.tooShort }
-                guard let target = session.target else { throw DictationError.noField }
+                guard let target = session.target, let source = target.snapshot?.selectedText else { throw DictationError.noField }
                 processingStage = .transformation; onStateChange?()
-                let (transformed, responseMessage) = try await client.transform(source: target.snapshot.selectedText,
+                let (transformed, responseMessage) = try await client.transform(source: source,
                     instruction: result, key: session.key, model: session.textProcessingModel, chatGPTAccount: session.chatGPTAccount, serviceTier: session.textProcessingServiceTier)
                 try Task.checkCancellation()
                 guard current?.id == session.id else { return }
@@ -583,8 +583,8 @@ final class AppModel: ObservableObject {
         guard !isActive else { return }
         do {
             let target = try TextTarget.capture(exclusions: preferences.excludedApps)
-            guard !target.snapshot.selectedText.isEmpty else { throw DictationError.noField }
-            preferences.dictionary = DictionaryTerms.sorted(preferences.dictionary + "\n" + target.snapshot.selectedText)
+            guard let selected = target.snapshot?.selectedText, !selected.isEmpty else { throw DictationError.noField }
+            preferences.dictionary = DictionaryTerms.sorted(preferences.dictionary + "\n" + selected)
             message = preferences.t("Selection added to the dictionary.", "Выделение добавлено в словарь.")
         } catch { present(error) }
     }

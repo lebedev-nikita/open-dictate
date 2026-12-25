@@ -118,8 +118,13 @@ edits. Voice editing retains the original source guard. Text/selection changes d
 staging reject delivery. Final clipboard delivery is directed at the captured
 process (the original process for voice editing) and rechecks the field before
 posting Paste. No AX text writes or app-specific
-exceptions are used. Each paste is posted once and verified by text/caret readback.
-Clipboard restoration is skipped
+exceptions are used. Each paste is posted once and verified by text/caret readback
+when Accessibility text metadata is available. For opaque windows that expose no
+Accessibility content hierarchy (such as Zed/GPUI) or non-secure text controls
+without readable value/selection metadata, ordinary dictation checks process and
+window focus before staging and posting Paste, waits briefly for delivery, and
+restores the clipboard if unchanged; voice editing still requires readable
+Accessibility text. Clipboard restoration is skipped
 if another action changed the clipboard. Cancellation before final delivery leaves the original field unchanged. Secure fields and user-excluded apps are rejected before capture.
 
 Ordinary shortcuts use exclusive Carbon registrations. Only configured Globe/Fn

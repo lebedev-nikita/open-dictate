@@ -46,5 +46,15 @@ final class ApplicationAccessibilityTests: XCTestCase {
     @MainActor func testInvalidFocusedElementIsRejected() {
         let accessibility = ApplicationAccessibility(read: { _ in kCFBooleanTrue }, enable: { _ in })
         XCTAssertNil(accessibility.focusedElement())
+        XCTAssertNil(accessibility.focusedWindow())
+    }
+
+    @MainActor func testFocusedWindowReadsWindowAttribute() {
+        let window = AXUIElementCreateApplication(getpid())
+        let accessibility = ApplicationAccessibility(read: { attribute in
+            attribute == kAXFocusedWindowAttribute ? window : nil
+        }, enable: { _ in })
+        XCTAssertNil(accessibility.focusedElement())
+        XCTAssertTrue(accessibility.focusedWindow().map { CFEqual($0, window) } == true)
     }
 }
