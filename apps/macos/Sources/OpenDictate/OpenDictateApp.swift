@@ -36,7 +36,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     private var model: AppModel!
     private var meetings: MeetingController!
     private var meetingWindow: MeetingWindowController!
-    private let navigation = SettingsNavigation()
+    let navigation = SettingsNavigation()
+    var onOpenSettings: ((String?, UUID?) -> Void)?
     private var statusItem: NSStatusItem!
     private var settingsWindow: NSWindow?
     private var dictationActive = false
@@ -148,6 +149,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
+        populateStatusMenu(menu, model: model, meetings: meetings)
+    }
+
+    func populateStatusMenu(_ menu: NSMenu, model: AppModel, meetings: MeetingController) {
         menu.removeAllItems()
         let p = model.preferences
         let status = NSMenuItem(title: model.isActive ? model.stateLabel : "OpenDictate", action: nil, keyEquivalent: "")
@@ -192,7 +197,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         }
         let modeItem = NSMenuItem(title: p.t("Transcription", "Распознавание") + ": " + (p.mode == .live ? "Live" : "Accurate"), action: nil, keyEquivalent: "")
         modeItem.submenu = modes; menu.addItem(modeItem)
-        add(menu, p.t("Settings…", "Настройки…"), #selector(settings))
+        menu.addItem(.separator())
+        for page in SettingsPage.allCases {
+            let item = NSMenuItem(title: page.title(russian: p.isRussian), action: #selector(openPage(_:)), keyEquivalent: "")
+            item.target = self; item.representedObject = page.rawValue
+            menu.addItem(item)
+        }
+        menu.addItem(.separator())
         add(menu, p.t("Quit OpenDictate", "Завершить OpenDictate"), #selector(quit))
         #if DEBUG
         if localChecks != nil {
@@ -292,6 +303,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
     private func openSettings(page: String? = nil, meeting: UUID? = nil) {
         if let page { navigation.page = page; navigation.meeting = meeting }
+        if let onOpenSettings { onOpenSettings(page, meeting); return }
         model.refreshPermissions()
         model.chatGPT.capturedAccount()
         model.driveSync.refreshIfStale()
@@ -381,6 +393,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         if let raw = sender.representedObject as? String, let mode = DictationMode(rawValue: raw) { model.preferences.mode = mode }
     }
     @objc private func settings() { openSettings() }
+    @objc private func openPage(_ sender: NSMenuItem) {
+        if let raw = sender.representedObject as? String, let page = SettingsPage(rawValue: raw) {
+            openSettings(page: page.rawValue)
+        } else {
+            openSettings()
+        }
+    }
     @objc private func closeAllWindows(_ sender: Any?) {
         for window in NSApp.windows where window.isVisible && window.styleMask.contains(.closable) {
             window.performClose(sender)

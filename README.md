@@ -96,8 +96,9 @@ To install from a DMG instead:
 5. Focus a text field in another app. Press **Option + Space** to start and again
    to finish. **Escape** cancels. Add **Shift** to edit text with a spoken instruction.
 
-OpenDictate lives in the menu bar. Its menu provides Settings, mode selection,
-copy/paste of the latest transcript and adding selected text to the dictionary.
+OpenDictate lives in the menu bar. Its menu provides direct access to every app
+section, mode selection, copy/paste of the latest transcript and adding selected
+text to the dictionary.
 Dictation and voice-editing shortcuts are configurable independently, including
 Globe/Fn and modifier-only taps. Excluded apps and launch at login are configurable.
 The compact recording indicator stays out of keyboard focus; its red finish
