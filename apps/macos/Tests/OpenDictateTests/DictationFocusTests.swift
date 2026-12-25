@@ -648,4 +648,64 @@ final class DictationFocusTests: XCTestCase {
         XCTAssertEqual(editor.sends, 0)
     }
 
+    @MainActor func testOpaqueWindowTargetStartsDictationDeliversPasteAndDetachesOnFocusLoss() async {
+        final class OpaqueWindow: TextAccessibility, TextPasting {
+            var focused = true
+            var sends = 0
+            var pasted = ""
+            func isFocused(_ element: AXUIElement, pid: pid_t) -> Bool { focused }
+            func value(_ element: AXUIElement) -> String? { nil }
+            func selection(_ element: AXUIElement) -> NSRange? { nil }
+            func setSelection(_ range: NSRange, in element: AXUIElement) -> Bool { false }
+            func stage(_ text: String) -> Bool { pasted = text; return true }
+            func send(to pid: pid_t) -> Bool { sends += 1; return true }
+            func restore() {}
+            func target() -> TextTarget {
+                TextTarget(element: AXUIElementCreateApplication(getpid()), application: .current,
+                           snapshot: nil, accessibility: self, clipboard: self, opaquePasteSettleNanoseconds: 0)
+            }
+        }
+
+        let zed = OpaqueWindow()
+        let transcriber = ReplayTranscriber()
+        let model = AppModel(localOnly: true, defaults: isolatedDefaults(),
+                             captureTarget: { _, transform in
+                                 if transform { throw DictationError.noField }
+                                 return zed.target()
+                             },
+                             makeRecorder: { FocusRecorder() },
+                             accessibilityTrust: { true },
+                             transcribeAudio: { pcm, _, context, timeout in
+                                 try await transcriber.transcribe(pcm, context: context, timeout: timeout)
+                             })
+        defer { model.shutdown() }
+
+        // Voice edit still requires readable AX text.
+        model.toggleLocalRecording(transform: true)
+        XCTAssertEqual(model.phase, .idle)
+
+        // Ordinary dictation starts and pastes into the opaque window.
+        model.toggleLocalRecording()
+        await waitFor(.recording, in: model)
+        model.stop()
+        await waitFor(.idle, in: model)
+        XCTAssertEqual(zed.sends, 1)
+        XCTAssertEqual(zed.pasted, "synthetic transcript")
+
+        // Switching away from the opaque window while processing detaches delivery.
+        await transcriber.hold()
+        model.toggleLocalRecording()
+        await waitFor(.recording, in: model)
+        model.stop()
+        let deadline = ContinuousClock.now + .seconds(2)
+        while await transcriber.calls.count < 2 && ContinuousClock.now < deadline { await Task.yield() }
+        zed.focused = false
+        model.tick()
+        XCTAssertTrue(model.detached)
+        await transcriber.release()
+        await waitFor(.idle, in: model)
+        XCTAssertEqual(zed.sends, 1)
+        XCTAssertEqual(model.lastTranscript, "late result")
+    }
+
 }

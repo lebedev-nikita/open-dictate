@@ -114,9 +114,14 @@ the unchanged source text and selection. Once clipboard delivery begins, any fur
 text or selection change rejects the paste. No AX text writes or
 application-specific insertion exceptions remain. Paste is posted once to the captured
 process and verified with a bounded 800 ms readback window; unacknowledged pastes
-are never retried. The previous clipboard items and types are restored if unchanged.
+are never retried. For custom-rendered editors whose focused window exposes no
+Accessibility content hierarchy (such as Zed/GPUI) or non-secure text controls
+without readable Accessibility value/selection, ordinary dictation still starts
+and delivers one clipboard paste after rechecking process and window focus,
+waiting briefly for the paste before restoring the clipboard. Voice editing and
+adding selections to the dictionary still require readable Accessibility text.
+The previous clipboard items and types are restored if unchanged.
 Temporary transcript items are marked confidential for compatible clipboard utilities.
-Editors without usable Accessibility metadata need manual Copy last transcript.
 Password fields are deliberately excluded.
 
 ### Meetings

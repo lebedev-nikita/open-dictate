@@ -308,4 +308,111 @@ final class AccessibilityTests: XCTestCase {
         XCTAssertTrue(result)
         XCTAssertEqual(view.string, "🙂 Проверка 🎤 after")
     }
+
+    @MainActor func testOpaqueWindowDetectionAcceptsChromeOnlyWindowsAndRejectsContentTrees() {
+        let zedChrome = [
+            TextTarget.WindowChildSummary(role: kAXButtonRole, subrole: kAXCloseButtonSubrole, isWindowDecoration: false),
+            TextTarget.WindowChildSummary(role: kAXButtonRole, subrole: "AXFullScreenButton", isWindowDecoration: false),
+            TextTarget.WindowChildSummary(role: kAXButtonRole, subrole: kAXMinimizeButtonSubrole, isWindowDecoration: false),
+        ]
+        XCTAssertTrue(TextTarget.isOpaqueWindow(role: kAXWindowRole, children: zedChrome))
+        XCTAssertTrue(TextTarget.isOpaqueWindow(role: kAXWindowRole, children: []))
+        XCTAssertTrue(TextTarget.isOpaqueWindow(role: kAXWindowRole, children: zedChrome + [
+            TextTarget.WindowChildSummary(role: kAXGrowAreaRole, subrole: "", isWindowDecoration: false),
+            TextTarget.WindowChildSummary(role: kAXStaticTextRole, subrole: "", isWindowDecoration: true),
+            TextTarget.WindowChildSummary(role: kAXImageRole, subrole: "", isWindowDecoration: true),
+            TextTarget.WindowChildSummary(role: kAXButtonRole, subrole: kAXZoomButtonSubrole, isWindowDecoration: false),
+            TextTarget.WindowChildSummary(role: kAXButtonRole, subrole: kAXToolbarButtonSubrole, isWindowDecoration: false),
+        ]))
+
+        // Non-window elements (such as Finder's AXGroup or browser AXButton) are never opaque windows.
+        XCTAssertFalse(TextTarget.isOpaqueWindow(role: kAXGroupRole, children: []))
+        XCTAssertFalse(TextTarget.isOpaqueWindow(role: kAXButtonRole, children: []))
+        XCTAssertFalse(TextTarget.isOpaqueWindow(role: "AXWebArea", children: []))
+
+        // Windows that expose any content element (Electron AXGroup, native AXScrollArea, regular buttons, etc.) are not opaque.
+        for contentChild in [
+            TextTarget.WindowChildSummary(role: kAXGroupRole, subrole: "", isWindowDecoration: false),
+            TextTarget.WindowChildSummary(role: kAXScrollAreaRole, subrole: "", isWindowDecoration: false),
+            TextTarget.WindowChildSummary(role: kAXButtonRole, subrole: "", isWindowDecoration: false),
+            TextTarget.WindowChildSummary(role: kAXStaticTextRole, subrole: "", isWindowDecoration: false),
+        ] {
+            XCTAssertFalse(TextTarget.isOpaqueWindow(role: kAXWindowRole, children: zedChrome + [contentChild]))
+        }
+    }
+
+    @MainActor func testOpaqueTargetPastesOnceAndWaitsBeforeRestoringClipboard() async {
+        final class OpaqueAccessibility: TextAccessibility {
+            var focused = true
+            func isFocused(_ element: AXUIElement, pid: pid_t) -> Bool { focused }
+            func value(_ element: AXUIElement) -> String? { nil }
+            func selection(_ element: AXUIElement) -> NSRange? { nil }
+            func setSelection(_ range: NSRange, in element: AXUIElement) -> Bool { false }
+        }
+        final class TimedPaste: TextPasting {
+            var staged = ""
+            var stages = 0
+            var sends = 0
+            var restores = 0
+            var sentAt: ContinuousClock.Instant?
+            var restoredAt: ContinuousClock.Instant?
+            var beforeSend: (() -> Void)?
+            var onSend: (() -> Void)?
+            func stage(_ text: String) -> Bool { stages += 1; staged = text; beforeSend?(); return true }
+            func send(to pid: pid_t) -> Bool { sends += 1; sentAt = .now; onSend?(); return true }
+            func restore() { restores += 1; restoredAt = .now }
+        }
+
+        let accessibility = OpaqueAccessibility()
+        let paste = TimedPaste()
+        let target = TextTarget(element: AXUIElementCreateApplication(getpid()), application: .current,
+                                snapshot: nil, accessibility: accessibility, clipboard: paste,
+                                opaquePasteSettleNanoseconds: 60_000_000)
+        XCTAssertFalse(target.hasReadableText)
+        XCTAssertTrue(target.isCurrent)
+
+        let delivered = await target.paste("Dictated into Zed")
+        XCTAssertTrue(delivered)
+        XCTAssertEqual(paste.staged, "Dictated into Zed")
+        XCTAssertEqual(paste.stages, 1)
+        XCTAssertEqual(paste.sends, 1)
+        XCTAssertEqual(paste.restores, 1)
+        if let sentAt = paste.sentAt, let restoredAt = paste.restoredAt {
+            XCTAssertGreaterThanOrEqual(sentAt.duration(to: restoredAt), .milliseconds(45))
+        } else {
+            XCTFail("Expected both send and restore timestamps")
+        }
+
+        // Focus loss during staging rejects paste without sending and restores immediately.
+        let lostFocusPaste = TimedPaste()
+        lostFocusPaste.beforeSend = { accessibility.focused = false }
+        let blocked = TextTarget(element: AXUIElementCreateApplication(getpid()), application: .current,
+                                 snapshot: nil, accessibility: accessibility, clipboard: lostFocusPaste,
+                                 opaquePasteSettleNanoseconds: 60_000_000)
+        accessibility.focused = true
+        let blockedResult = await blocked.paste("Should not send")
+        XCTAssertFalse(blockedResult)
+        XCTAssertEqual(lostFocusPaste.sends, 0)
+        XCTAssertEqual(lostFocusPaste.restores, 1)
+        XCTAssertFalse(blocked.isCurrent)
+
+        // Cancellation after Cmd+V is posted still finishes settling before restoring clipboard.
+        accessibility.focused = true
+        let cancelledPaste = TimedPaste()
+        let settledTarget = TextTarget(element: AXUIElementCreateApplication(getpid()), application: .current,
+                                       snapshot: nil, accessibility: accessibility, clipboard: cancelledPaste,
+                                       opaquePasteSettleNanoseconds: 60_000_000)
+        var task: Task<Bool, Never>?
+        cancelledPaste.onSend = { task?.cancel() }
+        task = Task { await settledTarget.paste("Already posted") }
+        let cancelledResult = await task!.value
+        XCTAssertTrue(cancelledResult)
+        XCTAssertEqual(cancelledPaste.sends, 1)
+        XCTAssertEqual(cancelledPaste.restores, 1)
+        if let sentAt = cancelledPaste.sentAt, let restoredAt = cancelledPaste.restoredAt {
+            XCTAssertGreaterThanOrEqual(sentAt.duration(to: restoredAt), .milliseconds(45))
+        } else {
+            XCTFail("Expected send and restore timestamps after post")
+        }
+    }
 }

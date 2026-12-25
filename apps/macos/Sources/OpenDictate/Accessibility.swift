@@ -20,23 +20,32 @@ extension TextAccessibility {
 
 @MainActor
 final class TextTarget {
+    struct WindowChildSummary: Equatable {
+        let role: String
+        let subrole: String
+        let isWindowDecoration: Bool
+    }
+
     let element: AXUIElement
     let pid: pid_t
     let applicationName: String
-    private let delivery: TextDeliveryGuard
-    private let capturedSnapshot: EditableTextSnapshot
+    private let delivery: TextDeliveryGuard?
+    private let capturedSnapshot: EditableTextSnapshot?
     private let accessibility: any TextAccessibility
     private let clipboard: any TextPasting
+    private let opaquePasteSettleNanoseconds: UInt64
 
-    init(element: AXUIElement, application: NSRunningApplication, snapshot: EditableTextSnapshot, transform: Bool = false,
-         accessibility: (any TextAccessibility)? = nil, clipboard: (any TextPasting)? = nil) {
+    init(element: AXUIElement, application: NSRunningApplication, snapshot: EditableTextSnapshot?, transform: Bool = false,
+         accessibility: (any TextAccessibility)? = nil, clipboard: (any TextPasting)? = nil,
+         opaquePasteSettleNanoseconds: UInt64 = 250_000_000) {
         self.accessibility = accessibility ?? SystemAccessibility()
         self.clipboard = clipboard ?? ClipboardPaste()
         self.element = element; pid = application.processIdentifier
         applicationName = application.localizedName ?? "App"
         capturedSnapshot = snapshot
-        replacementSnapshot = transform ? snapshot.transformationTarget : nil
-        delivery = TextDeliveryGuard(snapshot: snapshot)
+        replacementSnapshot = transform ? snapshot?.transformationTarget : nil
+        delivery = snapshot.map(TextDeliveryGuard.init(snapshot:))
+        self.opaquePasteSettleNanoseconds = opaquePasteSettleNanoseconds
     }
 
     static func capture(exclusions: [String], transform: Bool = false) throws -> TextTarget {
@@ -48,34 +57,66 @@ final class TextTarget {
         guard NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier else {
             throw DictationError.noField
         }
-        guard let element = focused(in: app.processIdentifier) else { throw DictationError.noField }
+        guard let element = focused(in: app.processIdentifier) else {
+            guard !transform, let window = focusedWindow(in: app.processIdentifier),
+                  isOpaqueWindow(window) else { throw DictationError.noField }
+            return TextTarget(element: window, application: app, snapshot: nil, transform: false)
+        }
         let role = string(element, kAXRoleAttribute)
         let subrole = string(element, kAXSubroleAttribute)
         guard subrole != kAXSecureTextFieldSubrole else { throw DictationError.secureField }
-        guard [kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole].contains(role) || range(element) != nil else {
+        let isTextRole = [kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole].contains(role)
+        if (isTextRole || range(element) != nil),
+           let text = value(element), let selection = range(element),
+           selection.location >= 0, selection.length >= 0,
+           selection.location <= (text as NSString).length,
+           selection.length <= (text as NSString).length - selection.location {
+            let captured = EditableTextSnapshot(original: text, selection: selection)
+            let snapshot = transform ? captured.transformationTarget : captured
+            if transform && snapshot.selectedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                throw DictationError.noField
+            }
+            // Whole-field voice edits retain the captured caret as their delivery guard.
+            return TextTarget(element: element, application: app, snapshot: captured, transform: transform)
+        }
+        // Custom GPU-rendered editors such as Zed (GPUI) expose only a chrome-only AXWindow
+        // without AX text elements, and some editors expose text roles without AXValue/range.
+        // Ordinary dictation can still paste into them; voice editing still needs readable text.
+        guard !transform, isTextRole || isOpaqueWindow(element) else {
             throw DictationError.noField
         }
-        guard let text = value(element), let selection = range(element),
-              selection.location >= 0, selection.length >= 0,
-              selection.location <= (text as NSString).length,
-              selection.length <= (text as NSString).length - selection.location else { throw DictationError.noField }
-        let captured = EditableTextSnapshot(original: text, selection: selection)
-        let snapshot = transform ? captured.transformationTarget : captured
-        if transform && snapshot.selectedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            throw DictationError.noField
-        }
-        // Whole-field voice edits retain the captured caret as their delivery guard.
-        return TextTarget(element: element, application: app, snapshot: captured, transform: transform)
+        return TextTarget(element: element, application: app, snapshot: nil, transform: false)
+    }
+
+    static func isOpaqueWindow(role: String, children: [WindowChildSummary]) -> Bool {
+        guard role == kAXWindowRole else { return false }
+        return children.allSatisfy(isWindowChrome)
+    }
+
+    private static func isWindowChrome(_ child: WindowChildSummary) -> Bool {
+        if child.isWindowDecoration || child.role == kAXGrowAreaRole { return true }
+        guard child.role == kAXButtonRole else { return false }
+        return [
+            kAXCloseButtonSubrole,
+            kAXMinimizeButtonSubrole,
+            "AXFullScreenButton",
+            kAXZoomButtonSubrole,
+            kAXToolbarButtonSubrole,
+        ].contains(child.subrole)
     }
 
     private let replacementSnapshot: EditableTextSnapshot?
-    var snapshot: EditableTextSnapshot { replacementSnapshot ?? capturedSnapshot }
+    var snapshot: EditableTextSnapshot? { replacementSnapshot ?? capturedSnapshot }
+    var hasReadableText: Bool { capturedSnapshot != nil }
 
     var isCurrent: Bool {
-        guard let current = currentSnapshot else { return false }
-        // Ordinary dictation follows edits/caret movement in the same field.
-        // Voice edits must still replace exactly the source sent to the model.
-        return replacementSnapshot == nil || delivery.accepts(text: current.original, selection: current.selection)
+        if let delivery {
+            guard let current = currentSnapshot else { return false }
+            // Ordinary dictation follows edits/caret movement in the same field.
+            // Voice edits must still replace exactly the source sent to the model.
+            return replacementSnapshot == nil || delivery.accepts(text: current.original, selection: current.selection)
+        }
+        return accessibility.isFocused(element, pid: pid)
     }
 
     private var currentSnapshot: EditableTextSnapshot? {
@@ -91,9 +132,11 @@ final class TextTarget {
 
     /// All editors receive one final paste, after validating the original target.
     func paste(_ result: String) async -> Bool {
-        guard !isUpdating, !Task.isCancelled, let current = currentSnapshot else { return false }
+        guard !isUpdating, !Task.isCancelled else { return false }
+        guard let capturedSnapshot else { return await pasteOpaque(result) }
+        guard let current = currentSnapshot else { return false }
         if replacementSnapshot != nil {
-            guard delivery.accepts(text: current.original, selection: current.selection) else { return false }
+            guard delivery?.accepts(text: current.original, selection: current.selection) == true else { return false }
         }
         // Freeze the latest ordinary dictation destination for this paste. All
         // subsequent checks stay strict, including changes during staging/readback.
@@ -128,6 +171,29 @@ final class TextTarget {
         return await settle(text: snapshot.compose(transcript), selection: snapshot.cursor(after: transcript),
                             previousText: delivery.expectedText, previousSelection: selection,
                             finishAcknowledgedWrite: true)
+    }
+
+    private func pasteOpaque(_ result: String) async -> Bool {
+        guard accessibility.isFocused(element, pid: pid) else { return false }
+        isUpdating = true
+        defer { isUpdating = false }
+        defer { clipboard.restore() }
+        guard !Task.isCancelled, accessibility.isFocused(element, pid: pid),
+              clipboard.stage(result),
+              accessibility.isFocused(element, pid: pid), !Task.isCancelled,
+              clipboard.send(to: pid) else { return false }
+        // Without AX text readback, keep the staged transcript on the clipboard briefly
+        // so the target process reads it for Cmd+V before restoring the previous contents.
+        await settleOpaquePaste()
+        return true
+    }
+
+    private func settleOpaquePaste() async {
+        guard opaquePasteSettleNanoseconds > 0 else { return }
+        let delay = DispatchTimeInterval.nanoseconds(Int(min(opaquePasteSettleNanoseconds, UInt64(Int.max))))
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { continuation.resume() }
+        }
     }
 
     /// Only the end of the text decides the case, so a bounded tail is enough for long documents.
@@ -167,7 +233,7 @@ final class TextTarget {
     struct SystemAccessibility: TextAccessibility {
         func isFocused(_ element: AXUIElement, pid: pid_t) -> Bool {
             AXIsProcessTrusted() && NSWorkspace.shared.frontmostApplication?.processIdentifier == pid
-                && TextTarget.focused(in: pid).map { CFEqual($0, element) } == true
+                && (TextTarget.focused(in: pid) ?? TextTarget.focusedWindow(in: pid)).map { CFEqual($0, element) } == true
                 && TextTarget.string(element, kAXSubroleAttribute) != kAXSecureTextFieldSubrole
         }
         func value(_ element: AXUIElement) -> String? { TextTarget.value(element) }
@@ -190,6 +256,45 @@ final class TextTarget {
 
     private static func focused(in pid: pid_t) -> AXUIElement? {
         ApplicationAccessibility(pid: pid).focusedElement()
+    }
+    private static func focusedWindow(in pid: pid_t) -> AXUIElement? {
+        ApplicationAccessibility(pid: pid).focusedWindow()
+    }
+    private static func isOpaqueWindow(_ element: AXUIElement) -> Bool {
+        guard string(element, kAXRoleAttribute) == kAXWindowRole,
+              let windowChildren = children(of: element) else { return false }
+        let titleElement = elementAttribute(element, kAXTitleUIElementAttribute)
+        let proxyElement = elementAttribute(element, kAXProxyAttribute)
+        for child in windowChildren {
+            AXUIElementSetMessagingTimeout(child, 0.15)
+            let isDecoration = (titleElement.map { CFEqual(child, $0) } == true)
+                || (proxyElement.map { CFEqual(child, $0) } == true)
+            let summary = WindowChildSummary(
+                role: string(child, kAXRoleAttribute),
+                subrole: string(child, kAXSubroleAttribute),
+                isWindowDecoration: isDecoration
+            )
+            if !isWindowChrome(summary) { return false }
+        }
+        return true
+    }
+    private static func children(of element: AXUIElement) -> [AXUIElement]? {
+        var result: CFTypeRef?
+        let error = AXUIElementCopyAttributeValue(element, kAXChildrenAttribute as CFString, &result)
+        switch error {
+        case .success:
+            return result as? [AXUIElement] ?? []
+        case .attributeUnsupported, .noValue, .notImplemented:
+            return []
+        default:
+            return nil
+        }
+    }
+    private static func elementAttribute(_ element: AXUIElement, _ attribute: String) -> AXUIElement? {
+        var result: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, attribute as CFString, &result) == .success,
+              let result, CFGetTypeID(result) == AXUIElementGetTypeID() else { return nil }
+        return unsafeBitCast(result, to: AXUIElement.self)
     }
     private static func string(_ element: AXUIElement, _ attribute: String) -> String {
         var result: CFTypeRef?
