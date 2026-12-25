@@ -1,6 +1,42 @@
 import SwiftUI
 import OpenDictateCore
 
+enum SettingsPage: String, CaseIterable, Identifiable {
+    case dictation
+    case dictionary
+    case replacements
+    case history
+    case meetings
+    case shortcuts
+    case general
+
+    var id: String { rawValue }
+
+    var symbol: String {
+        switch self {
+        case .dictation: "waveform"
+        case .dictionary: "book.closed"
+        case .replacements: "arrow.left.arrow.right"
+        case .history: "clock"
+        case .meetings: "person.2"
+        case .shortcuts: "keyboard"
+        case .general: "slider.horizontal.3"
+        }
+    }
+
+    func title(russian: Bool) -> String {
+        switch self {
+        case .dictation: russian ? "Диктовка" : "Dictation"
+        case .dictionary: russian ? "Словарь" : "Dictionary"
+        case .replacements: russian ? "Автозамена" : "Replacements"
+        case .history: russian ? "История" : "History"
+        case .meetings: russian ? "Встречи" : "Meetings"
+        case .shortcuts: russian ? "Горячие клавиши" : "Keyboard shortcuts"
+        case .general: russian ? "Настройки" : "Settings"
+        }
+    }
+}
+
 struct SettingsView: View {
     @ObservedObject var model: AppModel
     @ObservedObject var preferences: Preferences
@@ -42,21 +78,21 @@ struct SettingsView: View {
             sidebar.overlay(alignment: .trailing) { HairlineDivider(axis: .vertical) }
             VStack(alignment: .leading, spacing: 0) {
                 // The dictionary editor scrolls itself, so its page fills the window instead of nesting scroll views.
-                if selection == "dictionary" {
+                if selection == SettingsPage.dictionary.rawValue {
                     page { DictionarySettingsView(preferences: preferences, initialQuery: initialDictionaryQuery) }
                         .frame(maxHeight: .infinity, alignment: .top)
                 } else {
                     ScrollView {
                         page {
-                            switch selection {
-                            case "replacements": ReplacementSettingsView(store: model.replacements, preferences: preferences,
-                                                                         initialQuery: initialReplacementsQuery)
-                            case "history": historyPage
-                            case "meetings": MeetingsSettingsView(controller: meetings, store: meetings.store, preferences: preferences,
-                                                                  navigation: navigation, recordMeeting: recordMeeting)
-                            case "shortcuts": ShortcutSettingsView(model: model, preferences: preferences)
-                            case "general": generalPage
-                            default: dictationPage
+                            switch SettingsPage(rawValue: selection) ?? .dictation {
+                            case .replacements: ReplacementSettingsView(store: model.replacements, preferences: preferences,
+                                                                        initialQuery: initialReplacementsQuery)
+                            case .history: historyPage
+                            case .meetings: MeetingsSettingsView(controller: meetings, store: meetings.store, preferences: preferences,
+                                                                 navigation: navigation, recordMeeting: recordMeeting)
+                            case .shortcuts: ShortcutSettingsView(model: model, preferences: preferences)
+                            case .general: generalPage
+                            case .dictation, .dictionary: dictationPage
                             }
                         }
                     }
@@ -104,13 +140,9 @@ struct SettingsView: View {
                 Text("OpenDictate").font(.system(size: 13, weight: .semibold))
             }.padding(.horizontal, Space.xs).padding(.bottom, Space.lg)
             VStack(spacing: 2) {
-                navigation("dictation", t("Dictation", "Диктовка"), "waveform")
-                navigation("dictionary", t("Dictionary", "Словарь"), "book.closed", count: DictionaryTerms.normalize(preferences.dictionary).count)
-                navigation("replacements", t("Replacements", "Автозамена"), "arrow.left.arrow.right", count: replacements.document.rules.count)
-                navigation("history", t("History", "История"), "clock")
-                navigation("meetings", t("Meetings", "Встречи"), "person.2", count: meetingStore.meetings.isEmpty ? nil : meetingStore.meetings.count)
-                navigation("shortcuts", t("Keyboard shortcuts", "Горячие клавиши"), "keyboard")
-                navigation("general", t("Settings", "Настройки"), "slider.horizontal.3")
+                ForEach(SettingsPage.allCases) { page in
+                    navigation(page, count: badgeCount(for: page))
+                }
             }
             Spacer(minLength: Space.lg)
             VStack(alignment: .leading, spacing: Space.xs) {
@@ -153,11 +185,21 @@ struct SettingsView: View {
         .accessibilityValue(preferences.theme.title(russian: preferences.isRussian))
     }
 
-    private func navigation(_ id: String, _ title: String, _ symbol: String, count: Int? = nil) -> some View {
-        let selected = selection == id
-        return Button { navigation.page = id; if id == "meetings" { navigation.meeting = nil } } label: {
+    private func badgeCount(for page: SettingsPage) -> Int? {
+        switch page {
+        case .dictionary: DictionaryTerms.normalize(preferences.dictionary).count
+        case .replacements: replacements.document.rules.count
+        case .meetings: meetingStore.meetings.isEmpty ? nil : meetingStore.meetings.count
+        case .dictation, .history, .shortcuts, .general: nil
+        }
+    }
+
+    private func navigation(_ page: SettingsPage, count: Int? = nil) -> some View {
+        let selected = selection == page.rawValue
+        let title = page.title(russian: preferences.isRussian)
+        return Button { navigation.page = page.rawValue; if page == .meetings { navigation.meeting = nil } } label: {
             HStack(spacing: Space.xs) {
-                Image(systemName: symbol).frame(width: 18)
+                Image(systemName: page.symbol).frame(width: 18)
                     .foregroundStyle(selected ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.secondary))
                 Text(title).lineLimit(1)
                 Spacer(minLength: 0)
