@@ -1,6 +1,7 @@
-OpenDictate for macOS **0.10.3** removes the menu bar icon tooltip so macOS can no longer leave stray `OpenDictate · Ready` popups floating over other windows. Requires macOS 14.2+ on Apple Silicon or Intel.
+OpenDictate for macOS **0.10.4** enables ordinary dictation in Zed and other custom-rendered editors whose windows do not expose Accessibility text fields. Requires macOS 14.2+ on Apple Silicon or Intel.
 
-- Removed the native `NSStatusBarButton` tooltip on the menu bar icon, preventing the AppKit menu bar tooltip bug from surfacing orphan popups in unrelated apps.
-- Status, active shortcut, and meeting state remain available in the menu bar menu; the icon keeps its `OpenDictate` VoiceOver description.
+- Ordinary dictation now starts from shortcuts and the menu bar in Zed (GPUI) and other apps whose focused window exposes only standard window chrome, as well as non-secure text controls without readable Accessibility value or selection metadata.
+- Delivers one clipboard paste after rechecking process and window focus, waits briefly for the target app to process `Cmd+V` before restoring the previous clipboard, and keeps focus-switch detachment, exclusion checks, and secure-field rejection intact.
+- Voice editing and adding selected text to the dictionary continue to require readable Accessibility text.
 
 Upgrade with Homebrew or download the universal DMG and replace OpenDictate in Applications. This release is ad-hoc signed and **not notarized**. Verify the attached SHA-256 checksum.

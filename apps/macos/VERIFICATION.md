@@ -1,5 +1,24 @@
 # macOS verification
 
+## 0.10.4 — dictation in Zed and opaque windows
+
+Verified on macOS 27.2.1, Apple Silicon, on 2026-12-25.
+
+- Inspected live Zed 1.33.0 (`dev.zed.Zed`) Accessibility attributes read-only:
+  confirmed `AXFocusedUIElement` returns a chrome-only `AXWindow`
+  (`AXCloseButton`, `AXFullScreenButton`, `AXMinimizeButton`) with no `AXValue`
+  or `AXSelectedTextRange`, and `CFEqual` stays stable across reads.
+- All Swift tests and macOS release helper tests pass (`swift test`,
+  `test-release-version.sh`, `test_configure_google_drive.py`), including new
+  unit tests for opaque-window detection, clipboard paste settling/cancellation,
+  focus-loss detachment, and `focusedWindow()`.
+- Universal packaging (`apps/macos/scripts/package.sh`) verified both slices, the
+  signature, bundled resources, and the DMG checksum.
+- Live dictation, hotkeys, menu-bar start, and `Cmd+V` insertion inside a
+  launched Zed window were not run interactively during pre-release verification.
+
+Android is unchanged.
+
 ## 0.10.3 — remove menu bar icon tooltip
 
 Verified on macOS 27.2.1, Apple Silicon, on 2026-12-14.
